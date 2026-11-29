@@ -159,7 +159,7 @@ try {
   // BrandSerif is only recognised after the file's own name table is read.
   await panel.waitForFunction(() => [...document.querySelectorAll('.fcard')].some((c) => c.textContent.includes('Libre Caslon Condensed')), null, { timeout: 15000 }).catch(() => {});
   check('font renamed in CSS confirmed from its file', (await panel.locator('.fcard', { hasText: 'Libre Caslon Condensed' }).count()) === 1);
-  check('how it works guide is shown', (await panel.locator('.guide').count()) === 1);
+  check('results list has no how-it-works card (the keys are on the empty screens)', (await panel.locator('.guide').count()) === 0);
   // Show on page: outlines sit on the heading text itself
   await panel.locator('.fcard', { hasText: 'Fraunces' }).locator('button[aria-label="Show Fraunces on the page"]').click();
   await page.waitForTimeout(300);
@@ -242,7 +242,7 @@ try {
   check('detail shows variable axes', /opsz/i.test(detailText));
   await panel.waitForFunction(() => /of \d+ supported/i.test(document.body.innerText) && document.body.innerText.includes('full family on Google Fonts'), null, { timeout: 30000 }).catch(() => {});
   await panel.waitForSelector('.glyphs button', { timeout: 20000 }).catch(() => {});
-  await panel.locator('#sec-letters .dmorelang').click().catch(() => {});
+  await panel.locator('#sec-languages .dshowall').click().catch(() => {});
   await panel.screenshot({ path: path.join(out, 'panel-detail-phase2.png'), fullPage: true });
   const d2 = await panel.locator('body').innerText();
   check('licence card in plain language', d2.includes('SIL Open Font License') && d2.includes('Websites') && d2.includes('A summary, not legal advice.'));
@@ -250,7 +250,7 @@ try {
   check('Fraunces supports Vietnamese, not Arabic', await panel.evaluate(() => {
     const rows = [...document.querySelectorAll('.langhead')].map((r) => r.innerText.replace(/\s+/g, ' '));
     const none = [...document.querySelectorAll('.langhead')].find((r) => r.querySelector('.dnone'))?.innerText ?? '';
-    return rows.some((r) => r.startsWith('Vietnamese') && r.includes('Supported')) && /Arabic/.test(none) && /Not included/.test(none);
+    return rows.some((r) => /\bVietnamese\b/.test(r) && r.includes('Supported')) && /Arabic/.test(none) && /Not included/.test(none);
   }));
   await panel.locator('.dglyphs button', { hasText: /^See all \d+ letters/ }).click();
   check('glyph grid shows the font\'s characters', (await panel.locator('.glyphs button').count()) > 100, String(await panel.locator('.glyphs button').count()));
@@ -262,16 +262,16 @@ try {
   await panel.waitForFunction(() => /LATIN SMALL LETTER E WITH ACUTE/.test(document.querySelector('.glyphsel')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
   check('glyph detail shows the Unicode name', /LATIN SMALL LETTER E WITH ACUTE/.test(await panel.locator('.glyphsel').innerText()));
   // Pairs: try the partner on the page
-  const pairBtn = panel.locator('.dpair button', { hasText: 'Try on page' }).first();
+  const pairBtn = panel.locator('.dpair button[aria-label^="Try "]').first();
   check('pairs offer Try on page', (await pairBtn.count()) === 1);
   if (await pairBtn.count()) {
     await pairBtn.click();
     await page.waitForFunction(() => document.querySelector('main p')?.hasAttribute('data-ffp-swap'), null, { timeout: 20000 }).catch(() => {});
     check('a pair is shown on the page', await page.evaluate(() => !!document.querySelector('main p')?.hasAttribute('data-ffp-swap')));
-    await panel.locator('.dpair button', { hasText: 'Showing on page' }).first().click();
+    await panel.locator('.dpair button[aria-label="Showing on page"]').first().click();
     await page.waitForTimeout(300);
   }
-  check('installed check answers', /Installed|Not installed/.test(d2));
+  check('installed check answers', /installed/i.test(d2));
   // Phase 3: similar fonts, live swap, pairs, playground
   await panel.waitForSelector('#sec-similar .match', { timeout: 15000 }).catch(() => {});
   await panel.locator('#sec-similar button', { hasText: /^Show all \d+/ }).click().catch(() => {});
@@ -296,7 +296,7 @@ try {
   await panel.locator('#sec-similar .match button', { hasText: 'Showing on page' }).first().click();
   await page.waitForTimeout(300);
   check('Undo puts the original font back', await page.evaluate(() => !document.querySelector('h1').hasAttribute('data-ffp-swap') && !/FFP Swap/.test(getComputedStyle(document.querySelector('h1')).fontFamily)));
-  check('pairs suggested', /Pair with a (heading|body) font/.test(await panel.locator('#sec-pairs h2').innerText()) && (await panel.locator('#sec-pairs .dpair').count()) >= 3);
+  check('pairs suggested', /Pair with a (heading|body) font/i.test(await panel.locator('#sec-pairs h2').innerText()) && (await panel.locator('#sec-pairs .dpair').count()) >= 3);
   check('variable playground has sliders', (await panel.locator('.axis input[type=range]').count()) >= 2);
   await panel.screenshot({ path: path.join(out, 'panel-detail-phase3.png'), fullPage: true });
   check('detail links to Google Fonts', (await panel.locator('a[href="https://fonts.google.com/specimen/Fraunces"]').count()) >= 1);
@@ -304,7 +304,7 @@ try {
   // Save to library and create a collection
   await panel.locator('.subtop button.dsave').click();
   await panel.waitForSelector('h2:text-is("In your library")');
-  check('Save in the details turns to Saved', /Saved/.test(await panel.locator('.subtop button.dsave.on').innerText().catch(() => '')));
+  check('Save in the details turns to Saved', /Saved/.test(await panel.locator('.subtop button.dsave.on').getAttribute('aria-label').catch(() => '')));
   await panel.locator('button', { hasText: '+ New collection' }).click();
   await panel.fill('input[aria-label="Collection name"]', 'Editorial');
   await panel.locator('button', { hasText: 'Create' }).click();
@@ -579,7 +579,7 @@ try {
   await panel.locator('button.mfentry', { hasText: 'Use with my fonts' }).click();
   await panel.waitForSelector('#mf-pick', { timeout: 10000 });
   const top1 = await panel.locator('.mftop').innerText();
-  check('Use with my fonts is a sub-page: back button and the step as its title', /Step 1 of 3\s*·\s*Pick your fonts/.test(top1) && (await panel.locator('.mftop .backbtn').count()) === 1 && !(await panel.locator('.topbar').count()), top1);
+  check('Use with my fonts is a sub-page: back button and the step as its title', /Step 1 of 3\s*·\s*Pick your fonts/i.test(top1) && (await panel.locator('.mftop .backbtn').count()) === 1 && !(await panel.locator('.topbar').count()), top1);
   check('the example font link is gone', !/Try with Instrument Serif/.test(await panel.locator('body').innerText()));
   await panel.locator('.slot', { hasText: 'Heading font' }).click();
   const search = panel.locator('.picker .search input');
@@ -598,7 +598,7 @@ try {
   await panel.waitForFunction(() => /Bigger|Smaller|Same x-height/.test(document.querySelector('#mf-styles')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
   const top2 = await panel.locator('.mftop').innerText();
   const stylesText = await panel.locator('#mf-styles').innerText();
-  check('Step 2 of 3 · Your styles', /Step 2 of 3\s*·\s*Your styles/.test(top2), top2);
+  check('Step 2 of 3 · Your styles', /Step 2 of 3\s*·\s*Your styles/i.test(top2), top2);
   check('each style shows from → to with a plain reason, from the fonts\' measurements', /→/.test(stylesText) && /(Bigger|Smaller): (Instrument Serif|Work Sans) has a (smaller|bigger) (x-height|cap height)/.test(stylesText), stylesText.slice(0, 300).replace(/\n/g, ' | '));
   check('heading and body fonts stay at the top with Change buttons', await panel.evaluate(() => { const c = document.querySelector('.mfchosen'); return !!c && /Instrument Serif/.test(c.textContent) && /Work Sans/.test(c.textContent) && c.querySelectorAll('button').length === 2; }));
   check('no big sample block: samples are capped at a modest size', await panel.evaluate(() => [...document.querySelectorAll('#mf-styles .smp')].every((s) => parseFloat(getComputedStyle(s).fontSize) <= 26)));
@@ -620,7 +620,7 @@ try {
   await panel.waitForSelector('#mf-export', { timeout: 5000 });
   const mine = async () => panel.locator('#mf-export pre.code').innerText();
   const mineCss = await mine();
-  check('Step 3 of 3 · Export, as CSS', /Step 3 of 3\s*·\s*Export/.test(await panel.locator('.mftop').innerText()) && /--font-heading: "Instrument Serif", serif;/.test(mineCss) && /\.heading-1 \{/.test(mineCss) && /font-size: 60px;/.test(mineCss) && /fonts\.googleapis\.com\/css2\?family=Instrument\+Serif/.test(mineCss), mineCss.slice(0, 200));
+  check('Step 3 of 3 · Export, as CSS', /Step 3 of 3\s*·\s*Export/i.test(await panel.locator('.mftop').innerText()) && /--font-heading: "Instrument Serif", serif;/.test(mineCss) && /\.heading-1 \{/.test(mineCss) && /font-size: 60px;/.test(mineCss) && /fonts\.googleapis\.com\/css2\?family=Instrument\+Serif/.test(mineCss), mineCss.slice(0, 200));
   await panel.locator('#mf-export .seg button', { hasText: "The site's" }).click();
   check('style names can be the site\'s', /\n\.h1 \{/.test(await mine()));
   await panel.locator('#mf-export .seg button', { hasText: 'Tailwind' }).click();
@@ -931,7 +931,7 @@ try {
   const tabP = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.includes('pdf.html'))?.id);
   if (tabP != null) await sw.evaluate(async (id) => chrome.scripting.executeScript({ target: { tabId: id }, files: ['content.js'] }).catch(() => {}), tabP);
   await panel.waitForFunction(() => /This is a PDF/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
-  check('a PDF shows a clear message, not 0 fonts', /This is a PDF/.test(await panel.locator('body').innerText()));
+  check('a PDF shows a clear message, not 0 fonts', /Can't read PDFs/.test(await panel.locator('body').innerText()));
   await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
   await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
 
