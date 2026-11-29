@@ -865,10 +865,6 @@ try {
       await P.waitForTimeout(300);
       await cap(P, F, 2.1, "Fonts I've seen off");
       await sw2("Fonts I've seen").click();
-      await sw2('How it works guide').click();
-      await P.waitForTimeout(300);
-      await cap(P, F, 2.2, 'How it works guide on');
-      await sw2('How it works guide').click();
     });
     await step(F, 'Delete all data', async () => {
       await P.locator('button', { hasText: 'Delete all my data' }).click();

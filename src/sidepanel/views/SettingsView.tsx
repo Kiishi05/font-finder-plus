@@ -168,21 +168,6 @@ export function SettingsView({ settings, update, toast, onBack, onOpenSeen }: Pr
 
       <section className="section">
         <div className="chead">
-          <h2>“How it works” guide</h2>
-          <Switch
-            on={!settings.guideDismissed}
-            label="How it works guide"
-            onChange={() => {
-              update({ guideDismissed: !settings.guideDismissed });
-              toast(settings.guideDismissed ? 'The guide shows on the Page tab' : 'Guide hidden');
-            }}
-          />
-        </div>
-        <p className="sub">A short guide at the top of the Page tab, for when you're new.</p>
-      </section>
-
-      <section className="section">
-        <div className="chead">
           <h2>Google Fonts API key</h2>
           <span className={`kpill${saved ? ' ok' : ''}`}>{saved ? 'Added' : 'Optional'}</span>
         </div>

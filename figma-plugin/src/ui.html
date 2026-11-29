@@ -7,23 +7,23 @@
    ink buttons, no strokes on controls. Figma's dark theme adds the figma-dark class to
    <html> (themeColors: true). Green is only Free, amber only Paid, red only delete or fail. */
 :root {
-  --pbg: #F4F5F7; --card: #ffffff; --inset: #F8F9FA; --field: #EEF0F3; --field-2: #E3E6EA; --track: #E8EAEE;
-  --ink: #1C2024; --ink-2: #4B5059; --ink-3: #686D76; --faint: #9EA3AB; --line: rgba(0, 0, 0, 0.07);
-  --free: #0b7a37; --free-dot: #19a35a; --paid: #8a5a00; --paid-dot: #e39b12;
-  --red: #c42b22; --red-soft: #fcebea; --red-tile: #fcebea; --dash: #C3C7CD;
+  --pbg: #FAFAFA; --card: #ffffff; --inset: #F9F9F9; --field: #F2F2F2; --field-2: #E5E5E5; --track: #F2F2F2;
+  --ink: #171717; --ink-2: #404040; --ink-3: #737373; --faint: #A3A3A3; --line: rgba(0, 0, 0, 0.06);
+  --free: #3D8B3D; --free-dot: #3D8B3D; --paid: #C77700; --paid-dot: #C77700;
+  --red: #D32F2F; --red-soft: #FEF2F2; --red-tile: #FEF2F2; --dash: #C3C7CD;
   --knob: #ffffff;
-  --ui: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", "Geist Mono", ui-monospace, Menlo, monospace;
+  --ui: Geist, Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --r-card: 18px; --r-inner: 14px; --r-ctl: 11px; --r-field: 13px;
+  --r-card: 16px; --r-inner: 12px; --r-ctl: 12px; --r-field: 12px;
   color-scheme: light;
 }
 :root.figma-dark {
-  --pbg: #0F1012; --card: #18191C; --inset: #1F2125; --field: #25272C; --field-2: #2E3136; --track: #212327;
-  --ink: #EDEEF0; --ink-2: #B4B8BF; --ink-3: #8B9099; --faint: #646A73; --line: rgba(255, 255, 255, 0.08);
-  --free: #4cc884; --free-dot: #3ad47a; --paid: #f0b44c; --paid-dot: #e39b12;
+  --pbg: #0D0D0D; --card: #141414; --inset: #1D1D1D; --field: #1D1D1D; --field-2: #272727; --track: #1D1D1D;
+  --ink: #F1F1F1; --ink-2: #BDBDBD; --ink-3: #8B8B8B; --faint: #737373; --line: rgba(255, 255, 255, 0.06);
+  --free: #6CC46C; --free-dot: #5DB85D; --paid: #F0B44C; --paid-dot: #F0B44C;
   --red: #ff8a80; --red-soft: rgba(255, 138, 128, 0.12); --red-tile: #292B30; --dash: #494E56;
-  --knob: #1C2024;
+  --knob: #141414;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }

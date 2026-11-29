@@ -591,3 +591,8 @@ kbd.cap { display: inline-flex; align-items: center; justify-content: center; mi
 .esk-tgl i { position: relative; width: 20px; height: 11px; border-radius: 6px; background: #2F6BFF; }
 .esk-tgl i::after { content: ''; position: absolute; right: 1.5px; top: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .esk-off { color: var(--faintest); display: inline-flex; }
+
+/* ---- Design v2: section titles inside cards use the same mono label as the Figma blocks ---- */
+.section > .sechead h2, .section > .iht .sechead h2, .section > h2 { font: 400 13px/16px var(--mono); letter-spacing: 0; text-transform: uppercase; color: var(--ink); }
+.section > .sechead .count, .sechead .icount { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border-radius: 10px; background: var(--track); font: 400 10px/1 var(--mono); text-transform: uppercase; color: var(--muted); margin-left: auto; }
+.section { gap: 16px; }

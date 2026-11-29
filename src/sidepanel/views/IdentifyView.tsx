@@ -1,3 +1,4 @@
+import { Block } from '../components/Block';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily, licenseBadge } from '../../shared/catalog';
@@ -597,7 +598,7 @@ function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect:
       >
         <span className="dicon"><Icon icon={ImageUploadIcon} size={20} /></span>
         <b>Drop a picture here</b>
-        <span className="dsub">or paste it <kbd>{IS_MAC ? '⌘' : 'Ctrl'}</kbd><kbd>V</kbd></span>
+        <span className="dsub">or paste it <kbd className="cap">{IS_MAC ? '⌘' : 'Ctrl'}</kbd><kbd className="cap">V</kbd></span>
       </button>
       <div className="irow2">
         <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Font Finder Plus icon on the page first'}>
@@ -744,11 +745,7 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
 }) {
   const corners: [number, number][] = [[0, 0], [source.canvas.width, 0], [source.canvas.width, source.canvas.height], [0, source.canvas.height]];
   return (
-    <section className="section iadj" aria-label="Adjust the picture">
-      <div className="sechead">
-        <h2>Adjust</h2>
-        <button className="btn sm" onClick={onReset} disabled={!changed && !tool}><Icon icon={ImgResetIcon} size={16} />Reset</button>
-      </div>
+    <Block title="Adjust" info="Straighten, crop or clean up the picture so the letters read better." className="iadj">
       <div className="itools" role="group" aria-label="Tools">
         <button className="itool" aria-pressed={tool === 'crop'} onClick={() => setTool(tool === 'crop' ? null : 'crop')}><Icon icon={ImgCropIcon} size={18} />Crop</button>
         <button className="itool" aria-pressed={tool === 'perspective'} onClick={() => { if (tool === 'perspective') return setTool(null); setTool('perspective'); if (!edit.perspective) setEdit({ ...edit, perspective: corners, crop: null }); }}><Icon icon={PerspectiveIcon} size={18} />Perspective</button>
@@ -769,7 +766,8 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
         <Slider icon={ImgSunIcon} label="Brightness" value={edit.brightness} min={-100} max={100} step={1} shown={`${100 + edit.brightness}%`} onChange={(v) => setEdit({ ...edit, brightness: v })} />
         <Slider icon={ContrastIcon} label="Contrast" value={edit.contrast} min={-100} max={100} step={1} shown={`${100 + edit.contrast}%`} onChange={(v) => setEdit({ ...edit, contrast: v })} />
       </div>
-    </section>
+      <button className="btn wide" onClick={onReset} disabled={!changed && !tool}><Icon icon={ImgResetIcon} size={16} />Reset</button>
+    </Block>
   );
 }
 
@@ -1023,12 +1021,7 @@ function History({ onOpen, toast }: { onOpen: (j: ImageJob) => void; toast: (m: 
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
   if (!jobs.length) return null;
   return (
-    <section className="section irecent">
-      <div className="sechead">
-        <h2>Recent</h2>
-        <span className="icount">{jobs.length}</span>
-        <button className="linkbtn" onClick={async () => { await db.imageJobs.clear(); toast('Recent cleared'); }}>Clear all</button>
-      </div>
+    <Block title="Recent" info="Pictures you checked before. They stay on this computer." count={`${jobs.length} ${jobs.length === 1 ? 'image' : 'images'}`} className="irecent">
       <div className="rlist">
         {jobs.map((j, i) => {
           const res = j.results ?? [];
@@ -1049,6 +1042,7 @@ function History({ onOpen, toast }: { onOpen: (j: ImageJob) => void; toast: (m: 
           );
         })}
       </div>
-    </section>
+      <button className="btn wide dangerbtn" onClick={async () => { await db.imageJobs.clear(); toast('Recent cleared'); }}>Clear all from recents</button>
+    </Block>
   );
 }
