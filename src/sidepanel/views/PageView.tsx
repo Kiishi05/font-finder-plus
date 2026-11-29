@@ -139,6 +139,7 @@ interface Props {
 const normName = (s: string) => s.replace(/^['"]|['"]$/g, '').trim().toLowerCase();
 
 export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFamily, onOpenFamilyDone }: Props) {
+  const [fontsOpen, setFontsOpen] = useState(true);
   const ready = !!tab.ping;
   const { scan, loading, error, rescan } = usePageScan(tab.tabId, ready, tab.ping?.url, tab.fontsVersion);
   const [canInject, setCanInject] = useState(false);
@@ -344,7 +345,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
         <div className="st1">
           <span className={`pdot${tab.inspecting ? ' live' : ''}`} aria-hidden="true" />
           <span className="who">
-            <span>{tab.inspecting ? 'Inspecting · point at any text' : 'Paused · turn on to point at text'}</span>
+            <span className="cap">{tab.inspecting ? 'Inspecting website' : 'Paused'}</span>
             <b title={host}>{host}</b>
           </span>
           {scan && <span className="count cpill">{plural(scan.fonts.length, 'font')}</span>}
@@ -370,8 +371,6 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
 
       {offline}
 
-      <Guide tabId={tab.tabId} />
-
       {error && <div className="pnote warn"><Icon icon={Alert02Icon} size={16} /><span>{error}</span></div>}
 
       {noFonts ? (
@@ -396,13 +395,10 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
       {!!scan?.notLoaded.length && <NotLoaded items={scan.notLoaded} />}
 
       {!!scan?.fonts.length && (
-        <div className="seclabel plabel">
-          <h2>Fonts on this page</h2>
-          <span className="cpill">{scan.fonts.length}</span>
-        </div>
+        <SecLabel title="Fonts on this page" info="Every font this page uses for text, in the order it appears. Click a card for the details." open={fontsOpen} onToggle={() => setFontsOpen(!fontsOpen)} count={plural(scan.fonts.length, 'font')} />
       )}
 
-      {!!scan?.fonts.length && (
+      {!!scan?.fonts.length && fontsOpen && (
         <div className="pcards">
           {scan.fonts.map((f, i) => (
             <FontCard key={f.key} index={i} f={f} tester={tester} tabId={tab.tabId} host={scan.host} swappedTo={swaps[f.key] ?? null} onOpen={onOpen} toast={toast} />
@@ -417,20 +413,10 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
         </div>
       )}
 
-      {!!scan?.pictureText?.count && (
+      {(!!scan?.pictureText?.count || !!scan?.iconFonts?.length) && (
         <div className="pnote">
           <Icon icon={InformationCircleIcon} size={16} />
-          <span>
-            {scan.pictureText.count === 1 ? 'Some text on this page is' : `${scan.pictureText.count} pieces of text on this page are`} drawn as pictures (SVG or images)
-            {scan.pictureText.examples.length ? `, such as ${scan.pictureText.examples.map((e) => `“${e}”`).join(', ')}` : ''}. Pictures have no font to read, so they are not listed. To identify one, hover it and click Identify this picture, or use Select an area in the Image tab.
-          </span>
-        </div>
-      )}
-
-      {!!scan?.iconFonts?.length && (
-        <div className="pnote">
-          <Icon icon={InformationCircleIcon} size={16} />
-          <span>Icon {scan.iconFonts.length === 1 ? 'font' : 'fonts'} on this page, not listed because {scan.iconFonts.length === 1 ? 'it draws' : 'they draw'} symbols rather than text: {scan.iconFonts.join(', ')}.</span>
+          <span>{notListedNote(scan.pictureText?.count ? scan.pictureText.examples : null, scan.iconFonts ?? [])}</span>
         </div>
       )}
 
@@ -566,7 +552,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
         <span className="grow" />
         <span className="ptools">
           <button className="iconbtn sm tip" aria-pressed={outlined} data-tip={outlined ? 'Hide outlines' : 'Show on page'} aria-label={outlined ? 'Hide outlines' : `Show ${name} on the page`} onClick={show}>
-            <Icon icon={Target02Icon} size={17} />
+            <Icon icon={Target02Icon} size={16} />
           </button>
           <button className="iconbtn sm tip" data-tip={cssCopied ? 'Copied' : 'Copy CSS'} aria-label={cssCopied ? 'Copied' : `Copy CSS for ${name}`} onClick={copyCss}>
             <Icon icon={cssCopied ? Tick02Icon : SourceCodeIcon} size={17} />
@@ -708,6 +694,7 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
   const records = useLiveQuery(() => db.fonts.bulkGet(ids), [ids.join('|')]) ?? [];
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(true);
   // Closest free fonts, from the same calculation as Similar fonts and Send to Figma.
   const [found, setFound] = useState<Record<string, LookalikeResult | null | 'pending'>>({});
   const rows = candidates
@@ -749,16 +736,10 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
     toast(n ? `Showing ${n} free ${n === 1 ? 'font' : 'fonts'} on the page` : 'Could not swap these fonts');
   };
   return (
+    <div className="secgroup">
+    <SecLabel title="Make it free" info="Preview this page with free fonts that look closest to the paid ones. Only you see the change." open={open} onToggle={() => setOpen(!open)} />
+    {open && (
     <section className="section mif" aria-label="Make it free">
-      <div className="sechead">
-        <h2>Make it free</h2>
-        {rows.length > 5 && (
-          <button className="linkbtn row" style={{ gap: 4, textDecoration: 'none', fontSize: 12.5 }} aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `Show all ${rows.length}`}
-            <Icon icon={all ? ArrowUp01Icon : ArrowDown01Icon} size={14} />
-          </button>
-        )}
-      </div>
       <p className="info">
         {rows.length === 1 ? 'One font here is' : `${rows.length} fonts here are`} paid or have an unknown licence. Preview the page with the closest free fonts from Google Fonts and Fontshare instead.
       </p>
@@ -790,11 +771,46 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
           );
         })}
       </ul>
-      <div className="row" style={{ gap: 8 }}>
+      {rows.length > 5 && (
+        <button className="btn sm showall" aria-expanded={all} onClick={() => setAll(!all)}>
+          <Icon icon={all ? ArrowUp01Icon : ArrowDown01Icon} size={14} />
+          {all ? 'Show fewer' : `Show all ${rows.length}`}
+        </button>
+      )}
+      <div className="mifacts">
         <button className="btn primary" onClick={swapAll} disabled={busy || !rows.some((r) => r.match)}>{busy ? 'Loading fonts…' : anySwapped ? 'Swap again' : 'Swap all on the page'}</button>
         {anySwapped && <button className="btn" onClick={() => undoSwap(tabId, null)}>Undo all</button>}
       </div>
       <small>The same matches as each font's Similar fonts. Under {CLOSE_MATCH}% is marked as not a close match. Nothing changes on the real site, and reloading the page undoes it.</small>
     </section>
+    )}
+    </div>
   );
+}
+
+/** A section label above a group of cards: chevron to fold it, a short explanation, an optional count. */
+function SecLabel({ title, info, open, onToggle, count }: { title: string; info?: string; open: boolean; onToggle: () => void; count?: string }) {
+  return (
+    <div className="seclabel slab">
+      <button className="slabbtn" aria-expanded={open} onClick={onToggle}>
+        <span className={`slabchev${open ? ' open' : ''}`}><Icon icon={ArrowDown01Icon} size={16} /></span>
+        <h2>{title}</h2>
+      </button>
+      {info && (
+        <span className="slabinfo tip" data-tip={info} tabIndex={0} aria-label={info} role="img">
+          <Icon icon={InformationCircleIcon} size={14} />
+        </span>
+      )}
+      <span className="grow" />
+      {count && <span className="cpill">{count}</span>}
+    </div>
+  );
+}
+
+/** One short note for text the list leaves out: pictures of text and icon fonts. */
+function notListedNote(examples: string[] | null, icons: string[]): string {
+  const iconPart = icons.length ? `the icon ${icons.length === 1 ? 'font' : 'fonts'} ${icons.join(', ')}` : '';
+  if (!examples) return `${iconPart.charAt(0).toUpperCase()}${iconPart.slice(1)} ${icons.length === 1 ? "isn't" : "aren't"} listed because ${icons.length === 1 ? 'it draws' : 'they draw'} symbols, not text.`;
+  const pics = examples.length ? `Pictures of text, like ${examples.slice(0, 2).map((e) => `"${e}"`).join(' and ')},` : 'Pictures of text';
+  return `${pics}${iconPart ? ` and ${iconPart}` : ''} aren't listed. Hover a picture and click Identify this picture to find its font.`;
 }
