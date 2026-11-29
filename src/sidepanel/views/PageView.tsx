@@ -6,7 +6,6 @@ import { db, saveFont } from '../../shared/db';
 import {
   Share08Icon,
   Alert02Icon,
-  AlertCircleIcon,
   ArrowDown01Icon,
   ArrowReloadHorizontalIcon,
   ArrowRight01Icon,
@@ -14,22 +13,15 @@ import {
   ArrowUp01Icon,
   ArrowUpRight01Icon,
   Bookmark02Icon,
-  CloseIcon,
   Copy01Icon,
-  CursorPointer01Icon,
-  FileLockedIcon,
   InformationCircleIcon,
-  PuzzleIcon,
-  ScanImageIcon,
-  SearchRemoveIcon,
   SourceCodeIcon,
   Target02Icon,
   Tick02Icon,
-  WifiDisconnected01Icon,
 } from '../../shared/icons';
 import { sendToExtension, sendToTab } from '../../shared/messages';
 import { bestFileUrl, fontId, recordFromUsage } from '../../shared/records';
-import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
+import { hasAllSitesAccess } from '../../shared/settings';
 import type { PageFontUsage, Role } from '../../shared/types';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { MissingNote } from '../components/MissingNote';
@@ -39,8 +31,9 @@ import { SendToFigma } from '../components/SendToFigma';
 import { FILE_ACCESS_HINT, drawsTextAsPictures } from '../../shared/pageaccess';
 import { CLOSE_MATCH, freeLookalikes, type LookalikeResult } from '../lib/lookalike';
 import { Icon } from '../components/Icon';
+import { Cap, EmptyState, Gesture, KeyRow, Steps } from '../components/EmptyState';
 import { Tester, sampleText, type TesterState } from '../components/Tester';
-import { copyToClipboard, usePageScan, useSettings, type TabState } from '../lib/hooks';
+import { copyToClipboard, usePageScan, type TabState } from '../lib/hooks';
 import { usePreviewFamily } from '../lib/preview';
 import { analyzeAll } from '../lib/analyze';
 import { parseFamilyList } from '../lib/stack';
@@ -103,26 +96,6 @@ function useOnline(): boolean {
   return online;
 }
 
-/** The empty and error card: an icon square, a heading and a line, then steps and buttons. */
-function Empty({ icon, title, children, steps, actions, tone }: { icon: unknown; title: string; children?: React.ReactNode; steps?: React.ReactNode[]; actions?: React.ReactNode; tone?: 'amber' }) {
-  return (
-    <section className="empty">
-      <span className={`eic${tone ? ` ${tone}` : ''}`}><Icon icon={icon} size={22} /></span>
-      <div className="et">
-        <h2>{title}</h2>
-        {children}
-      </div>
-      {steps && (
-        <ol className="steps">
-          {steps.map((s, i) => (
-            <li key={i}><span className="n">{i + 1}</span><span>{s}</span></li>
-          ))}
-        </ol>
-      )}
-      {actions && <div className="eacts">{actions}</div>}
-    </section>
-  );
-}
 
 interface Props {
   tab: TabState;
@@ -140,6 +113,7 @@ const normName = (s: string) => s.replace(/^['"]|['"]$/g, '').trim().toLowerCase
 
 export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFamily, onOpenFamilyDone }: Props) {
   const [fontsOpen, setFontsOpen] = useState(true);
+  const [offlineSeen, setOfflineSeen] = useState(false);
   const ready = !!tab.ping;
   const { scan, loading, error, rescan } = usePageScan(tab.tabId, ready, tab.ping?.url, tab.fontsVersion);
   const [canInject, setCanInject] = useState(false);
@@ -191,78 +165,81 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     sendToExtension({ type: 'ffp:inject', tabId: tab.tabId, startInspecting: true }).then(() => tab.refresh());
   }, [ready, canInject, tab.tabId, tab.injectError, tab]);
 
-  const offline = !online && (
-    <Empty icon={WifiDisconnected01Icon} title="You're offline" tone="amber">
-      <p>The fonts on this page still show. Free look-alikes and Google Fonts previews come back when you reconnect.</p>
-    </Empty>
+  // No text with a font: offer to read the letters from a picture of the area instead.
+  const selectArea = async () => {
+    if (tab.tabId == null) return;
+    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
+    if (!r) {
+      toast('The page did not answer. Reload the page and try again.');
+      return;
+    }
+    if (!r.rect) {
+      sendToTab(tab.tabId, { type: 'ffp:hide-ui', hidden: false });
+      return;
+    }
+    // The Image tab picks this up and reads the area (the same path as Identify this picture).
+    await chrome.storage.session.set({ 'identify:pending': { rect: r.rect, tabId: tab.tabId, pageUrl: tab.ping?.url ?? '', context: [], at: Date.now() } });
+  };
+
+  const keysList = (
+    <>
+      <KeyRow what="See a font"><Gesture text="Point at text" /></KeyRow>
+      <KeyRow what="Pin the card"><Cap k="Space" /></KeyRow>
+      <KeyRow what="Copy one value"><Gesture text="Click on the card" /></KeyRow>
+      <KeyRow what="Copy all as CSS"><Cap k="C" /></KeyRow>
+      <KeyRow what="Unpin, then turn off"><Cap k="Esc" /></KeyRow>
+      <KeyRow what="Turn on or off"><span className="kbds">{(IS_MAC ? ['⌥', '⇧', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span></KeyRow>
+    </>
   );
+  const shot = () => window.dispatchEvent(new CustomEvent('ffp-goto', { detail: 'image' }));
 
   if (!ready) {
     if (tab.injectError) {
-      const fileAccess = tab.injectError.includes(FILE_ACCESS_HINT);
-      if (fileAccess) {
+      if (tab.injectError.includes(FILE_ACCESS_HINT)) {
         return (
-          <>
-            <Empty
-              icon={FileLockedIcon}
-              title="Allow access to files on your computer"
-              steps={['Click Open extension settings', <>Turn on “{FILE_ACCESS_HINT}”</>, 'Come back and reload this page']}
-              actions={<button className="btn primary" onClick={() => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })}>Open extension settings</button>}
-            >
-              <p>This page is a file on your computer. Chrome only lets extensions read files when you turn that on.</p>
-            </Empty>
-            <Guide tabId={tab.tabId} />
-          </>
+          <EmptyState
+            drawing="file"
+            title="Allow access to files"
+            actions={<button className="btn" onClick={() => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })}>Open extension settings</button>}
+            listTitle="How to turn it on"
+            list={<Steps items={['Click Open extension settings', <>Turn on “{FILE_ACCESS_HINT}”</>, 'Come back and reload this page']} />}
+          >
+            <p>This page is a file on your computer. Turn on file access to read it.</p>
+          </EmptyState>
         );
       }
       const blocked = /does not let|blocks every extension/i.test(tab.injectError);
       return (
-        <>
-          <Empty icon={PuzzleIcon} title={blocked ? "Chrome doesn't let extensions read this page" : "This page can't be read"}>
-            <p>{tab.injectError}</p>
-            <p className="faint">You can still identify fonts from a screenshot: open the Image tab and paste or upload it.</p>
-          </Empty>
-          <Guide tabId={tab.tabId} />
-        </>
+        <EmptyState
+          title={blocked ? "Can't read Chrome pages" : "Can't read this page"}
+          actions={<button className="btn" onClick={shot}>Use a screenshot</button>}
+          list={keysList}
+        >
+          <p>{blocked ? 'Chrome blocks extensions on its own pages. Try a screenshot instead.' : tab.injectError}</p>
+        </EmptyState>
       );
     }
     if (canInject) return <Loading host={null} />;
     return (
-      <>
-        <Empty
-          icon={CursorPointer01Icon}
-          title="See the fonts on any page"
-          steps={[
-            'Open the page you want to check',
-            <>Click the <b>Ff</b> icon in Chrome's toolbar, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd>. No icon? Click the puzzle piece and pin Font Finder Plus.</>,
-            'Hover any text to see its font',
-          ]}
-          actions={
-            <button
-              className="btn"
-              onClick={async () => {
-                const ok = await requestAllSitesAccess();
-                setCanInject(ok);
-              }}
-            >
-              Allow access to all sites
-            </button>
-          }
-        >
-          <p>Open a website, then click the Font Finder Plus icon in the toolbar. This panel fills in with every font on the page.</p>
-          <p className="faint">To read every page by itself, without clicking each time, allow access to all sites. You can turn this off in Settings.</p>
-        </Empty>
-        <Guide tabId={tab.tabId} />
-      </>
+      <EmptyState drawing="hover" title="No page read yet" list={keysList}>
+        <p className="presskeys">
+          Press <span className="kbds">{(IS_MAC ? ['⌥', '⇧', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website, then point at text to see its fonts here.
+        </p>
+      </EmptyState>
     );
   }
 
   if (tab.ping?.pdf) {
     return (
-      <Empty icon={InformationCircleIcon} title="This is a PDF">
-        <p>Chrome shows PDFs in its own viewer, which extensions cannot read. Fonts inside a PDF are not web fonts, so they cannot be listed here.</p>
-        <p className="faint">To identify a font in it, open the Image tab and use Select an area on the text, or take a screenshot and paste it there.</p>
-      </Empty>
+      <EmptyState
+        drawing="pdf"
+        title="Can't read PDFs"
+        actions={<button className="btn" onClick={selectArea}>Select an area</button>}
+        listTitle="Two ways to find the fonts"
+        list={<Steps items={['Select an area around the text', 'Or paste a screenshot in the Image tab']} />}
+      >
+        <p>Chrome's PDF viewer blocks extensions. You can still find a font from the text itself.</p>
+      </EmptyState>
     );
   }
 
@@ -270,34 +247,39 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
 
   if (loading && !scan) return <Loading host={host} />;
 
+  if (!online && !offlineSeen) {
+    return (
+      <EmptyState drawing="offline" title="You're offline" actions={<button className="btn" onClick={() => setOfflineSeen(true)}>Show the fonts</button>}>
+        <p>The fonts on this page still show. Some extras come back when you reconnect.</p>
+      </EmptyState>
+    );
+  }
+
   if (error && !scan) {
     return (
-      <>
-        {offline}
-        <Empty
-          icon={AlertCircleIcon}
-          title="Couldn't finish reading this page"
-          actions={
-            <>
-              <button className="btn primary" onClick={rescan} disabled={loading}><Icon icon={ArrowReloadHorizontalIcon} size={16} />{loading ? 'Reading…' : 'Try again'}</button>
-              <button
-                className="btn"
-                onClick={async () => {
-                  if (await copyToClipboard(`${error}\n${tab.ping?.url ?? ''}`)) {
-                    flashErr();
-                    toast('Copied the error details');
-                  }
-                }}
-              >
-                <Icon icon={errCopied ? Tick02Icon : Copy01Icon} size={16} />{errCopied ? 'Copied' : 'Copy details'}
-              </button>
-            </>
-          }
-        >
-          <p>Something on the page stopped Font Finder Plus partway. Trying again usually works. If it keeps happening, copy the details and send them to us.</p>
-          <p className="faint">{error}</p>
-        </Empty>
-      </>
+      <EmptyState
+        title="Couldn't finish reading"
+        actions={
+          <>
+            <button className="btn primary" onClick={rescan} disabled={loading}><Icon icon={ArrowReloadHorizontalIcon} size={16} />{loading ? 'Reading…' : 'Try again'}</button>
+            <button
+              className="btn"
+              onClick={async () => {
+                if (await copyToClipboard(`${error}\n${tab.ping?.url ?? ''}`)) {
+                  flashErr();
+                  toast('Copied the error details');
+                }
+              }}
+            >
+              <Icon icon={errCopied ? Tick02Icon : Copy01Icon} size={16} />{errCopied ? 'Copied' : 'Copy details'}
+            </button>
+          </>
+        }
+        listTitle="If it keeps happening"
+        list={<Steps items={['Reload the page', 'Click Try again', 'Copy the details and send them to us']} />}
+      >
+        <p>Something on the page stopped it partway. Trying again usually works.</p>
+      </EmptyState>
     );
   }
 
@@ -318,22 +300,6 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
       flashCss();
       toast('Copied CSS for all fonts');
     }
-  };
-
-  // No text with a font: offer to read the letters from a picture of the area instead.
-  const selectArea = async () => {
-    if (tab.tabId == null) return;
-    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
-    if (!r) {
-      toast('The page did not answer. Reload the page and try again.');
-      return;
-    }
-    if (!r.rect) {
-      sendToTab(tab.tabId, { type: 'ffp:hide-ui', hidden: false });
-      return;
-    }
-    // The Image tab picks this up and reads the area (the same path as Identify this picture).
-    await chrome.storage.session.set({ 'identify:pending': { rect: r.rect, tabId: tab.tabId, pageUrl: tab.ping?.url ?? '', context: [], at: Date.now() } });
   };
 
   const noFonts = !!scan && !scan.fonts.length;
@@ -369,23 +335,21 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
         )}
       </section>
 
-      {offline}
 
       {error && <div className="pnote warn"><Icon icon={Alert02Icon} size={16} /><span>{error}</span></div>}
 
       {noFonts ? (
-        <Empty
-          icon={SearchRemoveIcon}
-          title="No text on this page uses a font"
+        <EmptyState
+          title="No fonts on this page"
           actions={
             <>
-              <button className="btn primary" onClick={selectArea}><Icon icon={ScanImageIcon} size={16} />Select an area on the page</button>
+              <button className="btn primary" onClick={selectArea}>Select an area</button>
               <button className="btn" onClick={rescan} disabled={loading}>{loading ? 'Reading…' : 'Check again'}</button>
             </>
           }
         >
-          <p>The words here are probably part of pictures or a canvas. Select the area and Font Finder Plus reads the letters from the picture instead.</p>
-        </Empty>
+          <p>The words here are part of pictures. Select an area to read the font from the picture.</p>
+        </EmptyState>
       ) : (
         <Tester value={tester} onChange={onTester} />
       )}
@@ -430,19 +394,12 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   );
 }
 
-/** Reading the page: a spinner line and three placeholder cards. */
-function Loading({ host }: { host: string | null }) {
+/** Reading the page: the page drawing and a short line. */
+function Loading(_: { host: string | null }) {
   return (
-    <>
-      <section className="section ploading" role="status">
-        <span className="spin" aria-hidden="true" />
-        <span>{host ? <>Reading the fonts on <b>{host}</b>…</> : 'Reading this page…'}</span>
-      </section>
-      {[0, 1, 2].map((i) => (
-        <section key={i} className="section pskel" aria-hidden="true"><i className="s1" /><i className="s2" /><i className="s3" /></section>
-      ))}
-      {!host && <p className="sub" style={{ padding: '0 6px' }}>If nothing appears, reload the page.</p>}
-    </>
+    <EmptyState title="Reading this page" busy>
+      <p>Finding every font on this page. This takes a few seconds.</p>
+    </EmptyState>
   );
 }
 
@@ -604,84 +561,6 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
 
 const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
-/** A key on the keyboard list. */
-const Kbd = ({ k }: { k: string }) => <kbd className="kbd">{k}</kbd>;
-
-/** What each key does, in plain words. */
-const KEYS: [string, React.ReactNode][] = [
-  ['See a font', <span className="plain">Point at text</span>],
-  ['Pin the card', <span className="kbds"><Kbd k="Click" /><span className="plain">or</span><Kbd k="Space" /></span>],
-  ['Copy one value', <span className="plain">Click it on the card</span>],
-  ['Copy all as CSS', <span className="kbds"><Kbd k="C" /></span>],
-  ['Unpin, then turn off', <span className="kbds"><Kbd k="Esc" /></span>],
-  ['Turn on or off', <span className="kbds" aria-label={IS_MAC ? 'Option Shift F' : 'Alt Shift F'}>{(IS_MAC ? ['⌥', '⇧', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Kbd key={k} k={k} />)}</span>],
-];
-
-/** A short "how it works" card: the keys, the tips on the page, and reading every page. Hidden once dismissed; Settings can bring it back. */
-function Guide({ force = false, tabId = null }: { force?: boolean; tabId?: number | null }) {
-  const [settings, update] = useSettings();
-  const [allSites, setAllSites] = useState(false);
-  useEffect(() => {
-    hasAllSitesAccess().then(setAllSites);
-    const on = () => hasAllSitesAccess().then(setAllSites);
-    chrome.permissions.onAdded.addListener(on);
-    chrome.permissions.onRemoved.addListener(on);
-    return () => {
-      (chrome.permissions.onAdded as unknown as chrome.events.Event<() => void>).removeListener(on);
-      (chrome.permissions.onRemoved as unknown as chrome.events.Event<() => void>).removeListener(on);
-    };
-  }, []);
-  if (settings.guideDismissed && !force) return null;
-
-  // Start the three tips on the page again, then turn inspecting on so they show.
-  const replayTips = async () => {
-    await chrome.storage.local.set({ 'ffp:coachStep': 0 });
-    if (tabId == null) return;
-    const r = await sendToTab(tabId, { type: 'ffp:inspect', on: true });
-    if (r == null) await sendToExtension({ type: 'ffp:inject', tabId, startInspecting: true });
-  };
-
-  const toggleAllSites = async () => {
-    if (allSites) {
-      await chrome.permissions.remove({ origins: ['<all_urls>'] });
-      setAllSites(false);
-    } else {
-      setAllSites(await requestAllSitesAccess());
-    }
-  };
-
-  return (
-    <section className="section guide" aria-label="How it works">
-      <div className="sechead">
-        <h2>How it works</h2>
-        {!force && (
-          <button className="iconbtn sm tip" data-tip="Hide" aria-label="Hide this guide" onClick={() => update({ guideDismissed: true })}>
-            <Icon icon={CloseIcon} size={15} />
-          </button>
-        )}
-      </div>
-      <dl className="keys">
-        {KEYS.map(([what, how]) => (
-          <div key={what}>
-            <dt>{what}</dt>
-            <dd>{how}</dd>
-          </div>
-        ))}
-      </dl>
-      <button className="btn sm replay" onClick={replayTips}>Show the tips on the page again</button>
-      <div className="allsites">
-        <div>
-          <b id="allsites-label">Read every page by itself</b>
-          <span>Lets the panel read each page you open, without clicking.</span>
-        </div>
-        <button className="switch" role="switch" aria-checked={allSites} aria-labelledby="allsites-label" onClick={toggleAllSites} />
-      </div>
-      <p className="sub guidenote">
-        Another way to start: right-click the page and choose <b>Inspect fonts on this page</b>.
-      </p>
-    </section>
-  );
-}
 
 /**
  * Swap paid or unknown-licence web fonts for their closest free Google Fonts
