@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { installedFaces, localFontAccessAvailable, quickInstalled, type InstalledFace } from '../../lib/installed';
+import { Block } from '../../components/Block';
 
 export function InstalledCard({ family, onFaces }: { family: string; onFaces: (faces: InstalledFace[]) => void }) {
   const [quick, setQuick] = useState<boolean | null>(null);
@@ -31,8 +32,7 @@ export function InstalledCard({ family, onFaces }: { family: string; onFaces: (f
 
   const installed = faces ? faces.length > 0 : quick;
   return (
-    <section className="section">
-      <div className="sechead"><h2>On this computer</h2><span className={`count dinst${installed ? ' on' : ''}`}><i />{installed ? 'Installed' : 'Not installed'}</span></div>
+    <Block title="On this computer" info="Whether this font is installed on your computer. Chrome asks once before checking." count={installed ? 'Installed' : 'Not installed'}>
       <p className="sub">
         {installed ? `${family} is installed, so you can use it in design apps on this computer.` : `${family} is not installed on this computer.`}
       </p>
@@ -50,6 +50,6 @@ export function InstalledCard({ family, onFaces }: { family: string; onFaces: (f
         <p className="dnote">This version of Chrome cannot list installed styles, so only a quick yes or no is shown.</p>
       )}
       {error && <p className="err" style={{ margin: 0, fontSize: 12.5 }}>{error}</p>}
-    </section>
+    </Block>
   );
 }

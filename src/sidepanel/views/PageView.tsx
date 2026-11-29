@@ -32,6 +32,7 @@ import { FILE_ACCESS_HINT, drawsTextAsPictures } from '../../shared/pageaccess';
 import { CLOSE_MATCH, freeLookalikes, type LookalikeResult } from '../lib/lookalike';
 import { Icon } from '../components/Icon';
 import { Cap, EmptyState, Gesture, KeyRow, Steps } from '../components/EmptyState';
+import { SecLabel } from '../components/Block';
 import { Tester, sampleText, type TesterState } from '../components/Tester';
 import { copyToClipboard, usePageScan, type TabState } from '../lib/hooks';
 import { usePreviewFamily } from '../lib/preview';
@@ -663,25 +664,6 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
       <small>The same matches as each font's Similar fonts. Under {CLOSE_MATCH}% is marked as not a close match. Nothing changes on the real site, and reloading the page undoes it.</small>
     </section>
     )}
-    </div>
-  );
-}
-
-/** A section label above a group of cards: chevron to fold it, a short explanation, an optional count. */
-function SecLabel({ title, info, open, onToggle, count }: { title: string; info?: string; open: boolean; onToggle: () => void; count?: string }) {
-  return (
-    <div className="seclabel slab">
-      <button className="slabbtn" aria-expanded={open} onClick={onToggle}>
-        <span className={`slabchev${open ? ' open' : ''}`}><Icon icon={ArrowDown01Icon} size={16} /></span>
-        <h2>{title}</h2>
-      </button>
-      {info && (
-        <span className="slabinfo tip" data-tip={info} tabIndex={0} aria-label={info} role="img">
-          <Icon icon={InformationCircleIcon} size={14} />
-        </span>
-      )}
-      <span className="grow" />
-      {count && <span className="cpill">{count}</span>}
     </div>
   );
 }

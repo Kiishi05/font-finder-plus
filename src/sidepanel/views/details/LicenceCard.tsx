@@ -2,6 +2,7 @@ import { ALLOWED_LABEL, USES, knownFont, summaryFor, type Allowed } from '../../
 import { ArrowUpRight01Icon } from '../../../shared/icons';
 import type { LicenseType, ParsedFontFile } from '../../../shared/types';
 import { Icon } from '../../components/Icon';
+import { Block } from '../../components/Block';
 
 /** General practice in paid font licences, shown as things to check, never as this font's terms. */
 const PAID_RULES = [
@@ -20,8 +21,7 @@ export function LicenceCard({ id, name, licenseType, source, parsed, fromCatalog
   const known = knownFont(name) ?? (parsed?.familyName ? knownFont(parsed.familyName) : null);
   const s = summaryFor(licenseType, known, source);
   return (
-    <section className="section" id={id}>
-      <div className="sechead"><h2>Licence</h2></div>
+    <Block id={id} title="Licence" info="What the licence lets you do with this font, in plain words. A summary, not legal advice.">
       <div className="dverdict">
         <p><b>{s.name.replace(/\.$/, '')}.</b> {s.short}</p>
         {known && (
@@ -34,13 +34,13 @@ export function LicenceCard({ id, name, licenseType, source, parsed, fromCatalog
         {fromCatalogue && <p className="dnote">Licence from the Google Fonts catalogue.</p>}
       </div>
       <div className="duses">
-        {USES.map((u) => {
+        {USES.map((u, i) => {
           const v = s.uses[u.key];
           return (
-            <div key={u.key} className="duse">
+            <div key={u.key} className="duse" title={v.note || undefined}>
+              <span className="n">{String(i + 1).padStart(2, '0')}</span>
               <span>{u.label}</span>
               <span className={`st ${TONE[v.a]}`}><i />{ALLOWED_LABEL[v.a]}</span>
-              {v.note && <span className="dnote">{v.note}</span>}
             </div>
           );
         })}
@@ -67,10 +67,10 @@ export function LicenceCard({ id, name, licenseType, source, parsed, fromCatalog
       )}
       <div className="dfoot">
         {s.url && (
-          <a className="btn sm" href={s.url} target="_blank" rel="noreferrer">Read the full licence <Icon icon={ArrowUpRight01Icon} size={14} /></a>
+          <a className="btn wide" href={s.url} target="_blank" rel="noreferrer">Read the full licence <Icon icon={ArrowUpRight01Icon} size={14} /></a>
         )}
         <span className="dnote">A summary, not legal advice.</span>
       </div>
-    </section>
+    </Block>
   );
 }

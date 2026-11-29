@@ -96,7 +96,7 @@ export function GlyphsCard({ codepoints, fontCss, note, toast }: { codepoints: S
       {open && filtered.length === 0 && <p className="sub">No matching characters in this font.</p>}
       {open && filtered.length > shown && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(shown + PAGE * 2)}>Show more ({filtered.length - shown} left)</button>}
       {list.length > preview.length && (
-        <button className="linkbtn dmore" aria-expanded={open} onClick={() => { setOpen(!open); setQuery(''); setBlock('all'); setShown(PAGE); }}>
+        <button className="btn wide dshowall" aria-expanded={open} onClick={() => { setOpen(!open); setQuery(''); setBlock('all'); setShown(PAGE); }}>
           {open ? 'Show fewer letters' : `See all ${list.length} letters`} <Icon icon={ArrowRight01Icon} size={14} className={open ? 'up' : undefined} />
         </button>
       )}
