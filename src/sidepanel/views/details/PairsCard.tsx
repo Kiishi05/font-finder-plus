@@ -7,7 +7,6 @@ import { Icon } from '../../components/Icon';
 import { trySwap, undoSwap, useGoogleFont, useSwaps } from '../../lib/google';
 import type { ShapeResult } from '../../lib/shapes';
 import { CopyButton } from './CopyButton';
-import { Block } from '../../components/Block';
 
 export function PairsCard({ id, shape, loading, classification, name, fontCss, exclude, pageKey, pageFonts, tabId, toast }: { id?: string; shape: ShapeResult | null; loading?: boolean; classification: Classification; name: string; fontCss: string; exclude: string; pageKey: string | null; pageFonts: PageFontUsage[] | null; tabId: number | null; toast: (m: string) => void }) {
   const swaps = useSwaps(tabId);
@@ -15,7 +14,11 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
   // Every partner for one font has the same role: a heading font, or a body font.
   const forBody = pairs[0]?.role === 'body';
   return (
-    <Block id={id} title={forBody ? 'Pair with a body font' : 'Pair with a heading font'} info={`Fonts that go well with ${name}, shown with ${name} as the ${forBody ? 'headings' : 'body text'}.`} count={pairs.length > 0 ? `${pairs.length} fonts` : undefined}>
+    <section className="section" id={id}>
+      <div className="dpairhead">
+        <div className="sechead"><h2>{forBody ? 'Pair with a body font' : 'Pair with a heading font'}</h2>{pairs.length > 0 && <span className="count">{pairs.length}</span>}</div>
+        {pairs.length > 0 && <p className="sub">Shown with {name} as the {forBody ? 'headings' : 'body text'}.</p>}
+      </div>
       {!shape && <p className="sub">{loading ? 'Measuring the font…' : 'The font could not be measured, so pairs cannot be suggested.'}</p>}
       {shape && !pairs.length && <p className="sub">No pairs to suggest for this font.</p>}
       {pairs.length > 0 && (
@@ -28,7 +31,7 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
         </div>
       )}
       {pairs.length > 0 && <p className="dnote">Suggestions, not rules: a contrasting style, a similar x-height ratio, and well-made, widely used free families.</p>}
-    </Block>
+    </section>
   );
 }
 
@@ -63,20 +66,19 @@ function PairRow({ p, name, fontCss, target, active, tabId, toast }: { p: Pair; 
   const pairCss = `h1, h2, h3 { font-family: "${heading.label}"; }\nbody { font-family: "${body.label}"; }`;
   return (
     <div className="dinner dpair" title={p.reason}>
-      <div className="nm">
-        <b>{p.family}</b><span className="faint">for {p.role === 'body' ? 'body text' : 'headings'}</span>
-        <span className="grow" />
-        {target && (
-          <button className="iconbtn sm tip" aria-pressed={active} data-tip={active ? 'Showing on page' : 'Try on page'} aria-label={active ? 'Showing on page' : `Try ${p.family} on the page`} onClick={tryIt} disabled={busy}>
-            <Icon icon={Target02Icon} size={16} />
-          </button>
-        )}
-      </div>
+      <div className="nm"><b>{p.family}</b><span className="faint">for {p.role === 'body' ? 'body text' : 'headings'}</span></div>
       <div className="hd" style={{ fontFamily: heading.css }}>A quiet place to read</div>
       <div className="bd" style={{ fontFamily: body.css }}>Good type rarely announces itself. It sets a pace, gives the eye somewhere to rest, and lets the words do their work.</div>
       <div className="btns">
-        <CopyButton className="btn sm" icon={SourceCodeIcon} label="Copy CSS" ariaLabel="Copy CSS for the pair" text={pairCss} />
-        <a className="btn sm" href={googleFontsUrl(p.family)} target="_blank" rel="noreferrer">Open Google Fonts <Icon icon={ArrowUpRight01Icon} size={13} /></a>
+        {target && (
+          <button className={`btn sm${active ? ' primary' : ''}`} aria-pressed={active} onClick={tryIt} disabled={busy} title={`Shows ${p.family} in place of ${target.displayName || target.family} on the page`}>
+            <Icon icon={Target02Icon} size={15} />
+            {busy ? 'Loading…' : active ? 'Showing on page' : 'Try on page'}
+          </button>
+        )}
+        <a className="linkbtn" href={googleFontsUrl(p.family)} target="_blank" rel="noreferrer">Google Fonts <Icon icon={ArrowUpRight01Icon} size={13} /></a>
+        <span className="grow" />
+        <CopyButton className="iconbtn sm" icon={SourceCodeIcon} ariaLabel="Copy CSS for the pair" tip="Copy CSS" text={pairCss} />
       </div>
     </div>
   );

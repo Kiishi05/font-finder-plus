@@ -98,7 +98,7 @@ export {
   WifiDisconnected01Icon,
 } from '@hugeicons/core-free-icons';
 // Dock and modern panel icons
-export { SidebarRightIcon, RulerIcon, CursorPointer02Icon, WifiError01Icon, File01Icon, Settings01Icon } from '@hugeicons/core-free-icons';
+export { SidebarRightIcon, RulerIcon } from '@hugeicons/core-free-icons';
 // Image tab (redesign) icons
 export {
   Cancel01Icon as ImgCloseIcon,

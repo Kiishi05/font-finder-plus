@@ -19,6 +19,7 @@ export function LanguagesCard({ coverage, loading, empty, fontCss }: { coverage:
   const [open, setOpen] = useState<string | null>(null);
   const [showNone, setShowNone] = useState(false);
   const [all, setAll] = useState(false);
+  const full = results.filter((r) => r.status === 'full').length;
   const someAll = results.filter((r) => r.status !== 'none');
   // A long list starts with its first few; the rest are one tap away.
   const fold = someAll.length > FIRST + 2 && !all;
@@ -27,15 +28,16 @@ export function LanguagesCard({ coverage, loading, empty, fontCss }: { coverage:
   const toggle = (code: string) => setOpen(open === code ? null : code);
   return (
     <div className="dlangs">
+      <div className="dsubhead"><h3>Languages</h3>{coverage && <span className="count">{full} of {results.length} supported</span>}</div>
       {loading && !coverage && <p className="sub">Reading the font's characters…</p>}
       {!loading && !coverage && <p className="sub">{empty}</p>}
       {coverage && (
         <>
           <div className="langs">
-            {some.map((r, i) => <LangRow key={r.pack.code} n={i + 1} r={r} open={open === r.pack.code} onToggle={() => toggle(r.pack.code)} fontCss={fontCss} />)}
+            {some.map((r) => <LangRow key={r.pack.code} r={r} open={open === r.pack.code} onToggle={() => toggle(r.pack.code)} fontCss={fontCss} />)}
             {fold && (
-              <button className="btn wide dshowall" onClick={() => setAll(true)}>
-                <Icon icon={ArrowDown01Icon} size={14} />Show all {someAll.length} supported
+              <button className="linkbtn dmore dmorelang" onClick={() => setAll(true)}>
+                Show {someAll.length - FIRST} more supported <Icon icon={ArrowDown01Icon} size={14} />
               </button>
             )}
             {none.length > 0 && !showNone && (
@@ -56,16 +58,16 @@ export function LanguagesCard({ coverage, loading, empty, fontCss }: { coverage:
   );
 }
 
-function LangRow({ r, n, open, onToggle, fontCss }: { r: PackResult; n?: number; open: boolean; onToggle: () => void; fontCss: string }) {
+function LangRow({ r, open, onToggle, fontCss }: { r: PackResult; open: boolean; onToggle: () => void; fontCss: string }) {
   const label = r.status === 'full' ? 'Supported' : r.status === 'none' ? 'Not included' : `${r.missing.length} letters missing`;
   const sample = languageSample(r.pack.code);
   return (
     <div className="lang">
       <button className="langhead" aria-expanded={open} onClick={onToggle}>
-        {n != null && <span className="n">{String(n).padStart(2, '0')}</span>}
         <span>{r.pack.label}</span>
+        <span className="faint">{r.pack.script}</span>
         <span className="grow" />
-        <span className={`lst ${r.status}`}><i />{label}</span>
+        <span className={`lst ${r.status}`}>{label}</span>
       </button>
       {open && (
         <div className="langbody">

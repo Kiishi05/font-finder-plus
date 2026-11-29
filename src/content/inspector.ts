@@ -92,22 +92,6 @@ async function loadUiFonts() {
   await Promise.all([load('Geist.woff2', 'Geist'), load('Geist-ext.woff2', 'Geist'), load('GeistMono.woff2', 'Geist Mono'), load('GeistMono-ext.woff2', 'Geist Mono')]);
 }
 
-/** The dock is light or dark to match the extension's Appearance setting (System follows the computer). */
-function followTheme() {
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  let theme = 'system';
-  const apply = () => {
-    const dark = theme === 'dark' || (theme === 'system' && media.matches);
-    root?.querySelector('.dock')?.setAttribute('data-mode', dark ? 'dark' : 'light');
-  };
-  chrome.storage.local.get('theme').then((r) => { if (typeof r.theme === 'string') theme = r.theme; apply(); }).catch(apply);
-  chrome.storage.onChanged.addListener((c, area) => {
-    if (area === 'local' && c.theme) { theme = String(c.theme.newValue ?? 'system'); apply(); }
-  });
-  media.addEventListener('change', apply);
-  apply();
-}
-
 function ensureUi() {
   if (root) return;
   host = document.createElement('div');
@@ -157,7 +141,6 @@ function ensureUi() {
       <button class="db stop" data-dock="off" aria-label="Turn off">${iconSvg(Cancel01Icon, 20)}<span class="tip">Turn off<span class="k">Esc</span></span></button>
     </div>
     <div class="flag" hidden></div>`;
-  followTheme();
   document.documentElement.appendChild(host);
 
   $('.pin').addEventListener('click', (e) => {

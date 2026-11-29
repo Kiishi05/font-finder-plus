@@ -215,11 +215,3 @@
 @media (prefers-reduced-motion: reduce) {
   .idrop, .itool, .ocrline, .ibar i, .ifold .chev, .histmain { transition: none; }
 }
-
-/* ---- Design v2 (Figma "Font Finder Design", Image) ---- */
-.dangerbtn { color: var(--red-text); background: var(--red-soft); width: 100%; }
-.irecent .rlist { gap: 4px; }
-.iadj .btn.wide { width: 100%; background: var(--inset); }
-.itool { border-radius: 12px; background: var(--inset); }
-.itool[aria-pressed='true'] { background: var(--ink); color: var(--card); }
-.dsub kbd.cap { margin: 0 2px; vertical-align: middle; }

@@ -4,7 +4,7 @@ import { knownFont } from '../../shared/licences';
 import { CLASS_LABEL, SOURCE_LABEL, googleFamily, googleFontsUrl, licenseBadge, adobeFontsUrl } from '../../shared/catalog';
 import { declarationCss, fontStackCss, round, tidyStack } from '../../shared/css';
 import { db, saveFont, upsertFont } from '../../shared/db';
-import { Alert02Icon, Share08Icon, ArrowLeft01Icon, ArrowUpRight01Icon, ArrowRight01Icon, Bookmark02Icon, Copy01Icon, Delete02Icon, SourceCodeIcon, Target02Icon } from '../../shared/icons';
+import { Alert02Icon, Share08Icon, ArrowLeft01Icon, ArrowUpRight01Icon, Bookmark02Icon, Copy01Icon, Delete02Icon, SourceCodeIcon, Target02Icon } from '../../shared/icons';
 import { sendToTab } from '../../shared/messages';
 import { bestFileUrl, recordFromUsage } from '../../shared/records';
 import { FORMAT_LABEL } from '../../shared/sources';
@@ -33,8 +33,6 @@ import { SectionNav } from './details/SectionNav';
 import { CopyButton } from './details/CopyButton';
 import { shapeFor, type ShapeResult } from '../lib/shapes';
 import { CollectionPicker } from '../components/CollectionPicker';
-import { Block } from '../components/Block';
-import { checkPacks } from '../../shared/languages';
 
 interface Props {
   fontId: string;
@@ -56,7 +54,6 @@ const SECTIONS: [string, string][] = [
   ['sec-pairs', 'Pairs'],
   ['sec-page', 'Page'],
   ['sec-letters', 'Letters'],
-  ['sec-languages', 'Languages'],
   ['sec-files', 'Files'],
 ];
 
@@ -191,8 +188,6 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
     }
   };
   const langCoverage = gfCov ?? localCov ?? fileCov;
-  const langResults = useMemo(() => (langCoverage ? checkPacks(langCoverage.codepoints) : []), [langCoverage]);
-  const langCount = langCoverage ? `${langResults.filter((r) => r.status === 'full').length} of ${langResults.length} supported` : undefined;
 
   // Shape, for similar fonts and pairs.
   const [shape, setShape] = useState<ShapeResult | null>(null);
@@ -220,6 +215,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
   const from = data.source === 'image' ? 'Image' : usage ? 'Page' : 'Library';
   const meta = [CLASS_LABEL[classification], isVariable ? 'Variable' : null, data.source ? SOURCE_LABEL[data.source] : 'Unknown source', foundryText].filter(Boolean).join(' · ');
   const known = knownFont(name);
+  const em = (v: number | null | undefined) => (v && parsed?.unitsPerEm ? `${round(v / parsed.unitsPerEm, 2)} em` : null);
   const text = sampleText(tester, name);
 
   return (
@@ -227,8 +223,9 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
       <div className="subtop">
         <button className="backbtn tip" data-tip={`Back to ${from}`} aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
         <span className="crumb"><span>{from} /</span><b>{name}</b></span>
-        <button className={`backbtn dsave tip${saved ? ' on' : ''}`} data-tip={saved ? 'Saved' : 'Save'} aria-pressed={!!saved} aria-label={saved ? 'Saved, click to remove from your library' : 'Save to your library'} onClick={doSave}>
-          <Icon icon={Bookmark02Icon} size={18} filled={!!saved} />
+        <button className={`btn sm dsave${saved ? ' on' : ' primary'}`} aria-pressed={!!saved} aria-label={saved ? 'Saved, click to remove from your library' : 'Save to your library'} onClick={doSave}>
+          <Icon icon={Bookmark02Icon} size={15} filled={!!saved} />
+          {saved ? 'Saved' : 'Save'}
         </button>
       </div>
 
@@ -322,7 +319,8 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
 
       <PairsCard id="sec-pairs" shape={shape} loading={shapeLoading} classification={classification} name={name} fontCss={preview.css} exclude={gf?.family ?? name} pageKey={usage?.key ?? null} pageFonts={pageScan?.fonts ?? null} tabId={tabId} toast={toast} />
 
-      <Block id="sec-page" title="On this page" info="How this page uses the font." count={usage ? `${usage.elementCount} ${usage.elementCount === 1 ? 'element' : 'elements'}` : undefined}>
+      <section className="section" id="sec-page">
+        <div className="sechead"><h2>On this page</h2>{usage && <span className="count">{usage.elementCount} {usage.elementCount === 1 ? 'element' : 'elements'}</span>}</div>
         {!usage && <p className="sub">Open this font from the Page tab on a site to see where and how it is used.</p>}
         {usage && (
           <dl className="specs">
@@ -349,47 +347,51 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           )}
           <CopyButton className="btn sm" icon={SourceCodeIcon} label="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
         </div>
-      </Block>
+      </section>
 
-      <Block id="sec-letters" title="Letters" info="Every character in the font. Pick one to see it large and copy it." count={letters > 0 ? `${letters} letters` : undefined}>
+      <section className="section" id="sec-letters">
+        <div className="sechead"><h2>Letters and languages</h2>{letters > 0 && <span className="count">{letters} letters</span>}</div>
         <GlyphsCard
           codepoints={glyphSet}
           fontCss={glyphCss}
           toast={toast}
           note={glyphSet ? (fileCov ? 'From the font files this site loads. Boxes mean the character is missing.' : 'From the copy installed on this computer.') : kind === 'web' ? 'The font file could not be read, so its characters cannot be shown.' : 'Use "Show installed styles" below to see the characters of the installed copy.'}
         />
-      </Block>
-
-      <Block id="sec-languages" title="Languages" info="Which languages the font can write. A language counts when every letter of its alphabet is in the font." count={langCount}>
         <LanguagesCard
           coverage={langCoverage}
           loading={covLoading || (!!gf && !gfCov)}
           fontCss={kind === 'web' ? preview.css : glyphCss}
           empty={kind === 'web' ? 'The font file could not be read, so its characters are unknown.' : 'Use "Show installed styles" below to read the installed copy and check its languages.'}
         />
-      </Block>
+      </section>
 
-      <Block id="sec-files" title="Files" info="Facts read from the font file." count={kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed' : 'No file'}>
-        <MetricsCard fontCss={preview.css} weight={weight} parsed={parsed} />
-        <div className="ftiles">
-          {parsed && <div><span>Units per em</span><b>{parsed.unitsPerEm}</b></div>}
-          {parsed && <div><span>Glyphs</span><b>{parsed.glyphCount}</b></div>}
-          <div><span>Format</span><b>{parsed ? FORMAT_LABEL[parsed.format] ?? parsed.format : data.format ? FORMAT_LABEL[data.format] ?? data.format : kind === 'web' ? 'Unknown' : 'Installed'}{parsed?.axes.length ? ', variable' : ''}</b></div>
-          {parsed && <div><span>File size</span><b>{round(parsed.byteLength / 1024, 1)} KB</b></div>}
-        </div>
-        <details className="devfold">
-          <summary><Icon icon={SourceCodeIcon} size={15} /><span>For developers{kind === 'web' && nFiles ? <small> · {nFiles} {nFiles === 1 ? 'file' : 'files'}</small> : null}</span><Icon icon={ArrowRight01Icon} size={15} /></summary>
-          <dl className="dkv">
-            <dt>Served from</dt>
-            <dd>{data.source ? SOURCE_LABEL[data.source] : 'Unknown'}{data.sourceHost ? <span className="faint"> {data.sourceHost}</span> : null}</dd>
-            {parsed?.familyName && parsed.familyName !== name && (<><dt>Name in file</dt><dd>{parsed.familyName}</dd></>)}
-            {parsed?.version && (<><dt>Version</dt><dd>{parsed.version}</dd></>)}
-            {parsed && (<><dt>Characters</dt><dd>{parsed.characterCount}</dd></>)}
-          </dl>
-          {kind === 'web' && <FilesCard files={files} toast={toast} />}
-          {kind === 'web' && !nFiles && <p className="sub">No font file address is known for this font.</p>}
+      <section className="section" id="sec-files">
+        <div className="sechead"><h2>Files</h2><span className="count">{kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed font' : 'No file'}</span></div>
+        {kind === 'web' && <FilesCard files={files} toast={toast} />}
+        {kind === 'web' && !nFiles && <p className="sub">No font file address is known for this font.</p>}
+        <dl className="dkv">
+          <dt>Served from</dt>
+          <dd>{data.source ? SOURCE_LABEL[data.source] : 'Unknown'}{data.sourceHost ? <span className="faint"> {data.sourceHost}</span> : null}</dd>
+          <dt>Format</dt>
+          <dd>{parsed ? FORMAT_LABEL[parsed.format] ?? parsed.format : data.format ? FORMAT_LABEL[data.format] ?? data.format : kind === 'web' ? 'Unknown' : 'Installed font'}{parsed?.axes.length ? ', variable' : ''}</dd>
+          <dt>Google Fonts</dt>
+          <dd>{gf ? (<a href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">Available as {gf.family}</a>) : 'Not in the catalogue'}</dd>
+          <dt>Foundry</dt>
+          <dd>{foundryText ? `${foundryText}${parsed?.manufacturer ? ' (from the file)' : ''}` : 'Unknown'}</dd>
+          <dt>Designer</dt>
+          <dd>{designerText ?? 'Unknown'}</dd>
+          {parsed?.familyName && parsed.familyName !== name && (<><dt>Name in file</dt><dd>{parsed.familyName}</dd></>)}
+          {parsed?.version && (<><dt>Version</dt><dd>{parsed.version}</dd></>)}
+          {parsed && (<><dt>File</dt><dd>{round(parsed.byteLength / 1024, 1)} KB, {parsed.glyphCount} glyphs, {parsed.characterCount} characters</dd></>)}
+          {em(parsed?.xHeight) && (<><dt>x-height</dt><dd>{em(parsed?.xHeight)}</dd></>)}
+          {em(parsed?.capHeight) && (<><dt>Cap height</dt><dd>{em(parsed?.capHeight)}</dd></>)}
+          {parsed && (<><dt>Units per em</dt><dd>{parsed.unitsPerEm}</dd></>)}
+        </dl>
+        <details className="dfold">
+          <summary>Cap height and x-height diagram</summary>
+          <MetricsCard fontCss={preview.css} weight={weight} parsed={parsed} />
         </details>
-      </Block>
+      </section>
 
       <InstalledCard family={parsed?.familyName ?? name} onFaces={onInstalled} />
 
@@ -450,7 +452,7 @@ function MetricsCard({ fontCss, weight, parsed }: { fontCss: string; weight: str
       const ink = styles.getPropertyValue('--ink').trim();
       const field = styles.getPropertyValue('--inset').trim();
       const muted = styles.getPropertyValue('--faint').trim();
-      const xline = '#2F6BFF';
+      const xline = styles.getPropertyValue('--muted').trim();
       c.fillStyle = field;
       c.beginPath();
       c.roundRect(0, 0, w, h, 12);
@@ -492,13 +494,7 @@ function MetricsCard({ fontCss, weight, parsed }: { fontCss: string; weight: str
     // It sits in a fold: draw again once it has a width.
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
     ro.observe(canvas);
-    // Redraw when the panel switches between light and dark.
-    const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
-    const mo = new MutationObserver(redraw);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', redraw);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); media.removeEventListener('change', redraw); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fontCss, weight, parsed]);
 
   return (

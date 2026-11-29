@@ -7,7 +7,6 @@ import type { Classification } from '../../../shared/types';
 import { Icon } from '../../components/Icon';
 import { trySwap, undoSwap, useGoogleFont, useSwaps } from '../../lib/google';
 import type { ShapeResult } from '../../lib/shapes';
-import { Block } from '../../components/Block';
 
 interface Props {
   id?: string;
@@ -66,7 +65,8 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
 
   const shown = all ? matches : matches.slice(0, FIRST);
   return (
-    <Block id={id} title="Similar free fonts" info="Free fonts that look closest, measured from the letter shapes." count={matches.length > 0 ? `${matches.length} fonts` : undefined}>
+    <section className="section" id={id}>
+      <div className="sechead"><h2>Similar free fonts</h2>{matches.length > 0 && <span className="count">{matches.length}</span>}</div>
       {loading && !shape && <p className="sub">Measuring the font…</p>}
       {shape && letters === undefined && <p className="sub">Comparing letter shapes…</p>}
       {letters === false && <p className="sub">Compared by proportions only (its letters could not be drawn), so these are rougher.</p>}
@@ -88,7 +88,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
             </div>
           )}
           {matches.length > FIRST && (
-            <button className="btn wide dshowall" aria-expanded={all} onClick={() => setAll(!all)}>
+            <button className="linkbtn dmore" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? 'Show fewer' : `Show all ${matches.length}`} <Icon icon={ArrowDown01Icon} size={14} className={all ? 'flip' : undefined} />
             </button>
           )}
@@ -101,7 +101,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
           </p>
         </>
       )}
-    </Block>
+    </section>
   );
 }
 
@@ -125,7 +125,7 @@ function MatchRow({ m, text, active, busy, canTry, onTry }: { m: Match; text: st
             {busy ? 'Loading…' : active ? 'Showing on page' : 'Try on page'}
           </button>
         )}
-        <a className="btn sm" href={src.url} target="_blank" rel="noreferrer">Open {src.site} <Icon icon={ArrowUpRight01Icon} size={13} /></a>
+        <a className="linkbtn" href={src.url} target="_blank" rel="noreferrer">{src.site} <Icon icon={ArrowUpRight01Icon} size={13} /></a>
       </div>
     </div>
   );
