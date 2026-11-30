@@ -275,3 +275,36 @@
 .shacts { display: inline-flex; gap: 8px; flex: none; }
 .shareprev { padding: 16px; }
 .shareprev canvas { border-radius: 12px; }
+
+/* ---- Page v2, round 2 ---- */
+/* Offline drawing colours (Figma) */
+:root { --off-line: #E5E5E5; --off-fill: #F2F2F2; }
+:root[data-theme='dark'] { --off-line: #202020; --off-fill: #313131; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --off-line: #202020; --off-fill: #313131; } }
+.esk-off { display: block; }
+
+/* Type your own text: text on its own row, then language, size and more (Figma) */
+.tester.tbar { flex-wrap: wrap; row-gap: 20px; column-gap: 8px; padding: 16px; min-height: 0; }
+.tester.tbar .tbar-input { flex: 1 1 100%; gap: 8px; }
+.tester.tbar .tbar-input input { height: 18px; font-size: 13px; }
+.tester.tbar > :last-child { margin-left: auto; }
+.tester.tbar .ddbtn, .tester.tbar .tbar-sizebox { height: 34px; padding: 0 10px; border-radius: 10px; background: var(--inset); color: var(--muted); font-size: 13px; gap: 8px; }
+.tester.tbar .ddbtn .ddlabel { color: var(--muted); }
+.tester.tbar .tbar-sizebox output { font: 400 13px/13px var(--mono); color: var(--muted); }
+.tester.tbar .tbar-size { width: 64px; }
+
+/* Make it free: the percentage is Geist Mono */
+.mflist .pct { font-family: var(--mono); font-size: 13px; }
+
+/* Fonts did not load, open: bulleted names in a grey block */
+.nllist { margin: 0 16px 16px; padding: 16px; border-radius: 12px; background: var(--inset); gap: 24px; }
+.nllist li { gap: 8px; font-size: 13px; line-height: 20px; color: var(--faint); }
+.nllist b { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ink); padding-left: 12px; }
+.nllist b::before { content: '•'; display: inline-block; width: 12px; margin-left: -12px; color: var(--ink); }
+
+/* Share card top bar: back on the left, the title centred, Download and Copy on the right, all on grey */
+.subtop.shtop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.shtop .crumb { justify-content: center; }
+.shtop .shacts { justify-self: end; }
+.shtop .backbtn { background: var(--track); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .shtop .backbtn:hover { background: var(--border); } }

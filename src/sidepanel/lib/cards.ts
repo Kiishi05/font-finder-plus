@@ -330,56 +330,70 @@ export async function fontCssForUsage(u: import('../../shared/types').PageFontUs
   return `"${u.family}", system-ui`;
 }
 
+/** "Fonts used on [site]" (Figma: Share card). Laid out on the 344px design frame and scaled up to the export size. */
+const SITE_CARD = {
+  dark: { bg: '#181818', ink: '#FFFFFF', muted: '#737373', line: '#1D1D1D', mark: '#F1F1F1' },
+  light: { bg: '#F2F1EC', ink: '#1D1D1D', muted: '#8B8B8B', line: '#EAE9E6', mark: '#141414' },
+} as const;
 export async function drawSiteCard(canvas: HTMLCanvasElement, o: { size: CardSize; theme: Theme; host: string; fonts: SiteFont[]; watermark: boolean }): Promise<void> {
   const [W, H] = SIZES[o.size];
   canvas.width = W;
   canvas.height = H;
-  const c = canvas.getContext('2d')!;
-  const t = THEMES[o.theme];
+  const c = canvas.getContext('2d')! as CanvasRenderingContext2D & { letterSpacing?: string };
+  const t = o.theme === 'light' ? SITE_CARD.light : SITE_CARD.dark;
   const portrait = o.size === 'portrait';
-  const pad = Math.round(W * 0.065);
-  const inner = W - pad * 2;
+  // Design frame: landscape 344×282 (padding 16, gap 24, names 26/4, fonts 20 apart);
+  // portrait 344×394 (padding 24×16, gap 40, names 32/6, fonts 40 apart).
+  const d = portrait ? { h: 394, padY: 24, padX: 16, gap: 40, name: 32, sub: 6, between: 40 } : { h: 282, padY: 16, padX: 16, gap: 24, name: 26, sub: 4, between: 20 };
+  const k = Math.min(W / 344, H / d.h);
+  const padX = d.padX * k, padY = d.padY * k, inner = W - padX * 2;
   await ready(o.fonts as CardFont[], o.fonts.map((f) => f.name));
   c.fillStyle = t.bg;
   c.fillRect(0, 0, W, H);
-  c.textBaseline = 'alphabetic';
+  c.textBaseline = 'top';
+  const cap = 11 * k;
+  c.font = `400 ${cap}px ${MONO}`;
   c.fillStyle = t.muted;
-  c.font = `400 ${portrait ? 24 : 21}px ${MONO}`;
-  c.fillText(`[FONTS USED ON ${o.host.toUpperCase()}]`.slice(0, 80), pad, pad + 24);
+  const site = /^[\d.:]+$/.test(o.host) ? o.host : o.host.replace(/^www\./, '').replace(/\./g, ' ');
+  c.fillText(`FONTS USED ON ${site.toUpperCase()}`.slice(0, 60), padX, padY);
 
-  const footer = H - pad;
-  const top = pad + 70;
-  const bottom = footer - 70;
+  const footerH = 28 * k;
+  const top = padY + cap + d.gap * k;
+  const bottom = H - padY - footerH - d.gap * k;
   const n = Math.max(1, o.fonts.length);
-  const slot = (bottom - top) / n;
+  const block = d.name * k + d.sub * k + cap;
+  // Even spacing that never runs past the footer.
+  const between = Math.min(d.between * k, n > 1 ? (bottom - top - block * n) / (n - 1) : 0);
   o.fonts.forEach((f, i) => {
-    const y0 = top + slot * i;
+    const y = top + i * (block + between);
     const nameFont = (sz: number) => `${f.style} ${f.weight} ${sz}px ${f.css}`;
-    const size = fit(c, nameFont, f.name, inner, Math.min(portrait ? 150 : 120, slot * 0.62), 28, 1);
+    const size = fit(c, nameFont, f.name, inner, d.name * k, 12 * k, 1);
+    c.letterSpacing = `${-0.01 * size}px`;
     c.font = nameFont(size);
     c.fillStyle = t.ink;
-    c.fillText(wrap(c, f.name, inner, 1)[0] ?? f.name, pad, y0 + size * 0.95);
-    c.font = `400 ${portrait ? 20 : 17}px ${MONO}`;
+    c.fillText(wrap(c, f.name, inner, 1)[0] ?? f.name, padX, y);
+    c.letterSpacing = '0px';
+    c.font = `400 ${cap}px ${MONO}`;
     c.fillStyle = t.muted;
-    c.fillText(f.label.slice(0, 90), pad, y0 + size * 0.95 + (portrait ? 34 : 28));
-    if (i < n - 1) {
-      c.strokeStyle = t.line;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(pad, y0 + slot - 8);
-      c.lineTo(W - pad, y0 + slot - 8);
-      c.stroke();
-    }
+    c.fillText(f.label.slice(0, 70), padX, y + d.name * k + d.sub * k);
   });
 
-  c.strokeStyle = t.line;
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(pad, footer - 44);
-  c.lineTo(W - pad, footer - 44);
-  c.stroke();
+  const fy = H - padY - footerH;
+  c.fillStyle = t.line;
+  c.fillRect(padX, fy, inner, Math.max(1, k));
+  c.font = `400 ${cap}px ${MONO}`;
   c.fillStyle = t.muted;
-  c.font = `400 ${portrait ? 20 : 18}px ${MONO}`;
-  c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'}`, pad, footer);
-  if (o.watermark) drawMark(c, t, W - pad, footer, portrait ? 22 : 20);
+  c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'}`, padX, fy + 16 * k);
+  if (o.watermark) {
+    c.font = `400 ${cap}px ${UI}`;
+    const label = 'Font Finder Plus';
+    const w = c.measureText(label).width;
+    const x = W - padX - w;
+    c.fillStyle = t.mark;
+    c.fillText(label, x, fy + 16 * k);
+    c.fillStyle = '#4CC884';
+    c.beginPath();
+    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
+    c.fill();
+  }
 }
