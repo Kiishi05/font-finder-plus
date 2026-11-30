@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { googleFontsUrl } from '../../../shared/catalog';
 import { ArrowDown01Icon, SourceCodeIcon, Target02Icon } from '../../../shared/icons';
 import { pairsFor, type Pair } from '../../../shared/similar';
 import type { Classification, PageFontUsage } from '../../../shared/types';
@@ -87,7 +86,6 @@ function PairRow({ n, p, name, fontCss, target, active, tabId, toast }: { n: num
           </button>
         )}
         <CopyButton className="btn sm" icon={SourceCodeIcon} iconSize={16} label="Copy CSS" ariaLabel="Copy CSS for the pair" text={pairCss} />
-        <a className="btn sm" href={googleFontsUrl(p.family)} target="_blank" rel="noreferrer">Open Google Fonts</a>
       </div>
     </div>
   );

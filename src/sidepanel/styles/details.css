@@ -425,7 +425,7 @@
 .dview .shotdel { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 100px; background: #FFFFFF; color: #D32F2F; padding: 0; }
 .dview .shothost { font: 400 11px/11px var(--mono); color: var(--ddesc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme='dark'] .dview .shothost { color: #8B8B8B; }
-.dview .block:has(.shots) .section, .dview .block:has(.shotdel) .section { gap: 24px; }
+.dview .block:has(.shots) .section, .dview .block:has(.shotdel) .section { gap: 20px; }
 
 /* Share card for one font (Figma) */
 .dshareview { display: contents; --dchip: #F2F2F2; }
@@ -449,3 +449,22 @@
 /* A pair that can be tried on the page: Try on page gets its own row */
 .dview .dpair .btns:has(> :nth-child(3)) { flex-wrap: wrap; }
 .dview .dpair .btns:has(> :nth-child(3)) > :first-child { flex-basis: 100%; }
+
+/* Round 3 fixes */
+/* The picked letter: the big letter on the left, everything stretched to the box edges */
+.dview .glyphsel { align-items: stretch; grid-template-columns: none; }
+.dview .devrow .iconbtn.sm { margin-left: auto; }
+/* Text in a font always shows its full height (descenders like g and y) */
+.dview .dspec .specimen, .dview .dplay, .dview .dinner .mprev, .dpair .hd, .dhead .nm { overflow-x: clip; overflow-y: visible; padding-bottom: 0.12em; }
+.dview .dspec .specimen { line-height: 1.15; }
+/* Notes to Remove: 16 */
+.dview .dlib .dnotes + .dremove { margin-top: -8px; }
+/* Where you saw it: the picture sits inside its grey box; delete shows on hover */
+.dview .shotimg { padding: 8px; background: var(--dchip); }
+.dview .shotimg img { border-radius: 4px; }
+.dview .shotdel { opacity: 0; transition: opacity 150ms ease; }
+.dview .shotwrap:hover .shotdel, .dview .shotwrap:focus-within .shotdel { opacity: 1; }
+@media (hover: none) { .dview .shotdel { opacity: 1; } }
+.dview .shot { align-items: stretch; }
+.dview .shotwrap, .dview .shotimg { width: 100%; min-width: 0; }
+.dview .shotimg { aspect-ratio: auto; }

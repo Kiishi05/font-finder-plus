@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { freeSourceOf } from '../../../shared/catalog';
-import { ArrowDown01Icon, Target02Icon } from '../../../shared/icons';
+import { ArrowDown01Icon, ArrowUpRight01Icon, Target02Icon } from '../../../shared/icons';
 import type { Match } from '../../../shared/similar';
 import { freeLookalikes, type LookalikeInput, type LookalikeResult } from '../../lib/lookalike';
 import type { Classification } from '../../../shared/types';
@@ -126,7 +126,7 @@ function MatchRow({ n, m, text, active, busy, canTry, onTry }: { n: number; m: M
             {busy ? 'Loading…' : active ? 'Showing on page' : 'Try on page'}
           </button>
         )}
-        <a className="btn sm" href={src.url} target="_blank" rel="noreferrer">Open {src.site}</a>
+        <a className="btn sm" href={src.url} target="_blank" rel="noreferrer">Open {src.site}<Icon icon={ArrowUpRight01Icon} size={16} /></a>
       </div>
     </div>
   );
