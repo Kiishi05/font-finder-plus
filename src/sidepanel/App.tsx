@@ -211,7 +211,7 @@ export function App() {
       {view.name === 'boards' && <BoardsView onBack={() => setView({ name: 'library' })} onOpen={(id) => setView({ name: 'board', id })} />}
       {view.name === 'board' && <BoardEditor id={view.id} onBack={() => setView({ name: 'boards' })} toast={showToast} />}
       {view.name === 'siteshare' && <SiteShareView tab={tab} onBack={() => setView({ name: 'page' })} toast={showToast} />}
-      {view.name === 'share' && <ShareView fontId={view.fontId} onBack={() => setView(view.back)} toast={showToast} />}
+      {view.name === 'share' && <ShareView fontId={view.fontId} from={view.back.name === 'detail' ? 'Details' : 'Library'} onBack={() => setView(view.back)} toast={showToast} />}
       <BackToTop />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

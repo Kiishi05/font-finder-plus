@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { freeSourceOf } from '../../../shared/catalog';
-import { ArrowDown01Icon, ArrowUpRight01Icon, Target02Icon } from '../../../shared/icons';
+import { ArrowDown01Icon, Target02Icon } from '../../../shared/icons';
 import type { Match } from '../../../shared/similar';
 import { freeLookalikes, type LookalikeInput, type LookalikeResult } from '../../lib/lookalike';
 import type { Classification } from '../../../shared/types';
@@ -66,7 +66,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
 
   const shown = all ? matches : matches.slice(0, FIRST);
   return (
-    <Block id={id} title="Similar free fonts" count={matches.length > 0 ? `${matches.length} fonts` : undefined}>
+    <Block id={id} title="Similar free fonts" info="Free fonts that look like this one. Try one on the page to compare." count={matches.length > 0 ? `${matches.length} fonts` : undefined}>
       {loading && !shape && <p className="sub">Measuring the font…</p>}
       {shape && letters === undefined && <p className="sub">Comparing letter shapes…</p>}
       {letters === false && <p className="sub">Compared by proportions only (its letters could not be drawn), so these are rougher.</p>}
@@ -82,14 +82,14 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
           )}
           {shown.length > 0 && (
             <div className="dinners">
-              {shown.map((m) => (
-                <MatchRow key={m.family} m={m} text={sampleText} active={current === m.family} busy={busy === m.family} canTry={!!pageKey && tabId != null} onTry={() => (current === m.family && tabId != null && pageKey ? undoSwap(tabId, pageKey) : tryIt(m.family))} />
+              {shown.map((m, i) => (
+                <MatchRow key={m.family} n={i + 1} m={m} text={sampleText} active={current === m.family} busy={busy === m.family} canTry={!!pageKey && tabId != null} onTry={() => (current === m.family && tabId != null && pageKey ? undoSwap(tabId, pageKey) : tryIt(m.family))} />
               ))}
             </div>
           )}
           {matches.length > FIRST && (
-            <button className="linkbtn dmore" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? 'Show fewer' : `Show all ${matches.length}`} <Icon icon={ArrowDown01Icon} size={14} className={all ? 'flip' : undefined} />
+            <button className="btn wide dshowall" aria-expanded={all} onClick={() => setAll(!all)}>
+              <Icon icon={ArrowDown01Icon} size={16} className={all ? 'flip' : undefined} />{all ? 'Show fewer' : `Show all ${matches.length}`}
             </button>
           )}
           <p className="dnote">
@@ -105,12 +105,13 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
   );
 }
 
-function MatchRow({ m, text, active, busy, canTry, onTry }: { m: Match; text: string; active: boolean; busy: boolean; canTry: boolean; onTry: () => void }) {
+function MatchRow({ n, m, text, active, busy, canTry, onTry }: { n: number; m: Match; text: string; active: boolean; busy: boolean; canTry: boolean; onTry: () => void }) {
   const css = useGoogleFont(m.family);
   const src = freeSourceOf(m.family);
   return (
     <div className={`match dinner${active ? ' on' : ''}`}>
       <div className="row">
+        <span className="n">{String(n).padStart(2, '0')}</span>
         <b>{m.family}</b>
         <span className="lic free"><i />Free</span>
         <span className="grow" />
@@ -121,11 +122,11 @@ function MatchRow({ m, text, active, busy, canTry, onTry }: { m: Match; text: st
       <div className="btns">
         {canTry && (
           <button className={`btn sm${active ? ' primary' : ''}`} aria-pressed={active} onClick={onTry} disabled={busy}>
-            <Icon icon={Target02Icon} size={15} />
+            <Icon icon={Target02Icon} size={16} />
             {busy ? 'Loading…' : active ? 'Showing on page' : 'Try on page'}
           </button>
         )}
-        <a className="linkbtn" href={src.url} target="_blank" rel="noreferrer">{src.site} <Icon icon={ArrowUpRight01Icon} size={13} /></a>
+        <a className="btn sm" href={src.url} target="_blank" rel="noreferrer">Open {src.site}</a>
       </div>
     </div>
   );

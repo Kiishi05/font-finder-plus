@@ -132,7 +132,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
 }
 
 /** True when the panel shows its dark theme (set in Settings, or the computer's when Settings says System). */
-function usePanelDark(): boolean {
+export function usePanelDark(): boolean {
   const read = () => {
     const t = document.documentElement.getAttribute('data-theme');
     return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;

@@ -4,7 +4,7 @@ import { knownFont } from '../../shared/licences';
 import { CLASS_LABEL, SOURCE_LABEL, googleFamily, googleFontsUrl, licenseBadge, adobeFontsUrl } from '../../shared/catalog';
 import { declarationCss, fontStackCss, round, tidyStack } from '../../shared/css';
 import { db, saveFont, upsertFont } from '../../shared/db';
-import { Alert02Icon, Share08Icon, ArrowLeft01Icon, ArrowUpRight01Icon, Bookmark02Icon, Copy01Icon, Delete02Icon, SourceCodeIcon, Target02Icon } from '../../shared/icons';
+import { Alert02Icon, Share08Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, Bookmark02Icon, Copy01Icon, Delete02Icon, SourceCodeIcon, Target02Icon } from '../../shared/icons';
 import { sendToTab } from '../../shared/messages';
 import { bestFileUrl, recordFromUsage } from '../../shared/records';
 import { FORMAT_LABEL } from '../../shared/sources';
@@ -23,7 +23,7 @@ import type { InstalledFace } from '../lib/installed';
 import { GlyphsCard, glyphCount } from './details/GlyphsCard';
 import { InstalledCard } from './details/InstalledCard';
 import { FilesCard, fileCount } from './details/FilesCard';
-import { LanguagesCard } from './details/LanguagesCard';
+import { LanguagesCard, languageCount } from './details/LanguagesCard';
 import { LicenceCard } from './details/LicenceCard';
 import { Screenshots } from './details/Screenshots';
 import { PairsCard } from './details/PairsCard';
@@ -50,11 +50,12 @@ interface Props {
 
 /** The sections the floating bar at the bottom jumps between. */
 const SECTIONS: [string, string][] = [
-  ['sec-licence', 'Licence'],
+  ['sec-licence', 'License'],
   ['sec-similar', 'Similar'],
   ['sec-pairs', 'Pairs'],
   ['sec-page', 'Page'],
   ['sec-letters', 'Letters'],
+  ['sec-languages', 'Languages'],
   ['sec-files', 'Files'],
 ];
 
@@ -105,12 +106,13 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
   const gfW = gf?.a.find((a) => a[0] === 'wght');
   const wghtAxis = parsed?.axes.find((a) => a.tag === 'wght') ?? (gfW ? { tag: 'wght', name: 'Weight', min: gfW[1], max: gfW[2], default: gfW[3] } : undefined);
   const weights = useMemo(() => {
-    if (wghtAxis) return [...new Set([wghtAxis.min, 300, 400, 600, 800, wghtAxis.max].filter((w) => w >= wghtAxis.min && w <= wghtAxis.max).map(String))].sort((a, b) => +a - +b);
+    if (wghtAxis) return [...new Set([wghtAxis.min, 400, 600, wghtAxis.max].filter((w) => w >= wghtAxis.min && w <= wghtAxis.max).map(String))].sort((a, b) => +a - +b);
     const fromPage = usage?.weights ?? [];
     return fromPage.length ? fromPage : [sample?.fontWeight ?? '400'];
   }, [wghtAxis, usage, sample]);
   const [weight, setWeight] = useState<string>(sample?.fontWeight ?? '400');
   const [italic, setItalic] = useState(false);
+  const [devFiles, setDevFiles] = useState(false);
   const [tester, setTester] = useState<TesterState>({ ...DEFAULT_TESTER, mode: 'language', lang: 'en', size: 36 });
 
   const declared = parseFamilyList(usage?.declaredStacks[0] ?? data.declaredStack ?? `"${family}"`);
@@ -216,18 +218,18 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
   const from = data.source === 'image' ? 'Image' : usage ? 'Page' : 'Library';
   const meta = [CLASS_LABEL[classification], isVariable ? 'Variable' : null, data.source ? SOURCE_LABEL[data.source] : 'Unknown source', foundryText].filter(Boolean).join(' · ');
   const known = knownFont(name);
-  const em = (v: number | null | undefined) => (v && parsed?.unitsPerEm ? `${round(v / parsed.unitsPerEm, 2)} em` : null);
   const text = sampleText(tester, name);
 
   return (
     <div className="dview">
-      <div className="subtop">
+      <div className="subtop shtop">
         <button className="backbtn tip" data-tip={`Back to ${from}`} aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
         <span className="crumb"><span>{from} /</span><b>{name}</b></span>
-        <button className={`btn sm dsave${saved ? ' on' : ' primary'}`} aria-pressed={!!saved} aria-label={saved ? 'Saved, click to remove from your library' : 'Save to your library'} onClick={doSave}>
-          <Icon icon={Bookmark02Icon} size={15} filled={!!saved} />
-          {saved ? 'Saved' : 'Save'}
-        </button>
+        <span className="shacts">
+          <button className={`backbtn dsave tip${saved ? ' on' : ''}`} data-tip={saved ? 'Saved' : 'Save'} aria-pressed={!!saved} aria-label={saved ? 'Saved, click to remove from your library' : 'Save to your library'} onClick={doSave}>
+            <Icon icon={Bookmark02Icon} size={18} filled={!!saved} />
+          </button>
+        </span>
       </div>
 
       <section className="section dhead">
@@ -238,23 +240,11 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
         <h1 className="nm" style={{ fontFamily: preview.css, fontWeight: Number(usage?.sample.fontWeight) || undefined }}>{name}</h1>
         {designerText && <p className="by">by {designerText}</p>}
         <div className="dacts">
-          {gf ? (
-            <a className="btn primary dfull" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">
-              Open on Google Fonts <Icon icon={ArrowUpRight01Icon} size={15} />
-            </a>
-          ) : known ? (
-            <a className={`btn dfull${known.licence === 'commercial' ? '' : ' primary'}`} href={known.url} target="_blank" rel="noreferrer">
-              {known.licence === 'commercial' ? `Buy from ${known.by}` : `Get it from ${known.by}`} <Icon icon={ArrowUpRight01Icon} size={15} />
-            </a>
-          ) : (
-            <span className="grow" />
-          )}
-          <div className="igrp">
-            <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={16} ariaLabel="Copy name" tip="Copy name" text={name} onFail={() => toast('Could not copy')} />
-            <CopyButton className="iconbtn sm" icon={SourceCodeIcon} iconSize={16} ariaLabel="Copy CSS" tip="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
+          <div className="row3">
+            <CopyButton className="btn sm" icon={Copy01Icon} iconSize={16} label="Copy" ariaLabel="Copy name" text={name} onFail={() => toast('Could not copy')} />
+            <CopyButton className="btn sm" icon={SourceCodeIcon} iconSize={16} label="CSS" ariaLabel="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
             <button
-              className="iconbtn sm tip"
-              data-tip="Share card"
+              className="btn sm"
               aria-label="Share card"
               onClick={async () => {
                 // A share card needs the font's record; make sure it exists.
@@ -262,9 +252,16 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
                 onShare(fontId);
               }}
             >
-              <Icon icon={Share08Icon} size={16} />
+              <Icon icon={Share08Icon} size={16} />Share
             </button>
           </div>
+          {gf ? (
+            <a className="btn primary dfull" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">Open on Google Fonts</a>
+          ) : known ? (
+            <a className={`btn dfull${known.licence === 'commercial' ? '' : ' primary'}`} href={known.url} target="_blank" rel="noreferrer">
+              {known.licence === 'commercial' ? `Buy from ${known.by}` : `Get it from ${known.by}`}
+            </a>
+          ) : null}
         </div>
         {!gf && !known && (
           <p className="dnote">
@@ -273,7 +270,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
         )}
         {data.source === 'adobe' && !gf && (
           <a className="btn wide dfull" href={adobeFontsUrl(name)} target="_blank" rel="noreferrer">
-            Find it on Adobe Fonts <Icon icon={ArrowUpRight01Icon} size={15} />
+            Find it on Adobe Fonts
           </a>
         )}
         {data.source === 'adobe' && !gf && <p className="dnote">This site loads it from Adobe Fonts. To use it, add it to a web project with your own Adobe plan (most Creative Cloud plans include Adobe Fonts), or license it from the foundry.</p>}
@@ -295,7 +292,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
             <button key={w} aria-pressed={weight === w && !italic} onClick={() => { setWeight(w); setItalic(false); }}>{w}</button>
           ))}
           <span className="wsep" aria-hidden="true" />
-          <button style={{ fontStyle: 'italic' }} aria-pressed={italic} onClick={() => setItalic(!italic)}>Italic</button>
+          <button aria-pressed={italic} onClick={() => setItalic(!italic)}>Italic</button>
         </div>
         <p
           dir="auto"
@@ -327,7 +324,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
 
       <PairsCard id="sec-pairs" shape={shape} loading={shapeLoading} classification={classification} name={name} fontCss={preview.css} exclude={gf?.family ?? name} pageKey={usage?.key ?? null} pageFonts={pageScan?.fonts ?? null} tabId={tabId} toast={toast} />
 
-      <Block id="sec-page" title="On this page" count={usage ? `${usage.elementCount} ${usage.elementCount === 1 ? 'element' : 'elements'}` : undefined}>
+      <Block id="sec-page" title="On this page" info="How this page uses the font." count={usage ? `${usage.elementCount} ${usage.elementCount === 1 ? 'element' : 'elements'}` : undefined}>
         {!usage && <p className="sub">Open this font from the Page tab on a site to see where and how it is used.</p>}
         {usage && (
           <dl className="specs">
@@ -337,32 +334,33 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
             <div><dt>Letter spacing</dt><dd>{usage.sample.letterSpacing === 'normal' ? '0' : usage.sample.letterSpacing}</dd></div>
           </dl>
         )}
-        <dl className="dkv">
-          {usage && (<><dt>Used for</dt><dd>{roleSummary(usage, 7) || 'Not sure'}</dd></>)}
-          <dt>Rendered as</dt>
-          <dd>{kind === 'web' ? `${name}, web font` : kind === 'local' ? `${name}, installed on this computer` : `${name}`}</dd>
-          {name !== family && (<><dt>CSS name</dt><dd className="mono">{family}</dd></>)}
-          <dt>CSS stack</dt>
-          <dd className="mono">{declared.join(', ')}</dd>
-          {usage?.fellBackFrom.length ? (<><dt>Did not load</dt><dd>{usage.fellBackFrom.join(', ')}</dd></>) : null}
+        <dl className="dkv dkvrows">
+          {usage && (<div><dt>Used for</dt><dd>{roleSummary(usage, 7) || 'Not sure'}</dd></div>)}
+          <div><dt>Rendered as</dt><dd>{kind === 'web' ? `${name}, web font` : kind === 'local' ? `${name}, installed on this computer` : `${name}`}</dd></div>
+          {name !== family && (<div><dt>CSS name</dt><dd>{family}</dd></div>)}
+          <div><dt>CSS stack</dt><dd>{declared.join(', ')}</dd></div>
+          {usage?.fellBackFrom.length ? (<div><dt>Did not load</dt><dd>{usage.fellBackFrom.join(', ')}</dd></div>) : null}
         </dl>
         <div className="dfoot">
           {usage && tabId != null && (
             <button className={`btn sm${outlined ? ' primary' : ''}`} aria-pressed={outlined} onClick={outline}>
-              <Icon icon={Target02Icon} size={15} />{outlined ? 'Showing on page' : 'Show on page'}
+              <Icon icon={Target02Icon} size={16} />{outlined ? 'Showing on page' : 'Show on page'}
             </button>
           )}
-          <CopyButton className="btn sm" icon={SourceCodeIcon} label="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
+          <CopyButton className="btn sm" icon={SourceCodeIcon} iconSize={16} label="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
         </div>
       </Block>
 
-      <Block id="sec-letters" title="Letters and languages" count={letters > 0 ? `${letters} letters` : undefined}>
+      <Block id="sec-letters" title="Letters" info="Every character in the font. Pick one to see it large and copy it." count={letters > 0 ? `${letters} letters` : undefined}>
         <GlyphsCard
           codepoints={glyphSet}
           fontCss={glyphCss}
           toast={toast}
-          note={glyphSet ? (fileCov ? 'From the font files this site loads. Boxes mean the character is missing.' : 'From the copy installed on this computer.') : kind === 'web' ? 'The font file could not be read, so its characters cannot be shown.' : 'Use "Show installed styles" below to see the characters of the installed copy.'}
+          note={glyphSet ? '' : kind === 'web' ? 'The font file could not be read, so its characters cannot be shown.' : 'Use "Show installed styles" below to see the characters of the installed copy.'}
         />
+      </Block>
+
+      <Block id="sec-languages" title="Languages" info="Which languages the font can write. A language counts when every letter of its alphabet is in the font." count={languageCount(langCoverage)}>
         <LanguagesCard
           coverage={langCoverage}
           loading={covLoading || (!!gf && !gfCov)}
@@ -371,70 +369,70 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
         />
       </Block>
 
-      <Block id="sec-files" title="Files" count={kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed font' : 'No file'}>
-        {kind === 'web' && <FilesCard files={files} toast={toast} />}
-        {kind === 'web' && !nFiles && <p className="sub">No font file address is known for this font.</p>}
-        <dl className="dkv">
-          <dt>Served from</dt>
-          <dd>{data.source ? SOURCE_LABEL[data.source] : 'Unknown'}{data.sourceHost ? <span className="faint"> {data.sourceHost}</span> : null}</dd>
-          <dt>Format</dt>
-          <dd>{parsed ? FORMAT_LABEL[parsed.format] ?? parsed.format : data.format ? FORMAT_LABEL[data.format] ?? data.format : kind === 'web' ? 'Unknown' : 'Installed font'}{parsed?.axes.length ? ', variable' : ''}</dd>
-          <dt>Google Fonts</dt>
-          <dd>{gf ? (<a href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">Available as {gf.family}</a>) : 'Not in the catalogue'}</dd>
-          <dt>Foundry</dt>
-          <dd>{foundryText ? `${foundryText}${parsed?.manufacturer ? ' (from the file)' : ''}` : 'Unknown'}</dd>
-          <dt>Designer</dt>
-          <dd>{designerText ?? 'Unknown'}</dd>
-          {parsed?.familyName && parsed.familyName !== name && (<><dt>Name in file</dt><dd>{parsed.familyName}</dd></>)}
-          {parsed?.version && (<><dt>Version</dt><dd>{parsed.version}</dd></>)}
-          {parsed && (<><dt>File</dt><dd>{round(parsed.byteLength / 1024, 1)} KB, {parsed.glyphCount} glyphs, {parsed.characterCount} characters</dd></>)}
-          {em(parsed?.xHeight) && (<><dt>x-height</dt><dd>{em(parsed?.xHeight)}</dd></>)}
-          {em(parsed?.capHeight) && (<><dt>Cap height</dt><dd>{em(parsed?.capHeight)}</dd></>)}
-          {parsed && (<><dt>Units per em</dt><dd>{parsed.unitsPerEm}</dd></>)}
-        </dl>
-        <details className="dfold">
-          <summary>Cap height and x-height diagram</summary>
+      <Block id="sec-files" title="Files" info="Facts read from the font file." count={kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed' : 'No file'}>
+        <div className="dfilestop">
           <MetricsCard fontCss={preview.css} weight={weight} parsed={parsed} />
-        </details>
+          <div className="ftiles">
+            <div><span>Units per em</span><b>{parsed ? parsed.unitsPerEm : 'Unknown'}</b></div>
+            <div><span>Glyphs</span><b>{parsed ? parsed.glyphCount : 'Unknown'}</b></div>
+            <div><span>Format</span><b>{parsed ? FORMAT_LABEL[parsed.format] ?? parsed.format : data.format ? FORMAT_LABEL[data.format] ?? data.format : kind === 'web' ? 'Unknown' : 'Installed'}{parsed?.axes.length ? ', variable' : ''}</b></div>
+            <div><span>File size</span><b>{parsed ? `${round(parsed.byteLength / 1024, 1)} KB` : 'Unknown'}</b></div>
+          </div>
+        </div>
+        {kind === 'web' && nFiles > 0 && (
+          <>
+            <button className="btn wide devbtn" aria-expanded={devFiles} onClick={() => setDevFiles(!devFiles)}>
+              <Icon icon={SourceCodeIcon} size={16} /><span className="grow">For developers · {nFiles} {nFiles === 1 ? 'file' : 'files'}</span><Icon icon={devFiles ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+            </button>
+            {devFiles && <FilesCard files={files} toast={toast} />}
+          </>
+        )}
+        {kind === 'web' && !nFiles && <p className="sub">No font file address is known for this font.</p>}
       </Block>
 
       <InstalledCard family={parsed?.familyName ?? name} onFaces={onInstalled} />
 
       {saved && (
-        <Block title="In your library">
-          <CollectionPicker savedId={saved.id!} />
-          <label className="dlabel" htmlFor="notes">Notes</label>
-          <NotesField id={saved.id!} initial={saved.notes} />
-          {saved.sitesSeen.length > 0 && <p className="dnote">Seen on {saved.sitesSeen.join(', ')}</p>}
-          <Screenshots fontId={fontId} tabId={tabId} onPage={!!usage} toast={toast} />
-          <button className="linkbtn danger" style={{ alignSelf: 'flex-start' }} onClick={async () => { await db.savedFonts.delete(saved.id!); toast('Removed from library'); }}>
-            <Icon icon={Delete02Icon} size={15} /> Remove from library
-          </button>
+        <Block title="In your library" info="Your collections and notes for this font.">
+          <div className="dlib">
+            <div className="cphead"><b>Add to collection</b><CollectionPicker savedId={saved.id!} sub="Pick as many collections as you like." /></div>
+            <NotesField id={saved.id!} initial={saved.notes} />
+            <button className="btn wide dremove" onClick={async () => { await db.savedFonts.delete(saved.id!); toast('Removed from library'); }}>
+              <Icon icon={Delete02Icon} size={16} />Remove from library
+            </button>
+          </div>
         </Block>
       )}
+      {saved && <Screenshots fontId={fontId} tabId={tabId} onPage={!!usage} toast={toast} />}
 
       <div className="dend" aria-hidden="true" />
     </div>
   );
 }
 
+const MAX_NOTES = 200;
+
 function NotesField({ id, initial }: { id: number; initial: string }) {
   const [value, setValue] = useState(initial);
   const timer = useRef<number>();
   return (
-    <textarea
-      id="notes"
-      className="field"
-      rows={3}
-      placeholder="Where you might use it, what it pairs with…"
-      value={value}
-      onChange={(e) => {
-        setValue(e.target.value);
-        window.clearTimeout(timer.current);
-        const v = e.target.value;
-        timer.current = window.setTimeout(() => db.savedFonts.update(id, { notes: v, updatedAt: Date.now() }), 400);
-      }}
-    />
+    <label className="fld dnotes">
+      <span className="fl"><span>Notes</span><span className="cc">{value.length}/{MAX_NOTES}</span></span>
+      <textarea
+        id="notes"
+        className="field"
+        rows={6}
+        maxLength={MAX_NOTES}
+        placeholder="Where you might use it, what it pairs with…"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          window.clearTimeout(timer.current);
+          const v = e.target.value;
+          timer.current = window.setTimeout(() => db.savedFonts.update(id, { notes: v, updatedAt: Date.now() }), 400);
+        }}
+      />
+    </label>
   );
 }
 
@@ -447,80 +445,65 @@ function MetricsCard({ fontCss, weight, parsed }: { fontCss: string; weight: str
     const draw = () => {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth;
-      const h = 119;
+      const h = 112;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       const c = canvas.getContext('2d')!;
       c.scale(dpr, dpr);
-      const styles = getComputedStyle(document.documentElement);
-      const ink = styles.getPropertyValue('--ink').trim();
-      const field = styles.getPropertyValue('--inset').trim();
-      const muted = styles.getPropertyValue('--faint').trim();
-      const xline = styles.getPropertyValue('--muted').trim();
-      c.fillStyle = field;
+      const css = getComputedStyle(canvas);
+      const v = (k: string) => css.getPropertyValue(k).trim();
+      c.fillStyle = v('--mx-bg');
       c.beginPath();
-      c.roundRect(0, 0, w, h, 12);
+      c.roundRect(0, 0, w, h, 16);
       c.fill();
-      c.font = `${weight} 96px ${fontCss}`;
-      const base = 94;
+      c.font = `${weight} 100px ${fontCss}`;
+      const base = 89;
       const capA = c.measureText('H').actualBoundingBoxAscent;
       const xA = c.measureText('x').actualBoundingBoxAscent;
       const line = (y: number, color: string, dash: boolean) => {
         c.save();
         c.strokeStyle = color;
-        if (dash) c.setLineDash([4, 3]);
+        c.lineWidth = 0.8;
+        if (dash) c.setLineDash([3, 2]);
         c.beginPath();
         c.moveTo(0, Math.round(y) + 0.5);
         c.lineTo(w, Math.round(y) + 0.5);
         c.stroke();
         c.restore();
       };
-      line(base - capA, muted, true);
-      line(base - xA, xline, true);
-      line(base, ink, false);
-      c.fillStyle = ink;
-      c.fillText('Hxg', 14, base);
-      c.font = `11px 'FFP Geist', system-ui, sans-serif`;
+      // Clip so a tall font stays inside the box.
+      c.save();
+      c.beginPath();
+      c.roundRect(0, 0, w, h, 16);
+      c.clip();
+      c.fillStyle = v('--mx-ink');
+      c.fillText('Hxg', 16, base);
+      line(base - capA, v('--mx-line'), true);
+      line(base - xA, v('--mx-x'), true);
+      line(base, v('--mx-line'), false);
+      c.restore();
+      c.font = `7px 'FFP Geist', system-ui, sans-serif`;
       c.textAlign = 'right';
-      // Values from the font file (units and share of the em), or measured from how it draws.
-      const em = (v: number) => `${Math.round(v * 100) / 100} em`;
-      const capLabel = parsed?.capHeight ? `Cap height ${parsed.capHeight} · ${em(parsed.capHeight / parsed.unitsPerEm)}` : `Cap height ${em(capA / 96)}`;
-      const xLabel = parsed?.xHeight ? `x-height ${parsed.xHeight} · ${em(parsed.xHeight / parsed.unitsPerEm)}` : `x-height ${em(xA / 96)}`;
-      c.fillStyle = muted;
-      c.fillText(capLabel, w - 10, base - capA - 5);
-      c.fillStyle = xline;
-      c.fillText(xLabel, w - 10, base - xA - 5);
-      c.fillStyle = ink;
-      c.fillText('Baseline', w - 10, base - 5);
+      c.textBaseline = 'bottom';
+      const em = (n: number) => `${Math.round(n * 100) / 100} em`;
+      const capLabel = parsed?.capHeight ? `Cap height ${parsed.capHeight} · ${em(parsed.capHeight / parsed.unitsPerEm)}` : `Cap height ${em(capA / 100)}`;
+      const xLabel = parsed?.xHeight ? `x-height ${parsed.xHeight} · ${em(parsed.xHeight / parsed.unitsPerEm)}` : `x-height ${em(xA / 100)}`;
+      c.fillStyle = v('--mx-label');
+      c.fillText(capLabel, w - 8, base - capA - 2);
+      c.fillStyle = v('--mx-x');
+      c.fillText(xLabel, w - 8, base - xA - 2);
+      c.fillStyle = v('--mx-label');
+      c.fillText('Baseline', w - 8, base - 2);
     };
     document.fonts.ready.then(() => (raf = requestAnimationFrame(draw)));
     raf = requestAnimationFrame(draw);
-    // It sits in a fold: draw again once it has a width.
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
     ro.observe(canvas);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    // Redraw when the panel switches between light and dark.
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); };
   }, [fontCss, weight, parsed]);
 
-  return (
-    <div className="dmetrics">
-      <p className="dnote">{parsed ? 'From the font file.' : 'Measured from how the font draws.'}</p>
-      <canvas ref={ref} className="metrics-canvas" aria-label="Cap height, x-height and baseline diagram" />
-      {parsed && (
-        <div className="grid2" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-          <Metric k="Units per em" v={String(parsed.unitsPerEm)} />
-          <Metric k="x-height to cap" v={parsed.capHeight && parsed.xHeight ? String(round(parsed.xHeight / parsed.capHeight, 2)) : 'n/a'} />
-          <Metric k="Glyphs" v={String(parsed.glyphCount)} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Metric({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="dmetric">
-      <span className="dnote">{k}</span>
-      <span>{v}</span>
-    </div>
-  );
+  return <canvas ref={ref} className="metrics-canvas" aria-label="Cap height, x-height and baseline diagram" />;
 }

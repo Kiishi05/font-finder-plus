@@ -489,7 +489,7 @@ try {
       await P.locator(`[data-jump="${id}"]`).first().click();
       await P.waitForTimeout(900);
     };
-    await step(F, 'Licence', async () => { await jump('sec-licence'); await cap(P, F, 2.1, 'Licence'); });
+    await step(F, 'License', async () => { await jump('sec-licence'); await cap(P, F, 2.1, 'License'); });
     await step(F, 'Similar', async () => {
       await jump('sec-similar');
       await P.locator('#sec-similar button', { hasText: /^Show all \d+/ }).click().catch(() => {});
@@ -505,25 +505,29 @@ try {
       await P.locator('#sec-page button', { hasText: 'Show on page' }).click().catch(() => {});
       await cap(P, F, 2.4, 'On this page · Showing on page', { wait: 200 });
     });
-    await step(F, 'Letters and languages', async () => {
+    await step(F, 'Letters', async () => {
       await jump('sec-letters');
-      await P.locator('#sec-letters .dmorelang').click().catch(() => {});
-      await cap(P, F, 2.5, 'Letters and languages');
+      await cap(P, F, 2.5, 'Letters');
+      await P.locator('#sec-letters .glyphs button', { hasText: /^B$/ }).first().click();
+      await P.waitForTimeout(300);
+      await cap(P, F, 2.51, 'Letters · A letter picked');
+      await P.locator('#sec-letters .glyphsel button', { hasText: 'For developers' }).click();
+      await cap(P, F, 2.52, 'Letters · For developers open');
+      await P.locator('#sec-letters .glyphsel button', { hasText: 'For developers' }).click();
+      await P.locator('#sec-letters .glyphs button.on').click();
     });
-    await step(F, 'Glyphs', async () => {
-      await P.locator('.dglyphs button', { hasText: /^See all \d+ letters/ }).click();
-      await P.waitForSelector('.glyphs button');
-      await P.fill('input[aria-label="Find a character"]', 'e');
-      await P.waitForTimeout(200);
-      await P.locator('.glyphs button').first().click();
-      await P.waitForFunction(() => /LATIN/.test(document.querySelector('.glyphsel')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
-      await cap(P, F, 2.6, 'Glyphs · All letters, one picked');
-      await P.fill('input[aria-label="Find a character"]', '');
+    await step(F, 'Languages', async () => {
+      await jump('sec-languages');
+      await cap(P, F, 2.6, 'Languages');
+      await P.locator('#sec-languages button', { hasText: /^Show all \d+ languages/ }).click();
+      await cap(P, F, 2.61, 'Languages · All shown');
+      await P.locator('#sec-languages button', { hasText: 'Show fewer languages' }).click();
     });
     await step(F, 'Files', async () => {
       await jump('sec-files');
-      await P.evaluate(() => document.querySelectorAll('#sec-files details.dfold').forEach((d) => { d.open = true; }));
-      await cap(P, F, 2.7, 'Files · Metrics diagram open');
+      await cap(P, F, 2.7, 'Files');
+      await P.locator('#sec-files button', { hasText: 'For developers' }).click();
+      await cap(P, F, 2.71, 'Files · For developers open');
     });
     await step(F, 'On this computer', async () => {
       await P.locator('h2', { hasText: 'On this computer' }).scrollIntoViewIfNeeded();
@@ -540,14 +544,34 @@ try {
       await P.waitForTimeout(400);
       await cap(P, F, 3, 'Variable playground · Axes moved');
     });
+    await step(F, 'Saved', async () => {
+      await P.evaluate(() => window.scrollTo(0, 0));
+      await P.locator('.subtop button.dsave').click();
+      await P.waitForSelector('h2:text-is("In your library")', { timeout: 5000 });
+      await P.locator('h2', { hasText: 'In your library' }).scrollIntoViewIfNeeded();
+      await cap(P, F, 3.5, 'Saved · In your library');
+      await P.locator('button', { hasText: 'Save a screenshot of this page' }).click();
+      await P.waitForSelector('.shot img', { timeout: 10000 }).catch(() => {});
+      await P.locator('h2', { hasText: 'Where you saw it' }).scrollIntoViewIfNeeded();
+      await P.waitForTimeout(3500);
+      await cap(P, F, 3.6, 'Saved · Where you saw it');
+    });
     await step(F, 'Share card', async () => {
       await P.evaluate(() => window.scrollTo(0, 0));
       await P.locator('.dhead button[aria-label="Share card"]').click();
       await P.waitForSelector('canvas.cardcanvas', { timeout: 10000 });
       await P.waitForTimeout(1500);
       await cap(P, F, 4, 'Share card');
+      await P.locator('.seg button', { hasText: 'Portrait' }).click();
+      await P.waitForTimeout(1200);
+      await cap(P, F, 4.1, 'Share card · Portrait');
       await back(P);
       await P.waitForSelector('h1.nm');
+    });
+    // Leave the library as later flows expect: Fraunces not saved, no screenshots.
+    await step(F, 'Unsave', async () => {
+      if (await P.locator('.subtop button.dsave.on').count()) await P.locator('.subtop button.dsave').click();
+      await P.evaluate(() => new Promise((res) => { const r = indexedDB.open('font-finder-plus'); r.onsuccess = () => { const db = r.result; const names = ['specimens', 'screenshots'].filter((n) => db.objectStoreNames.contains(n)); if (!names.length) { db.close(); res(); return; } const tx = db.transaction(names, 'readwrite'); names.forEach((n) => tx.objectStore(n).clear()); tx.oncomplete = () => { db.close(); res(); }; }; }));
     });
     await back(P).catch(() => {});
   }

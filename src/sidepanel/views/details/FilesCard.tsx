@@ -20,36 +20,44 @@ export function fileCount(files: FaceFile[]): number {
   return files.filter((f) => f.url).length;
 }
 
-/** Every file this font loads from, with its host: useful to see who serves it and what it costs to load. Sits inside the Files card. */
+/** Which alphabet a file covers, from its unicode-range (Google Fonts splits families this way). */
+function rangeLabel(r: string | null): string | null {
+  if (!r) return null;
+  const R = r.toUpperCase();
+  if (/U\+1EA0|U\+0102-0103|U\+01A0/.test(R)) return 'Vietnamese';
+  if (/U\+0460|U\+1C80|U\+A640/.test(R)) return 'Cyrillic extended';
+  if (/U\+0301|U\+0400|U\+0490/.test(R)) return 'Cyrillic';
+  if (/U\+1F00/.test(R)) return 'Greek extended';
+  if (/U\+0370|U\+0384/.test(R)) return 'Greek';
+  if (/U\+0100-02BA|U\+0100-024F|U\+0259/.test(R)) return 'Latin extended';
+  if (/U\+0000-00FF/.test(R)) return 'Latin';
+  return 'One alphabet range';
+}
+
+/** The end of a long file name, so the part that differs shows. */
+function shortName(file: string): string {
+  return file.length > 26 ? `…${file.slice(-18)}` : file;
+}
+
+/** Every file this font loads from, each with a copy button. Sits in the Files card under "For developers". */
 export function FilesCard({ files, toast }: { files: FaceFile[]; toast: (m: string) => void }) {
   const [all, setAll] = useState(false);
   const withUrl = files.filter((f) => f.url);
   if (!withUrl.length) return null;
-  const hosts = [...new Set(withUrl.map((f) => parts(f.url!).host))];
   const shown = all ? withUrl : withUrl.slice(0, 6);
   return (
-    <div className="dfiles">
-      <p className="sub">From {hosts.join(', ')}.</p>
-      <ul className="dfilelist">
-        {shown.map((f, i) => {
-          const p = parts(f.url!);
-          return (
-            <li key={`${f.url}-${i}`}>
-              <div className="dfilerow">
-                <code>{p.file || f.url!.slice(0, 60)}</code>
-                <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={15} ariaLabel="Copy file address" tip="Copy address" text={f.url!} onFail={() => toast('Could not copy the address')} />
-              </div>
-              <span className="dnote">
-                {f.format ? FORMAT[f.format.toLowerCase()] ?? f.format : 'Format not stated'} · weight {f.weight}{f.style !== 'normal' ? ` ${f.style}` : ''}
-                {f.status ? ` · ${f.status === 'loaded' ? 'loaded' : f.status === 'error' ? 'failed to load' : 'not loaded yet'}` : ''}
-                {f.unicodeRange ? ' · one alphabet range' : ''}
-                {hosts.length > 1 ? ` · ${p.host}` : ''}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {withUrl.length > 6 && <button className="linkbtn dmore" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${withUrl.length}`}</button>}
+    <div className="devrows dfiles">
+      {shown.map((f, i) => {
+        const p = parts(f.url!);
+        const meta = [`Weight ${f.weight}${f.style !== 'normal' ? ` ${f.style}` : ''}`, rangeLabel(f.unicodeRange), f.format ? FORMAT[f.format.toLowerCase()] ?? f.format : null, f.status === 'error' ? 'Failed to load' : null].filter(Boolean).join(' · ');
+        return (
+          <div key={`${f.url}-${i}`} className="devrow">
+            <div className="dvk dvfile"><b title={p.file || f.url!}>{shortName(p.file || f.url!.slice(0, 60))}</b><span>{meta}</span></div>
+            <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={16} ariaLabel="Copy file address" tip="Copy address" text={f.url!} onFail={() => toast('Could not copy the address')} />
+          </div>
+        );
+      })}
+      {withUrl.length > 6 && <button className="btn wide dshowall" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${withUrl.length} files`}</button>}
     </div>
   );
 }

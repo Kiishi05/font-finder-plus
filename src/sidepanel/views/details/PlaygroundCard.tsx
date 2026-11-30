@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SourceCodeIcon, Target02Icon } from '../../../shared/icons';
+import { ArrowReloadHorizontalIcon, SourceCodeIcon, Target02Icon } from '../../../shared/icons';
 import { sendToTab } from '../../../shared/messages';
 import { Icon } from '../../components/Icon';
 import { useGoogleFont } from '../../lib/google';
@@ -41,16 +41,16 @@ export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, page
 
   if (!axes.length) return null;
   return (
-    <Block id={id} title="Variable" count={`${axes.length} ${axes.length === 1 ? 'axis' : 'axes'}`}>
+    <Block id={id} title="Variable" className="dvar" info="Move the sliders to try the font's variable axes, then copy the settings or try them on the page." count={`${axes.length} ${axes.length === 1 ? 'axis' : 'axes'}`}>
       <p className="dplay" dir="auto" style={{ fontFamily: css, fontVariationSettings: settings }}>{text}</p>
       <div className="axes">
         {axes.map((a) => {
           const step = a.max - a.min > 20 ? 1 : 0.1;
           return (
             <label key={a.tag} className="axis">
-              <span>{NAMES[a.tag] ?? a.name} <span className="faint mono" style={{ fontSize: 11 }}>{a.tag}</span></span>
+              <span className="axn">{NAMES[a.tag] ?? a.name} <span className="axt">{a.tag}</span></span>
               <input type="range" min={a.min} max={a.max} step={step} value={vals[a.tag] ?? a.default} onChange={(e) => setVals({ ...vals, [a.tag]: Number(e.target.value) })} />
-              <span style={{ fontSize: 12.5, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.round((vals[a.tag] ?? a.default) * 10) / 10}</span>
+              <span className="axv">{Math.round((vals[a.tag] ?? a.default) * 10) / 10}</span>
             </label>
           );
         })}
@@ -62,7 +62,7 @@ export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, page
           </button>
         )}
         <CopyButton className="btn sm" icon={SourceCodeIcon} label="Copy CSS" text={`font-variation-settings: ${settings};`} onFail={() => toast('Could not copy')} />
-        <button className="linkbtn" onClick={() => setVals(initial)}>Reset</button>
+        <button className="btn sm" onClick={() => setVals(initial)}><Icon icon={ArrowReloadHorizontalIcon} size={16} />Reset</button>
       </div>
       <p className="dnote">
         {fromFile ? 'Using the font file from this site.' : 'Using the Google Fonts version. The site loads a fixed weight, so these settings cannot be shown on the page.'}

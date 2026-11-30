@@ -397,3 +397,81 @@ export async function drawSiteCard(canvas: HTMLCanvasElement, o: { size: CardSiz
     c.fill();
   }
 }
+
+/** One font's share card (Figma: Details share card). Laid out on the 344px design frame and scaled up to the export size. */
+const FONT_CARD = {
+  dark: { bg: '#181818', ink: '#FFFFFF', sample: '#BDBDBD', alpha: '#BDBDBD', line: '#1D1D1D', by: '#737373', mark: '#F1F1F1' },
+  light: { bg: '#F2F1EC', ink: '#1D1D1D', sample: '#464646', alpha: '#313131', line: '#EAE9E6', by: '#8B8B8B', mark: '#141414' },
+} as const;
+export async function drawFontCard(canvas: HTMLCanvasElement, o: { size: CardSize; theme: 'light' | 'dark'; font: CardFont; by: string; text: string; watermark: boolean }): Promise<void> {
+  const [W, H] = SIZES[o.size];
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d')! as CanvasRenderingContext2D & { letterSpacing?: string };
+  const t = FONT_CARD[o.theme];
+  const portrait = o.size === 'portrait';
+  // Design frame: landscape 344×220 (padding 24×16, gap 40); portrait 344×364 (padding 24×16, gap 24).
+  const d = portrait ? { h: 364, padY: 24, padX: 16 } : { h: 220, padY: 24, padX: 16 };
+  const k = Math.min(W / 344, H / d.h);
+  const padX = d.padX * k, padY = d.padY * k, inner = W - padX * 2;
+  await ready([o.font], [o.font.name, o.text, ALPHABET]);
+  c.fillStyle = t.bg;
+  c.fillRect(0, 0, W, H);
+  c.textBaseline = 'top';
+  const fontAt = (sz: number) => `${o.font.style} ${o.font.weight} ${sz}px ${o.font.css}`;
+
+  // Name: 40/40, up to two lines.
+  const nameSize = fit(c, fontAt, o.font.name, inner, 40 * k, 16 * k, 2);
+  c.font = fontAt(nameSize);
+  c.letterSpacing = `${-0.01 * nameSize}px`;
+  c.fillStyle = t.ink;
+  let y = padY;
+  for (const line of wrap(c, o.font.name, inner, 2)) {
+    c.fillText(line, padX, y);
+    y += nameSize;
+  }
+  // The text under it: 14/20, 4 apart.
+  y += 4 * k;
+  const small = 14 * k;
+  c.font = fontAt(small);
+  c.letterSpacing = `${-0.01 * small}px`;
+  c.fillStyle = t.sample;
+  for (const line of wrap(c, o.text, inner, portrait ? 3 : 2)) {
+    c.fillText(line, padX, y + 3 * k);
+    y += 20 * k;
+  }
+
+  const footerH = 28 * k;
+  const fy = H - padY - footerH;
+  // Portrait: the alphabet sits above the footer.
+  if (portrait) {
+    c.fillStyle = t.alpha;
+    const lines = wrap(c, ALPHABET, inner, 3);
+    let ay = fy - 24 * k - lines.length * 20 * k;
+    for (const line of lines) {
+      c.fillText(line, padX, ay + 3 * k);
+      ay += 20 * k;
+    }
+  }
+  c.letterSpacing = '0px';
+
+  // Footer: a line, then the designer and the watermark.
+  c.fillStyle = t.line;
+  c.fillRect(padX, fy, inner, Math.max(1, k));
+  const cap = 11 * k;
+  c.font = `400 ${cap}px ${MONO}`;
+  c.fillStyle = t.by;
+  c.fillText(o.by.toUpperCase().slice(0, 40), padX, fy + 16 * k);
+  if (o.watermark) {
+    c.font = `400 ${cap}px ${UI}`;
+    const label = 'Font Finder Plus';
+    const w = c.measureText(label).width;
+    const x = W - padX - w;
+    c.fillStyle = t.mark;
+    c.fillText(label, x, fy + 16 * k);
+    c.fillStyle = '#4CC884';
+    c.beginPath();
+    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
+    c.fill();
+  }
+}

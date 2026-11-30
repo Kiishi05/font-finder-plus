@@ -247,20 +247,21 @@ try {
   const d2 = await panel.locator('body').innerText();
   check('licence card in plain language', d2.includes('SIL Open Font License') && d2.includes('Websites') && d2.includes('A summary, not legal advice.'));
   check('language coverage checked against Google Fonts', /\d+ of 35 supported/i.test(d2) && d2.includes('full family on Google Fonts'), (d2.match(/\d+ of 35 supported/i) || [''])[0]);
+  await panel.locator('#sec-languages button', { hasText: /^Show all \d+ languages/ }).click().catch(() => {});
   check('Fraunces supports Vietnamese, not Arabic', await panel.evaluate(() => {
     const rows = [...document.querySelectorAll('.langhead')].map((r) => r.innerText.replace(/\s+/g, ' '));
-    const none = [...document.querySelectorAll('.langhead')].find((r) => r.querySelector('.dnone'))?.innerText ?? '';
-    return rows.some((r) => r.startsWith('Vietnamese') && r.includes('Supported')) && /Arabic/.test(none) && /Not included/.test(none);
+    return rows.some((r) => /^\d+ Vietnamese/.test(r) && r.includes('Supported')) && rows.some((r) => /Arabic/.test(r) && /Not included/.test(r));
   }));
-  await panel.locator('.dglyphs button', { hasText: /^See all \d+ letters/ }).click();
+  await panel.locator('.dglyphs button', { hasText: /^Show all \d+ letters/ }).click();
   check('glyph grid shows the font\'s characters', (await panel.locator('.glyphs button').count()) > 100, String(await panel.locator('.glyphs button').count()));
   await panel.fill('input[aria-label="Find a character"]', 'é');
   await panel.waitForTimeout(100);
   check('glyph search finds a letter', (await panel.locator('.glyphs button').count()) === 1);
   await panel.locator('.glyphs button').first().click();
+  await panel.locator('.glyphsel button', { hasText: 'For developers' }).click();
   check('glyph detail shows the code point', (await panel.locator('.glyphsel').innerText()).includes('U+00E9'));
-  await panel.waitForFunction(() => /LATIN SMALL LETTER E WITH ACUTE/.test(document.querySelector('.glyphsel')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
-  check('glyph detail shows the Unicode name', /LATIN SMALL LETTER E WITH ACUTE/.test(await panel.locator('.glyphsel').innerText()));
+  await panel.waitForFunction(() => /latin small letter e with acute/i.test(document.querySelector('.glyphsel')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  check('glyph detail shows the Unicode name', /latin small letter e with acute/i.test(await panel.locator('.glyphsel').innerText()));
   // Pairs: try the partner on the page
   const pairBtn = panel.locator('.dpair button', { hasText: 'Try on page' }).first();
   check('pairs offer Try on page', (await pairBtn.count()) === 1);
@@ -304,7 +305,7 @@ try {
   // Save to library and create a collection
   await panel.locator('.subtop button.dsave').click();
   await panel.waitForSelector('h2:text-is("In your library")');
-  check('Save in the details turns to Saved', /Saved/.test(await panel.locator('.subtop button.dsave.on').innerText().catch(() => '')));
+  check('Save in the details turns to Saved', (await panel.locator('.subtop button.dsave.on[aria-pressed="true"]').count()) === 1);
   await panel.locator('button', { hasText: 'New collection' }).click();
   await panel.fill('input[aria-label="Collection name"]', 'Editorial');
   await panel.locator('button', { hasText: 'Create' }).click();
@@ -338,19 +339,20 @@ try {
   await panel.waitForTimeout(1200);
   const port = await cardInfo();
   check('share card portrait is 1080 x 1350', port.w === 1080 && port.h === 1350, JSON.stringify(port));
-  await panel.locator('.seg button', { hasText: 'Dark' }).click();
+  await panel.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await panel.waitForTimeout(800);
   await panel.screenshot({ path: path.join(out, 'panel-share-portrait-dark.png'), fullPage: true });
-  const [dl] = await Promise.all([panel.waitForEvent('download'), panel.locator('button', { hasText: 'Download PNG' }).click()]);
+  const [dl] = await Promise.all([panel.waitForEvent('download'), panel.locator('.shacts button[aria-label="Download PNG"]').click()]);
+  await panel.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   check('share card downloads as PNG', dl.suggestedFilename() === 'fraunces-portrait.png', dl.suggestedFilename());
+  await panel.locator('button[aria-label="Back"]').click();
+  await panel.waitForSelector('h1.nm');
   // The select arrow must sit inside the select box.
   const arrowInside = await panel.evaluate(() => { const ws = [...document.querySelectorAll('.selectwrap')]; return ws.length > 0 && ws.every((w) => {
     const a = w.getBoundingClientRect(); const i = w.querySelector('svg').getBoundingClientRect();
     return i.right <= a.right - 4 && i.left >= a.left;
   }); });
   check('dropdown arrows sit inside their boxes', arrowInside);
-  await panel.locator('button[aria-label="Back"]').click();
-  await panel.waitForSelector('h1.nm');
 
   await panel.locator('button[aria-label="Back"]').click();
   await panel.locator('.tabs button', { hasText: 'Library' }).click();

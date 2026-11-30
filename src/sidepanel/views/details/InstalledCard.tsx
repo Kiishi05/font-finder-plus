@@ -32,24 +32,18 @@ export function InstalledCard({ family, onFaces }: { family: string; onFaces: (f
 
   const installed = faces ? faces.length > 0 : quick;
   return (
-    <Block title="On this computer" count={<span className={`dinst${installed ? ' on' : ''}`}><i />{installed ? 'Installed' : 'Not installed'}</span>}>
-      <p className="sub">
+    <Block title="On this computer" info="Whether this font is installed on your computer, so you can use it in design apps." count={<span className={`dinst${installed ? ' on' : ''}`}><i />{installed ? 'Installed' : 'Not installed'}</span>}>
+      <p className="dnote dbig">
         {installed ? `${family} is installed, so you can use it in design apps on this computer.` : `${family} is not installed on this computer.`}
+        {localFontAccessAvailable() ? ' Chrome asks once for access to your installed fonts. Nothing leaves this computer.' : ' This version of Chrome cannot list installed styles, so only a quick yes or no is shown.'}
       </p>
       {faces && faces.length > 0 && (
         <div className="chips">
-          {faces.map((f) => <span key={f.postscriptName} className="chip">{f.style}</span>)}
+          {faces.map((f) => <span key={f.postscriptName} className="chip pchip">{f.style}</span>)}
         </div>
       )}
-      {localFontAccessAvailable() ? (
-        <div className="dfoot">
-          <button className="btn sm" onClick={check} disabled={busy}>{busy ? 'Checking…' : faces ? 'Check again' : 'Show installed styles'}</button>
-          <span className="dnote">Chrome asks once for access to your installed fonts. Nothing leaves this computer.</span>
-        </div>
-      ) : (
-        <p className="dnote">This version of Chrome cannot list installed styles, so only a quick yes or no is shown.</p>
-      )}
-      {error && <p className="err" style={{ margin: 0, fontSize: 12.5 }}>{error}</p>}
+      {localFontAccessAvailable() && <button className="btn wide" onClick={check} disabled={busy}>{busy ? 'Checking…' : faces ? 'Check again' : 'Show installed styles'}</button>}
+      {error && <p className="err" style={{ margin: 0, fontSize: 13 }}>{error}</p>}
     </Block>
   );
 }

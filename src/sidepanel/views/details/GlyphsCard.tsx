@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight01Icon, Copy01Icon, Search01Icon } from '../../../shared/icons';
+import { ArrowDown01Icon, ArrowRight01Icon, Copy01Icon, Search01Icon, SourceCodeIcon } from '../../../shared/icons';
 import { Icon } from '../../components/Icon';
 import { Select } from '../../components/Select';
 import { copyToClipboard } from '../../lib/hooks';
 import { blockOf, charName, hex, isCombining, isDrawable } from '../../lib/unicode';
 
 const PAGE = 240;
-/** Two rows of eight before "See all". */
-const PREVIEW = 16;
+/** Three rows of eight before "Show all". */
+const PREVIEW = 24;
 
 /** The drawable characters of a font, for the count in the section heading. */
 export function glyphCount(codepoints: Set<number> | null): number {
@@ -18,8 +18,8 @@ export function glyphCount(codepoints: Set<number> | null): number {
 }
 
 /**
- * The font's letters: two rows first, then every character with search, groups
- * and a close-up of the one you pick. Sits inside the Letters and languages card.
+ * The font's letters: search and groups on top, three rows of eight, then
+ * every character. Pick one for a close-up you can copy.
  */
 export function GlyphsCard({ codepoints, fontCss, note, toast }: { codepoints: Set<number> | null; fontCss: string; note: string; toast: (m: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -27,22 +27,18 @@ export function GlyphsCard({ codepoints, fontCss, note, toast }: { codepoints: S
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [sel, setSel] = useState<number | null>(null);
+  const [dev, setDev] = useState(false);
 
-  const list = useMemo(() => [...(codepoints ?? [])].filter(isDrawable).sort((a, b) => a - b), [codepoints]);
+  // Capitals first, then small letters and digits: what people look for.
+  const list = useMemo(() => {
+    const rank = (cp: number) => (cp >= 0x41 && cp <= 0x5a ? 0 : cp >= 0x61 && cp <= 0x7a ? 1 : cp >= 0x30 && cp <= 0x39 ? 2 : 3);
+    return [...(codepoints ?? [])].filter(isDrawable).sort((a, b) => rank(a) - rank(b) || a - b);
+  }, [codepoints]);
   const blocks = useMemo(() => {
     const m = new Map<string, number>();
     for (const cp of list) m.set(blockOf(cp), (m.get(blockOf(cp)) ?? 0) + 1);
     return [...m.entries()];
   }, [list]);
-  // The preview starts with letters people recognise, not with punctuation.
-  const preview = useMemo(() => {
-    const pick = [...'AaBbCcGgQqRr&?01'].map((c) => c.codePointAt(0)!).filter((cp) => codepoints?.has(cp));
-    for (const cp of list) {
-      if (pick.length >= PREVIEW) break;
-      if (!pick.includes(cp) && cp > 0x20) pick.push(cp);
-    }
-    return pick.slice(0, PREVIEW);
-  }, [list, codepoints]);
 
   const filtered = useMemo(() => {
     const q = query.trim();
@@ -59,48 +55,62 @@ export function GlyphsCard({ codepoints, fontCss, note, toast }: { codepoints: S
   if (!codepoints) return <p className="sub">{note}</p>;
 
   const ch = (cp: number) => (isCombining(cp) ? '◌' : '') + String.fromCodePoint(cp);
-  const grid = open ? filtered.slice(0, shown) : preview;
+  const grid = open ? filtered.slice(0, shown) : filtered.slice(0, PREVIEW);
+  const copy = async (text: string, what: string) => (await copyToClipboard(text)) && toast(`Copied ${what}`);
   return (
     <div className="dglyphs">
-      {open && (
-        <div className="dsearch">
-          <label className="dfind grow">
-            <Icon icon={Search01Icon} size={15} />
-            <input aria-label="Find a character" placeholder="Type a letter or U+00E9" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} />
-          </label>
-          <div className="dgroup">
-            <Select label="Character group" value={block} onChange={(v) => { setBlock(v); setShown(PAGE); }} options={[{ value: 'all', label: `All (${list.length})` }, ...blocks.map(([b, n]) => ({ value: b, label: `${b} (${n})` }))]} />
-          </div>
+      <div className="dsearch">
+        <label className="dfind grow">
+          <Icon icon={Search01Icon} size={16} />
+          <input aria-label="Find a character" placeholder="Type a letter or character" value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} />
+        </label>
+        <div className="dgroup">
+          <Select label="Character group" value={block} onChange={(v) => { setBlock(v); setShown(PAGE); }} options={[{ value: 'all', label: `All (${list.length})` }, ...blocks.map(([b, n]) => ({ value: b, label: `${b} (${n})` }))]} />
         </div>
-      )}
-      {sel != null && (
-        <div className="glyphsel">
-          <span className="big" style={{ fontFamily: fontCss }}>{ch(sel)}</span>
-          <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-            <b className="mono" style={{ fontSize: 13 }}>U+{hex(sel)}</b>
-            <CharName cp={sel} />
-            <span className="dnote">{blockOf(sel)}</span>
-            <div className="chips">
-              <button className="chip" onClick={async () => (await copyToClipboard(String.fromCodePoint(sel))) && toast('Copied character')}><Icon icon={Copy01Icon} size={13} />Character</button>
-              <button className="chip" onClick={async () => (await copyToClipboard(`\\${hex(sel)}`)) && toast('Copied CSS code')}>CSS \{hex(sel)}</button>
-              <button className="chip" onClick={async () => (await copyToClipboard(`&#x${hex(sel)};`)) && toast('Copied HTML code')}>HTML &amp;#x{hex(sel)};</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
       <div className="glyphs" style={{ fontFamily: fontCss }}>
         {grid.map((cp) => (
           <button key={cp} className={sel === cp ? 'on' : ''} title={`U+${hex(cp)}`} aria-pressed={sel === cp} onClick={() => setSel(sel === cp ? null : cp)}>{ch(cp)}</button>
         ))}
       </div>
-      {open && filtered.length === 0 && <p className="sub">No matching characters in this font.</p>}
-      {open && filtered.length > shown && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(shown + PAGE * 2)}>Show more ({filtered.length - shown} left)</button>}
-      {list.length > preview.length && (
-        <button className="linkbtn dmore" aria-expanded={open} onClick={() => { setOpen(!open); setQuery(''); setBlock('all'); setShown(PAGE); }}>
-          {open ? 'Show fewer letters' : `See all ${list.length} letters`} <Icon icon={ArrowRight01Icon} size={14} className={open ? 'up' : undefined} />
+      {filtered.length === 0 && <p className="sub">No matching characters in this font.</p>}
+      {sel != null && (
+        <div className="glyphsel">
+          <div className="gsrow">
+            <span className="big" style={{ fontFamily: fontCss }}>{ch(sel)}</span>
+            <div className="gsinfo">
+              <div className="gsname"><CharName cp={sel} /><span>{blockOf(sel)}</span></div>
+              <button className="btn sm" onClick={() => copy(String.fromCodePoint(sel), 'character')}><Icon icon={Copy01Icon} size={16} />Copy character</button>
+            </div>
+          </div>
+          <button className="btn wide devbtn" aria-expanded={dev} onClick={() => setDev(!dev)}>
+            <Icon icon={SourceCodeIcon} size={16} /><span className="grow">For developers</span><Icon icon={dev ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+          </button>
+          {dev && (
+            <div className="devrows">
+              <DevRow k="Unicode" v={`U+${hex(sel)}`} onCopy={() => copy(`U+${hex(sel)}`, 'the code')} />
+              <DevRow k="CSS" v={`\\${hex(sel)}`} onCopy={() => copy(`\\${hex(sel)}`, 'CSS code')} />
+              <DevRow k="HTML" v={`&#x${hex(sel)};`} onCopy={() => copy(`&#x${hex(sel)};`, 'HTML code')} />
+            </div>
+          )}
+        </div>
+      )}
+      {open && filtered.length > shown && <button className="btn wide dshowall" onClick={() => setShown(shown + PAGE * 2)}>Show more ({filtered.length - shown} left)</button>}
+      {filtered.length > PREVIEW && (
+        <button className="btn wide dshowall" aria-expanded={open} onClick={() => { setOpen(!open); setShown(PAGE); }}>
+          <Icon icon={ArrowDown01Icon} size={16} className={open ? 'flip' : undefined} />{open ? 'Show fewer letters' : `Show all ${filtered.length} letters`}
         </button>
       )}
-      {open && <p className="dnote">{note}</p>}
+    </div>
+  );
+}
+
+/** One code for the picked character, with a copy button. */
+export function DevRow({ k, v, onCopy }: { k: string; v: string; onCopy: () => void }) {
+  return (
+    <div className="devrow">
+      <div className="dvk"><span>{k}</span><code>{v}</code></div>
+      <button className="iconbtn sm tip" data-tip={`Copy ${k}`} aria-label={`Copy ${k}`} onClick={onCopy}><Icon icon={Copy01Icon} size={16} /></button>
     </div>
   );
 }
@@ -113,5 +123,5 @@ function CharName({ cp }: { cp: number }) {
     charName(cp).then((n) => !off && setName(n)).catch(() => undefined);
     return () => { off = true; };
   }, [cp]);
-  return <span style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{name ?? ' '}</span>;
+  return <b>{name ? name.charAt(0) + name.slice(1).toLowerCase() : ' '}</b>;
 }

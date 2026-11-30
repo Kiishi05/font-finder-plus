@@ -13,44 +13,31 @@ const FROM: Record<Coverage['from'], string> = {
   installed: 'Checked against the copy installed on this computer.',
 };
 
-/** Which languages the font can write, inside the Letters and languages card. Tap a language to see a sample. */
+/** Which languages the font can write, numbered. The first six show; the rest are one tap away. Tap a language to see a sample. */
 export function LanguagesCard({ coverage, loading, empty, fontCss }: { coverage: Coverage | null; loading: boolean; empty: string; fontCss: string }) {
   const results = useMemo(() => (coverage ? checkPacks(coverage.codepoints) : []), [coverage]);
   const [open, setOpen] = useState<string | null>(null);
-  const [showNone, setShowNone] = useState(false);
   const [all, setAll] = useState(false);
-  const full = results.filter((r) => r.status === 'full').length;
-  const someAll = results.filter((r) => r.status !== 'none');
-  // A long list starts with its first few; the rest are one tap away.
-  const fold = someAll.length > FIRST + 2 && !all;
-  const some = fold ? someAll.slice(0, FIRST) : someAll;
-  const none = results.filter((r) => r.status === 'none');
+  // Supported first, then those with a few letters missing, then the ones not included.
+  const order = { full: 0, partial: 1, none: 2 } as Record<string, number>;
+  const sorted = [...results].sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
+  const preview = [...sorted.filter((r) => r.status === 'full').slice(0, 4), ...sorted.filter((r) => r.status !== 'full' && r.status !== 'none').slice(0, 1), ...sorted.filter((r) => r.status === 'none').slice(0, 1)];
+  const shown = all ? sorted : preview.length ? preview : sorted.slice(0, FIRST);
   const toggle = (code: string) => setOpen(open === code ? null : code);
   return (
     <div className="dlangs">
-      <div className="dsubhead"><h3>Languages</h3>{coverage && <span className="count">{full} of {results.length} supported</span>}</div>
       {loading && !coverage && <p className="sub">Reading the font's characters…</p>}
       {!loading && !coverage && <p className="sub">{empty}</p>}
       {coverage && (
         <>
           <div className="langs">
-            {some.map((r) => <LangRow key={r.pack.code} r={r} open={open === r.pack.code} onToggle={() => toggle(r.pack.code)} fontCss={fontCss} />)}
-            {fold && (
-              <button className="linkbtn dmore dmorelang" onClick={() => setAll(true)}>
-                Show {someAll.length - FIRST} more supported <Icon icon={ArrowDown01Icon} size={14} />
-              </button>
-            )}
-            {none.length > 0 && !showNone && (
-              <div className="lang">
-                <button className="langhead" aria-expanded={false} onClick={() => setShowNone(true)}>
-                  <span className="grow dnone">{none.map((r) => r.pack.label).join(', ')}</span>
-                  <span className="lst none">Not included</span>
-                </button>
-              </div>
-            )}
-            {showNone && none.map((r) => <LangRow key={r.pack.code} r={r} open={open === r.pack.code} onToggle={() => toggle(r.pack.code)} fontCss={fontCss} />)}
+            {shown.map((r, i) => <LangRow key={r.pack.code} n={i + 1} r={r} open={open === r.pack.code} onToggle={() => toggle(r.pack.code)} fontCss={fontCss} />)}
           </div>
-          {none.length > 0 && showNone && <button className="linkbtn dmore" onClick={() => setShowNone(false)}>Fold the {none.length} not included <Icon icon={ArrowDown01Icon} size={14} className="flip" /></button>}
+          {sorted.length > shown.length || all ? (
+            <button className="btn wide dshowall" aria-expanded={all} onClick={() => setAll(!all)}>
+              <Icon icon={ArrowDown01Icon} size={16} className={all ? 'flip' : undefined} />{all ? 'Show fewer languages' : `Show all ${sorted.length} languages`}
+            </button>
+          ) : null}
           <p className="dnote">{FROM[coverage.from]} A language counts as supported when every letter of its alphabet is in the font. Boxes in a sample mean a missing character.</p>
         </>
       )}
@@ -58,16 +45,22 @@ export function LanguagesCard({ coverage, loading, empty, fontCss }: { coverage:
   );
 }
 
-function LangRow({ r, open, onToggle, fontCss }: { r: PackResult; open: boolean; onToggle: () => void; fontCss: string }) {
+/** "17 of 35 supported", for the section label. */
+export function languageCount(coverage: Coverage | null): string | undefined {
+  if (!coverage) return undefined;
+  const r = checkPacks(coverage.codepoints);
+  return `${r.filter((x) => x.status === 'full').length} of ${r.length} supported`;
+}
+
+function LangRow({ r, n, open, onToggle, fontCss }: { r: PackResult; n: number; open: boolean; onToggle: () => void; fontCss: string }) {
   const label = r.status === 'full' ? 'Supported' : r.status === 'none' ? 'Not included' : `${r.missing.length} letters missing`;
   const sample = languageSample(r.pack.code);
   return (
     <div className="lang">
       <button className="langhead" aria-expanded={open} onClick={onToggle}>
-        <span>{r.pack.label}</span>
-        <span className="faint">{r.pack.script}</span>
-        <span className="grow" />
-        <span className={`lst ${r.status}`}>{label}</span>
+        <span className="n">{String(n).padStart(2, '0')}</span>
+        <span className="grow">{r.pack.label}</span>
+        <span className={`lst ${r.status}`}><i />{label}</span>
       </button>
       {open && (
         <div className="langbody">

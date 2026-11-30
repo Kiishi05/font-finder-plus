@@ -5,6 +5,7 @@ import { Camera01Icon, Delete02Icon } from '../../../shared/icons';
 import { sendToTab } from '../../../shared/messages';
 import type { Screenshot } from '../../../shared/types';
 import { Icon } from '../../components/Icon';
+import { Block } from '../../components/Block';
 
 /** Screenshots of pages where you saw this font, kept with it in the library. */
 export function Screenshots({ fontId, tabId, onPage, toast }: { fontId: string; tabId: number | null; onPage: boolean; toast: (m: string) => void }) {
@@ -44,29 +45,30 @@ export function Screenshots({ fontId, tabId, onPage, toast }: { fontId: string; 
   };
 
   return (
-    <div className="dshots">
-      <h3>Where you saw it</h3>
+    <Block title="Where you saw it" info="Screenshots of pages where you saw this font, kept with it in your library.">
       {shots.length > 0 && (
         <div className="shots">
           {shots.map((s, i) =>
             s ? (
               <div key={s.id} className="shot">
-                <button className="shotimg" title={s.pageUrl} onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL(`sidepanel.html?shot=${s.id}`) })}>
-                  <img src={urls[i]} alt={`Screenshot of ${s.pageUrl}`} />
-                </button>
-                <span className="dnote" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{safeHost(s.pageUrl)}</span>
-                <button className="iconbtn sm danger tip" data-tip="Delete" aria-label="Delete screenshot" onClick={() => remove(s.id!)}><Icon icon={Delete02Icon} size={15} /></button>
+                <div className="shotwrap">
+                  <button className="shotimg" title={s.pageUrl} onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL(`sidepanel.html?shot=${s.id}`) })}>
+                    <img src={urls[i]} alt={`Screenshot of ${s.pageUrl}`} />
+                  </button>
+                  <button className="shotdel tip" data-tip="Delete" aria-label="Delete screenshot" onClick={() => remove(s.id!)}><Icon icon={Delete02Icon} size={12} /></button>
+                </div>
+                <span className="shothost">{safeHost(s.pageUrl)}</span>
               </div>
             ) : null,
           )}
         </div>
       )}
       {onPage ? (
-        <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={capture} disabled={busy}><Icon icon={Camera01Icon} size={15} />{busy ? 'Taking…' : 'Save a screenshot of this page'}</button>
+        <button className="btn wide" onClick={capture} disabled={busy}><Icon icon={Camera01Icon} size={16} />{busy ? 'Taking…' : 'Save a screenshot of this page'}</button>
       ) : (
         !shots.length && <span className="dnote">Open this font from the Page tab on a site to save a screenshot of where you saw it.</span>
       )}
-    </div>
+    </Block>
   );
 }
 

@@ -57,7 +57,7 @@ export function FontPill({ rec, on, onClick }: { rec: FontRecord; on: boolean; o
 }
 
 /** Toggle one saved font in and out of any number of collections. The form for a new one opens below the chips. */
-export function CollectionPicker({ savedId, hint = true }: { savedId: number; hint?: boolean }) {
+export function CollectionPicker({ savedId, hint = true, sub }: { savedId: number; hint?: boolean; sub?: string }) {
   const saved = useLiveQuery(() => db.savedFonts.get(savedId), [savedId]);
   const collections = useLiveQuery(() => db.collections.orderBy('createdAt').toArray(), []) ?? [];
   const [adding, setAdding] = useState(false);
@@ -69,7 +69,7 @@ export function CollectionPicker({ savedId, hint = true }: { savedId: number; hi
   };
   return (
     <div className="picker">
-      {hint && <span className="sub">Make a collection to group fonts, for example by project.</span>}
+      {hint && <span className="sub">{sub && collections.length ? sub : 'Make a collection to group fonts, for example by project.'}</span>}
       {(collections.length > 0 || !adding) && (
         <div className="chips">
           {collections.map((c) => {

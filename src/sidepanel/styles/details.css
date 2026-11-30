@@ -213,69 +213,239 @@
 .dview :is(.dinner .btns, .dfilerow) .tip::after { left: auto; right: 0; transform: translate(0, 2px); }
 .dview :is(.dinner .btns, .dfilerow) .tip:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
 
-/* ===== Details v2: the Page v2 look ===== */
-/* Labels outside the cards, as on Page */
+
+/* ===== Details v2 (Figma CSS) ===== */
+.dview { --dbox: #F9F9F9; --dchip: #F2F2F2; --dchip2: #F2F2F2; --ddesc: #737373; --dsmall: #737373; --dnum: #737373; --dlabel2: #404040;
+  --st-ok: #3D8B3D; --st-paid: #C77700; --st-no: #D32F2F; --st-chk: #A3A3A3; --st-part: #737373;
+  --mx-bg: #F9F9F9; --mx-ink: #171717; --mx-line: #525252; --mx-label: #404040; --mx-x: #005CE8; --dcopy: #525252; --dtoggle: #181818; --dknob: #FFFFFF; }
+:root[data-theme='dark'] .dview, :root[data-theme='dark'] .dshareview { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --dsmall: #8B8B8B; --dnum: #737373; --dlabel2: #BDBDBD;
+  --st-ok: #4CC884; --st-paid: #F2B04A; --st-no: #FF8A80; --st-chk: #8B8B8B; --st-part: #A3A3A3;
+  --mx-bg: #272727; --mx-ink: #D7D7D7; --mx-line: #BDBDBD; --mx-label: #BDBDBD; --mx-x: #7FAEFF; --dcopy: #BDBDBD; --dtoggle: #FFFFFF; --dknob: #141414; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .dview { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --dsmall: #8B8B8B; --dlabel2: #BDBDBD;
+  --st-ok: #4CC884; --st-paid: #F2B04A; --st-no: #FF8A80; --st-chk: #8B8B8B; --st-part: #A3A3A3;
+  --mx-bg: #272727; --mx-ink: #D7D7D7; --mx-line: #BDBDBD; --mx-label: #BDBDBD; --mx-x: #7FAEFF; --dcopy: #BDBDBD; --dtoggle: #FFFFFF; --dknob: #141414; } }
+
+/* Cards: padding 16, radius 16 */
+.dview .section { padding: 16px; border-radius: 16px; gap: 16px; background: var(--card); }
 .dview .block { display: flex; flex-direction: column; gap: 10px; }
-.dview .block .slab .cpill .dinst { gap: 6px; }
+.dview .n { font: 400 13px/13px var(--mono); color: var(--dnum); flex: none; min-width: 16px; }
+.dview .dnote, .dview .dsmall { font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--dsmall); margin: 0; }
+.dview .dnote.dbig, .dview .sub { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); margin: 0; }
 
-/* Body text: Geist 13/18, the Figma greys */
-.dview .section { gap: 16px; }
-.dview .dnote, .dview .sub, .dview .dinner .why, .dhead .by, .dview .dopt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
-.dview .section h3, .dsubhead h3 { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
-.dsubhead .count { font: 400 10px/1 var(--mono); text-transform: uppercase; color: var(--muted); }
+/* Buttons: the grey chip, 40 tall; the main one in ink */
+.dview .btn.sm, .dview .btn.wide, .dview a.btn.sm { height: 40px; padding: 8px 12px; gap: 4px; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; justify-content: center; }
+.dview .btn.wide { width: 100%; }
+.dview .btn svg { color: currentColor; flex: none; }
+.dview .btn.primary, .dview .btn.sm.primary, .dview .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+@media (hover: hover) and (pointer: fine) { .dview .btn.sm:not(.primary):not([aria-pressed='true']):not(:disabled):hover, .dview .btn.wide:not(.primary):not(:disabled):hover { background: var(--hover); } }
+.dview .dinner .btn.sm, .dview .dinner a.btn.sm, .dview .glyphsel .btn { background: var(--dchip2); }
+.dview .dinner .btn.sm.primary, .dview .dinner .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.dview .dshowall svg.flip { transform: rotate(180deg); }
 
-/* Head card: a mono caption over the name, then the main button and a grey icon group */
-.dhead { gap: 14px; padding: 16px; }
-.dhead .meta { font: 400 11px/11px var(--mono); text-transform: uppercase; color: var(--faint); gap: 8px; }
-.dhead .meta .lic { font: inherit; }
-.dhead .by { margin-top: -8px; }
-.dhead .dacts { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--inset); }
-.dhead .dacts .dfull { flex: 1; width: auto; min-width: 0; }
-.dhead .dacts .grow { flex: 1; }
-.dhead .igrp { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--inset); flex: none; }
-.dhead .igrp .iconbtn.sm { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); background: transparent; }
-@media (hover: hover) and (pointer: fine) { .dhead .igrp .iconbtn.sm:hover { background: var(--card); color: var(--ink); } }
-.dhead .igrp .iconbtn.sm:focus-visible, .dhead .igrp .iconbtn.sm.copied { background: var(--card); color: var(--ink); }
-.dhead .igrp .tip::after { left: auto; right: 0; transform: translate(0, 2px); }
+/* Top bar: like the share card's */
+.dview .subtop.shtop { gap: 8px; }
+.dview .shtop .crumb { min-width: 0; max-width: 220px; overflow: hidden; }
+.dview .shtop .crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dview .backbtn.dsave.on { color: var(--ink); }
 
-/* Grey boxes inside cards: 12px in, radius 12 */
-.dverdict, .specs > div, .dmetric, .dview .glyphsel { padding: 12px; border-radius: 12px; background: var(--nl-bg); }
-.dverdict { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
-.specs dt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
-.specs dd { font: 400 13px/18px var(--mono); }
+/* Tabs */
+.secnav { gap: 4px; padding: 4px 12px 8px; }
+.secnav button { height: 36px; padding: 8px 14px; border-radius: 12px; background: var(--dchip, #F2F2F2); color: var(--ddesc); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; }
+.secnav button[aria-current='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); box-shadow: none; }
+:root[data-theme='dark'] .secnav button:not([aria-current='true']) { color: #BDBDBD; }
+@media (hover: hover) and (pointer: fine) { .secnav button:not([aria-current='true']):hover { color: var(--ink); } }
 
-/* Similar fonts and pairs: inner cards like the Page font cards */
-.dinners { gap: 8px; }
-.dview .dinner { padding: 12px; border-radius: 12px; background: var(--inset); }
-.dview .dinner .row b, .dpair .nm b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
-.dview .dinner .pct { font: 400 13px/18px var(--mono); }
-.dview .dinner .btns { gap: 4px; margin-top: 12px; }
-.dview .dinner .btn:not(.primary), .dview .dinner .btns a.btn { height: 40px; padding: 8px 12px; gap: 4px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
-.dview .dinner .btn.on, .dview .dinner .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
-@media (hover: hover) and (pointer: fine) { .dview .dinner .btn:not(.primary):not(.on):not(:disabled):hover { background: var(--card); } }
+/* Head card */
+.dhead { gap: 20px; }
+.dhead .meta { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; text-transform: none; color: var(--ddesc); gap: 10px; }
+.dhead .meta .lic { font: 500 12px/18px var(--ui); gap: 4px; }
+.dhead .meta .lic i { width: 6px; height: 6px; }
+.dhead .nmblk { display: flex; flex-direction: column; gap: 4px; }
+.dhead .nm { font-size: 32px; line-height: 36px; font-weight: 400; letter-spacing: -0.01em; }
+.dhead .by { margin: 4px 0 0; font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.dhead .nm + .by { margin-top: -16px; }
+.dhead .dacts { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; }
+.dhead .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dhead .dfull { width: 100%; height: 40px; border-radius: 12px; font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
 
-/* Licence rows */
-.duse { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); border-top-color: var(--inset); }
-.dview .st { font: 400 13px/18px var(--ui); }
+/* The free / paid / unknown dot */
+.dview .lic { font: 500 12px/18px var(--ui); letter-spacing: -0.01em; gap: 4px; }
+.dview .lic.free { color: var(--st-ok); } .dview .lic.free i { background: var(--st-ok); }
+.dview .lic.paid { color: var(--st-paid); } .dview .lic.paid i { background: var(--st-paid); }
+.dview .lic.unknown, .dview .lic.neutral { color: var(--st-chk); } .dview .lic.unknown i { background: transparent; box-shadow: inset 0 0 0 1px var(--st-chk); }
 
-/* Key and value lists */
-.dkv { gap: 8px 12px; }
-.dkv dt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
-.dkv dd { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
-.dkv dd.mono { font: 400 13px/18px var(--mono); }
+/* Weights and specimen */
+.dspec { gap: 20px; }
+.dspec .weights { gap: 4px; margin: 0; align-items: center; }
+.dspec .weights button { height: 32px; padding: 8px 12px; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+:root[data-theme='dark'] .dspec .weights button:not([aria-pressed='true']) { color: #F9F9F9; }
+.dspec .weights button[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.dspec .wsep { width: 1px; height: 16px; background: var(--dchip); margin: 0 8px; }
+:root[data-theme='dark'] .dspec .wsep { background: #313131; }
+.dspec .specimen { line-height: 1.12; letter-spacing: -0.01em; }
+
+/* Variable */
+.dvar.section { gap: 0; }
+.dvar .dplay { font-size: 32px; line-height: 36px; letter-spacing: -0.01em; }
+.dvar .axes { margin-top: 24px; }
+.dvar .dfoot { margin-top: 20px; gap: 8px; flex-wrap: nowrap; }
+.dvar .dfoot .btn { flex: 1 1 auto; min-width: 0; }
+.dvar .dnote { margin-top: 12px; }
+.dview .axis { font: 400 13px/18px var(--ui); color: var(--ink); }
+.dview .axis .axt { font: 400 11px/11px var(--mono); color: var(--ddesc); }
+.dview .axis .axv { font: 400 13px/13px var(--mono); text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* License */
+.dverdict { padding: 16px; border-radius: 16px; background: var(--dbox); gap: 4px; }
+.dverdict b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dverdict p { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); margin: 0; }
+.dview .duses { gap: 20px; }
+.dview .duse { display: flex; align-items: center; gap: 8px; min-height: 18px; padding: 0; border: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dview .st { font: 500 12px/18px var(--ui); letter-spacing: -0.01em; gap: 4px; }
+.dview .st i { width: 6px; height: 6px; }
+.dview .st.ok { color: var(--st-ok); } .dview .st.ok i { background: var(--st-ok); }
+.dview .st.paid { color: var(--st-paid); } .dview .st.paid i { background: var(--st-paid); }
+.dview .st.no { color: var(--st-no); } .dview .st.no i { background: var(--st-no); }
+.dview .st.chk { color: var(--st-chk); } .dview .st.chk i { background: transparent; box-shadow: inset 0 0 0 1px var(--st-chk); }
+.dview .dfootcol { display: flex; flex-direction: column; gap: 12px; }
+.dview [id='sec-licence'] .section { gap: 20px; }
+
+/* Similar fonts and pairs */
+.dview .dinners { gap: 10px; }
+.dview .dinner { padding: 16px; border-radius: 16px; background: var(--dbox); gap: 0; }
+.dview .dinner .row, .dpair .nm { display: flex; align-items: center; gap: 8px; }
+.dview .dinner .row b, .dpair .nm b { font: 500 14px/20px var(--ui); letter-spacing: -0.015em; color: var(--ink); }
+.dview .dinner .row .lic { margin-left: 2px; }
+.dview .dinner .pct { font: 400 13px/13px var(--mono); color: var(--ddesc); }
+.dview .dinner .mprev, .dpair .hd { margin-top: 20px; font-size: 32px; line-height: 36px; letter-spacing: -0.01em; color: var(--ink); }
+.dview .dinner .why { margin-top: 12px; font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.dpair .nm .faint { font: 400 13px/18px var(--ui); color: var(--ddesc); margin-left: -2px; }
+.dpair .bd { margin-top: 12px; font-size: 14px; line-height: 20px; color: var(--ddesc); }
+.dview .dinner .btns { display: flex; gap: 8px; margin-top: 20px; flex-wrap: nowrap; }
+.dview .dinner .btns > * { flex: 1 1 0; min-width: 0; }
+.dview .dopt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: #525252; gap: 20px; }
+:root[data-theme='dark'] .dview .dopt { color: #A3A3A3; }
+.dview .switch.sm, .dview .dopt .switch, .fcardctl .switch { width: 31px; height: 17px; background: var(--field-2); }
+.dview .switch.sm::after, .dview .dopt .switch::after, .fcardctl .switch::after { left: 2px; top: 2px; width: 13px; height: 13px; }
+.dview .switch[aria-checked='true'], .fcardctl .switch[aria-checked='true'] { background: var(--dtoggle, var(--ink)); }
+.dview .switch.sm[aria-checked='true']::after, .dview .dopt .switch[aria-checked='true']::after, .fcardctl .switch[aria-checked='true']::after { transform: translateX(14px); background: var(--dknob, var(--knob-on)); }
+
+/* On this page */
+.dview [id='sec-page'] .section { gap: 24px; }
+.dview .specs { display: flex; flex-direction: column; gap: 8px; }
+.dview .specs > div { padding: 16px; border-radius: 16px; background: var(--dbox); gap: 8px; }
+.dview .specs dt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.dview .specs dd { font: 500 13px/13px var(--mono); color: var(--ink); }
+.dview .dkvrows { display: flex; flex-direction: column; gap: 20px; }
+.dview .dkvrows > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.dview .dkvrows dt { flex: none; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+:root[data-theme='dark'] .dview .dkvrows dt { color: #737373; }
+.dview .dkvrows dd { margin: 0; text-align: right; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.dview [id='sec-page'] .dfoot { flex-wrap: nowrap; gap: 8px; }
+.dview [id='sec-page'] .dfoot > * { flex: 1 1 0; }
+
+/* Letters */
+.dview .dglyphs { gap: 16px; }
+.dview .dsearch { gap: 8px; }
+.dview .dfind { height: 40px; padding: 0 16px; border-radius: 12px; background: var(--dbox); color: var(--ddesc); gap: 8px; }
+.dview .dfind input { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dview .dfind input::placeholder { color: var(--ddesc); }
+.dview .dgroup { width: 112px; }
+.dview .selectwrap select { height: 40px; border-radius: 12px; background-color: var(--dbox); font: 400 13px/18px var(--ui); color: var(--dlabel2); padding-left: 12px; }
+.dview .glyphs { display: grid; grid-template-columns: repeat(8, 40px); justify-content: space-between; gap: 6px 0; }
+.dview .glyphs button { width: 40px; height: 40px; aspect-ratio: auto; border-radius: 8px; background: var(--dbox); font-size: 18px; font-weight: 500; line-height: 18px; color: var(--ink); }
+.dview .glyphs button.on { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.dview .glyphsel { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 16px; background: var(--dbox); }
+.dview .gsrow { display: flex; align-items: center; gap: 16px; }
+.dview .glyphsel .big { flex: none; width: 88px; height: 88px; display: grid; place-items: center; border-radius: 12px; background: var(--dchip2); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); font-size: 64px; line-height: 64px; font-weight: 500; color: var(--ink); }
+.dview .gsinfo { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; align-self: stretch; }
+.dview .gsname { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dview .gsname b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.dview .gsname span { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+:root[data-theme='dark'] .dview .gsname span { color: #737373; }
+.dview .gsinfo .btn.sm { height: 34px; padding: 8px 16px; }
+.dview .devbtn { justify-content: flex-start; }
+.dview .devbtn .grow { text-align: left; }
+.dview .devrows { display: flex; flex-direction: column; gap: 20px; }
+.dview .devrow { display: flex; align-items: flex-start; gap: 16px; }
+.dview .dvk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dview .dvk > span:first-child { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+:root[data-theme='dark'] .dview .dvk > span:first-child { color: #8B8B8B; }
+.dview .dvk code { font: 500 13px/13px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.dview .dvfile { gap: 4px; }
+.dview .dvfile b { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dview .dvfile span { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+:root[data-theme='dark'] .dview .dvfile span { color: #8B8B8B; }
+.dview .devrow .iconbtn.sm { width: 18px; height: 19px; padding: 3px 0 0 2px; color: var(--dcopy); background: transparent; border-radius: 4px; }
+.dview .devrow .tip::after { left: auto; right: 0; transform: translate(0, 2px); }
 
 /* Languages */
-.dview .langhead { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; }
-.dview .langhead .faint { font-size: 13px; color: var(--nl-desc); }
-.dview .lst { font: 400 13px/18px var(--ui); }
+.dview [id='sec-languages'] .section { gap: 24px; }
+.dview .dlangs { gap: 24px; }
+.dview .langs { gap: 20px; }
+.dview .langhead { padding: 0; gap: 8px; align-items: center; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dview .lst { display: inline-flex; align-items: center; gap: 4px; font: 500 12px/18px var(--ui); letter-spacing: -0.01em; white-space: nowrap; }
+.dview .lst i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.dview .lst.full { color: var(--st-ok); } .dview .lst.full i { background: var(--st-ok); }
+.dview .lst.partial { color: var(--st-part); } .dview .lst.partial i { background: var(--st-part); }
+.dview .lst.none { color: var(--st-chk); } .dview .lst.none i { box-shadow: inset 0 0 0 1px var(--st-chk); }
+.dview .langbody { padding: 12px 0 0 24px; }
+.dview .dlangs .dnote { margin-top: -12px; }
 
 /* Files */
-.dfilerow code { font: 400 13px/18px var(--mono); }
+.dview [id='sec-files'] .section { gap: 24px; }
+.dview .dfilestop { display: flex; flex-direction: column; gap: 12px; }
+.dview .metrics-canvas { display: block; width: 100%; height: 112px; }
+.dview .ftiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dview .ftiles > div { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; background: var(--dbox); min-width: 0; }
+.dview .ftiles span { font: 400 12px/17px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.dview .ftiles b { font: 500 13px/13px var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dview [id='sec-files'] .devbtn + .devrows { margin-top: -8px; }
 
-/* Fields: grey, radius 16, like the Name field */
-.dfind { height: 42px; border-radius: 16px; background: var(--form-field); }
-.dview .selectwrap select { height: 42px; border-radius: 16px; background: var(--form-field); font: 500 13px/18px var(--ui); }
+/* On this computer */
+.dview .block:has(.dinst) .section, .dview .dbig + .btn.wide { gap: 20px; }
+.dview .slab .cpill .dinst i { width: 6px; height: 6px; }
 
-/* Buttons under sections: the Page chip */
-.dview .dfoot .btn:not(.primary), .dview .dmore { height: 40px; padding: 8px 12px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
-.dview .dfoot .btn.primary, .dview .dfoot .btn.on { height: 40px; border-radius: 12px; background: var(--chip-on-bg); color: var(--chip-on-ink); font: 500 13px/18px var(--ui); }
+/* In your library */
+.dview .dlib { display: flex; flex-direction: column; gap: 24px; }
+.dview .dlib .cphead .chips { gap: 4px; row-gap: 8px; }
+.dview .dnotes { gap: 8px; }
+.dview .dnotes .fl { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--form-label); }
+.dview .dnotes .cc { color: var(--form-hint); }
+.dview .dnotes textarea.field { height: 157px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--dchip); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); resize: vertical; }
+.dview .dnotes textarea.field::placeholder { color: var(--form-hint); }
+.dview .btn.dremove, .dview .btn.dremove svg { color: var(--st-no); }
+
+/* Where you saw it */
+.dview .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 8px; }
+.dview .shot { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dview .shotwrap { position: relative; }
+.dview .shotimg { display: block; width: 100%; height: 131px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--dchip); }
+.dview .shotimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dview .shotdel { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 100px; background: #FFFFFF; color: #D32F2F; padding: 0; }
+.dview .shothost { font: 400 11px/11px var(--mono); color: var(--ddesc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme='dark'] .dview .shothost { color: #8B8B8B; }
+.dview .block:has(.shots) .section, .dview .block:has(.shotdel) .section { gap: 24px; }
+
+/* Share card for one font (Figma) */
+.dshareview { display: contents; --dchip: #F2F2F2; }
+:root[data-theme='dark'] .dshareview { --dchip: #313131; }
+:root[data-theme='dark'] .dshareview .section { background: #1D1D1D; }
+.fcardctl { gap: 20px; padding: 16px; border-radius: 16px; }
+.fcardctl .seg.shareseg { height: 46px; padding: 4px; gap: 0; border-radius: 16px; background: #F2F2F2; }
+.fcardctl .seg.shareseg button { height: 38px; border-radius: 12px; font: 500 14px/20px var(--ui); letter-spacing: -0.015em; color: #737373; }
+.fcardctl .seg.shareseg button[aria-pressed='true'] { background: #FFFFFF; color: #181818; border: 0.6px solid #F3F3F3; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
+:root[data-theme='dark'] .fcardctl .seg.shareseg { background: #272727; border-radius: 12px; }
+:root[data-theme='dark'] .fcardctl .seg.shareseg button { color: #8B8B8B; border-radius: 8px; }
+:root[data-theme='dark'] .fcardctl .seg.shareseg button[aria-pressed='true'] { background: #313131; color: #F1F1F1; border: 1px solid #323232; }
+.fcardctl .fld { gap: 8px; }
+.fcardctl .fld .fl { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.fcardctl .fld .cc { font: 400 13px/13px var(--mono); color: #A3A3A3; }
+.fcardctl textarea.field { height: 82px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--dchip); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); resize: none; }
+:root[data-theme='dark'] .fcardctl textarea.field { color: #D7D7D7; }
+.fcardctl .row { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+:root[data-theme='dark'] .fcardctl { --dtoggle: #FFFFFF; --dknob: #141414; }
+.fcardctl { --dtoggle: #181818; --dknob: #FFFFFF; }
+/* A pair that can be tried on the page: Try on page gets its own row */
+.dview .dpair .btns:has(> :nth-child(3)) { flex-wrap: wrap; }
+.dview .dpair .btns:has(> :nth-child(3)) > :first-child { flex-basis: 100%; }
