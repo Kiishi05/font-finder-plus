@@ -2,7 +2,8 @@
 // font names written in it ("Font: Clash Display"). Save them all at once.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LICENSE_LABEL, allGoogleFamilies, googleFamily, googleFontsUrl, licenseBadge } from '../../../shared/catalog';
-import { ArrowUpRight01Icon, Bookmark02Icon } from '../../../shared/icons';
+import { Bookmark02Icon } from '../../../shared/icons';
+import { Block } from '../../components/Block';
 import { SaveFontButton } from '../../components/SaveFontButton';
 import { imageVerdict, type Verdict } from '../../../shared/imagerank';
 import { knownFont, licenceTypeFor } from '../../../shared/licences';
@@ -231,19 +232,13 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
 
   return (
     <div className="iresults" id="allfonts" hidden={hidden}>
-      <section className="section ireshead">
-        <div className="iht">
-          <div className="sechead">
-            <h2>Fonts in this picture</h2>
-            <span className="icount">{total}</span>
-            <button className="btn sm" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
-              <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all'}
-            </button>
-          </div>
-          <p>Each line is matched on its own, against free fonts{samePage ? ' and the fonts this page uses' : ''}.</p>
-        </div>
+      <Block title="Fonts in this picture" info="Each line of text is matched on its own, closest first." count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead">
+        <p className="isub">Each line is matched on its own, against free fonts{samePage ? ' and the fonts this page uses' : ''}.</p>
         {headExtra}
-      </section>
+        <button className="btn sm wide" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
+          <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all'}
+        </button>
+      </Block>
 
       {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
@@ -325,12 +320,12 @@ export function Lic({ name }: { name: string }) {
 /** Where to get a font: Google Fonts (free), its foundry (paid or free elsewhere), or a web search. */
 export function WhereToGet({ name }: { name: string }) {
   const gf = googleFamily(name);
-  if (gf) return <a className="linkbtn getlink" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer" title="Get it free on Google Fonts">Google Fonts<Icon icon={ArrowUpRight01Icon} size={14} /></a>;
+  if (gf) return <a className="btn sm getlink" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer" title="Get it free on Google Fonts">Open Google Fonts</a>;
   const k = knownFont(name);
-  if (k) return <a className="linkbtn getlink" href={k.url} target="_blank" rel="noreferrer">{k.licence === 'commercial' ? `Buy from ${k.by}` : `Get it from ${k.by}`}<Icon icon={ArrowUpRight01Icon} size={14} /></a>;
+  if (k) return <a className="btn sm getlink" href={k.url} target="_blank" rel="noreferrer">{k.licence === 'commercial' ? `Buy from ${k.by}` : `Get it from ${k.by}`}</a>;
   return (
-    <a className="linkbtn getlink" href={`https://www.google.com/search?q=${encodeURIComponent(`"${name}" font`)}`} target="_blank" rel="noreferrer" title="Not in the catalogues Font Finder Plus knows. Opens a web search.">
-      Search the web<Icon icon={ArrowUpRight01Icon} size={14} />
+    <a className="btn sm getlink" href={`https://www.google.com/search?q=${encodeURIComponent(`"${name}" font`)}`} target="_blank" rel="noreferrer" title="Not in the catalogues Font Finder Plus knows. Opens a web search.">
+      Search the web
     </a>
   );
 }
@@ -341,7 +336,7 @@ export const Note = ({ children }: { children: ReactNode }) => <span className="
 
 /** The score, as in "94% match". */
 const Score = ({ m, letters }: { m: ImageMatch; letters?: number }) => (
-  <span className="pct" title={letters != null ? `${letters} letters compared. ${m.reason}` : m.reason}><strong>{m.score}%</strong> match</span>
+  <span className="pct" title={letters != null ? `${letters} letters compared. ${m.reason}` : m.reason}>{m.score}% match</span>
 );
 
 /** A font named in the post or the picture, with no text block of its own. */

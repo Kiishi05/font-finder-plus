@@ -34,6 +34,7 @@ import type { ImageJob, LicenseType, PageFontUsage, PageScan } from '../../share
 import { bestFileUrl, fontId, recordFromUsage } from '../../shared/records';
 import { usePreviewFamily } from '../lib/preview';
 import { Icon } from '../components/Icon';
+import { Block } from '../components/Block';
 import { canvasBlob } from '../lib/cards';
 import { trySwap, undoSwap, useGoogleFontReady, useSwaps } from '../lib/google';
 import { heicToCanvas, isHeic } from '../lib/heic';
@@ -453,7 +454,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
     : source ? `${source.canvas.width} × ${source.canvas.height}${host ? ` · from ${host}` : ''} · read on this computer` : '';
 
   return (
-    <>
+    <div className="ivw">
       {fileInput}
       {!source && !openFail && (
         <StartCard
@@ -567,7 +568,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       )}
 
       {!source && <History onOpen={openJob} toast={toast} />}
-    </>
+    </div>
   );
 }
 
@@ -576,11 +577,8 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
 function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect: boolean; busy: boolean; onSelect: () => void; onUpload: () => void; onFile: (f: File) => void }) {
   const [over, setOver] = useState(false);
   return (
-    <section className="section istart">
-      <div className="iht">
-        <h2>Find the font in a picture</h2>
-        <p>A screenshot, logo or poster. It's read on this computer. Nothing is uploaded.</p>
-      </div>
+    <Block title="Find the font in a picture" info="Use a screenshot, logo or poster. Pictures are read on this computer and never uploaded." className="istart">
+      <p className="isub">A screenshot, logo or poster. It's read on this computer. Nothing is uploaded.</p>
       <button
         className={`idrop${over ? ' over' : ''}`}
         onClick={onUpload}
@@ -614,7 +612,7 @@ function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect:
           {!canSelect && ' To select an area, first click the Font Finder Plus icon on the page.'}
         </span>
       </p>
-    </section>
+    </Block>
   );
 }
 
@@ -744,11 +742,7 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
 }) {
   const corners: [number, number][] = [[0, 0], [source.canvas.width, 0], [source.canvas.width, source.canvas.height], [0, source.canvas.height]];
   return (
-    <section className="section iadj" aria-label="Adjust the picture">
-      <div className="sechead">
-        <h2>Adjust</h2>
-        <button className="btn sm" onClick={onReset} disabled={!changed && !tool}><Icon icon={ImgResetIcon} size={16} />Reset</button>
-      </div>
+    <Block title="Adjust" info="Crop, flatten, turn or invert the picture so its letters read cleanly." className="iadj">
       <div className="itools" role="group" aria-label="Tools">
         <button className="itool" aria-pressed={tool === 'crop'} onClick={() => setTool(tool === 'crop' ? null : 'crop')}><Icon icon={ImgCropIcon} size={18} />Crop</button>
         <button className="itool" aria-pressed={tool === 'perspective'} onClick={() => { if (tool === 'perspective') return setTool(null); setTool('perspective'); if (!edit.perspective) setEdit({ ...edit, perspective: corners, crop: null }); }}><Icon icon={PerspectiveIcon} size={18} />Perspective</button>
@@ -769,7 +763,8 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
         <Slider icon={ImgSunIcon} label="Brightness" value={edit.brightness} min={-100} max={100} step={1} shown={`${100 + edit.brightness}%`} onChange={(v) => setEdit({ ...edit, brightness: v })} />
         <Slider icon={ContrastIcon} label="Contrast" value={edit.contrast} min={-100} max={100} step={1} shown={`${100 + edit.contrast}%`} onChange={(v) => setEdit({ ...edit, contrast: v })} />
       </div>
-    </section>
+      <button className="btn sm wide ireset" onClick={onReset} disabled={!changed && !tool}><Icon icon={ImgResetIcon} size={16} />Reset</button>
+    </Block>
   );
 }
 
@@ -794,11 +789,8 @@ function TextFound({ lines, chosen, onToggle, tiles, corrections, onCorrect, sev
   const [letters, setLetters] = useState(false);
   const unsure = tiles.filter((t) => t.confidence < 60).length;
   return (
-    <section className="section iline">
-      <div className="iht">
-        <div className="sechead"><h2>Text found</h2><span className="icount">{plural(lines.length, 'line')}</span></div>
-        <p>Pick the lines to match. Each one is matched on its own.</p>
-      </div>
+    <Block title="Text found" info="The lines of text read from the picture. Pick the ones to match." count={plural(lines.length, 'line')} className="iline">
+      <p className="isub">Pick the lines to match. Each one is matched on its own.</p>
       <div className="ocrlines">
         {lines.map((l, i) => (
           <label key={i} className={`ocrline${chosen.includes(i) ? ' on' : ''}`} title={`Read with ${Math.round(l.confidence)}% confidence`}>
@@ -837,7 +829,7 @@ function TextFound({ lines, chosen, onToggle, tiles, corrections, onCorrect, sev
         {busy === 'matching' ? 'Comparing letters…' : 'Find the fonts'}
       </button>
       {!several && chosen.length > 1 && <p className="sub ifindnote">These lines look like one text style, so they are matched together.</p>}
-    </section>
+    </Block>
   );
 }
 
@@ -862,16 +854,13 @@ function Results({ matches, usedLetters, text, lines, image, scan, tabId, toast,
   else say = `${usedLetters < 4 ? `Only ${plural(usedLetters, 'letter was', 'letters were')} compared. ` : 'No free font matches closely, so it is probably paid or made for this design. '}Crop tightly around one line, straighten it, and fix letters read wrongly.`;
   return (
     <div className="iresults">
-      <section className="section ireshead">
-        <div className="iht">
-          <div className="sechead"><h2>Fonts in this picture</h2><span className="icount">1</span></div>
-          <p>
+      <Block title="Fonts in this picture" info="Free fonts whose letters match the picture, closest first." count="1 style" className="ireshead">
+          <p className="isub">
             {say}
             {close && verdict !== 'unlikely' ? ' Several are almost the same: compare a, g, R and y.' : ''}
             {topKnown && <> <a className="linkbtn inl" href={topKnown.url} target="_blank" rel="noreferrer">{topKnown.licence === 'commercial' ? `Buy from ${topKnown.by}` : `Get it from ${topKnown.by}`}</a></>}
           </p>
-        </div>
-      </section>
+      </Block>
       <LineCard matches={matches} verdict={verdict} text={text} cut={cut} image={image} scan={scan} tabId={tabId} toast={toast} onOpenFontId={onOpenFontId} />
       <p className="ifoot">
         Compared letter by letter on this computer with {INDEX_COUNT.toLocaleString()} free Google Fonts families{onPage ? ' and the fonts this page uses' : ''}. A paid font that is not on this page gets its closest free look-alikes, not its own name.
@@ -941,30 +930,30 @@ function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOp
       <div className="nmrow">
         <b>{m.family}{m.bold ? ' Bold' : ''}</b>
         {m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : <Lic name={m.family} />}
-        <span className="pct" title={m.reason}><strong>{m.score}%</strong> match</span>
+        <span className="grow" />
+        <span className="pct" title={m.reason}>{m.score}% match</span>
       </div>
       <p className="iwhy">{why}{coverage}</p>
       <Cmp cut={cut} label={likely || m.onPage ? 'Match' : 'Closest'} sample={sample} css={ready ? css : null} bold={m.bold} family={m.family} />
       {target && tabId != null && (
         <div className="ilive">
-          <button className="linkbtn" onClick={tryLive} disabled={trying} title={`Shows ${m.family} on the page in place of ${target.displayName || target.family}`}>
-            {trying ? 'Loading…' : live ? 'Showing on page · Undo' : 'Try it live on the page'}
+          <button className={`btn sm wide${live ? ' primary' : ''}`} aria-pressed={live} onClick={tryLive} disabled={trying} title={`Shows ${m.family} on the page in place of ${target.displayName || target.family}`}>
+            <Icon icon={Target02Icon} size={16} />{trying ? 'Loading…' : live ? 'Showing on page' : 'Try on page'}
           </button>
-          <span>{live ? `In place of ${target.displayName || target.family}` : `Shows it in place of ${target.displayName || target.family}`}</span>
+          <span>{live ? `In place of ${target.displayName || target.family}. Click again to undo.` : `Shows it in place of ${target.displayName || target.family}`}</span>
         </div>
       )}
       {matches.length > 1 && (
         <div className="chips" role="radiogroup" aria-label="Matches">
           <span className="olbl">Matches</span>
           {matches.slice(0, 6).map((x, j) => (
-            <button key={x.family + j} role="radio" aria-checked={j === pick} className={`chip${j === pick ? ' on' : ''}`} onClick={() => setPick(j)}>{x.family}<em>{x.score}</em></button>
+            <button key={x.family + j} role="radio" aria-checked={j === pick} className={`chip pchip${j === pick ? ' on' : ''}`} onClick={() => setPick(j)}>{x.family}<em>{x.score}</em></button>
           ))}
         </div>
       )}
       <div className="racts">
         <SaveFontButton fontId={id} name={m.family} onSave={save} toast={toast} />
         {!m.onPage && <button className="btn sm" onClick={async () => onOpenFontId(await ensureRecord(m.family))}>Details</button>}
-        <span className="grow" />
         {!m.onPage && <WhereToGet name={m.family} />}
       </div>
     </section>
@@ -976,14 +965,11 @@ function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOp
 /** Fonts of the real text inside the selected area, read exactly from the page. */
 function ExactFonts({ exact, scan, tabId, onOpenFont, showEditor, onShowEditor }: { exact: Exact; scan: PageScan | null; tabId: number | null; onOpenFont: Props['onOpenFont']; showEditor: boolean; onShowEditor: () => void }) {
   return (
-    <section className="section iexact">
-      <div className="iht">
-        <div className="sechead"><h2>Fonts in this area</h2><span className="icount">{exact.fonts.length}</span></div>
-        <p>
+    <Block title="Fonts in this area" info="This area has real text, so its fonts are read exactly from the page." count={plural(exact.fonts.length, 'font')} className="iexact">
+        <p className="isub">
           This area has real text, so its fonts are read exactly from the page. No guessing needed.
           {exact.pictures > 0 && ` It also has ${exact.pictures === 1 ? 'a picture' : `${exact.pictures} pictures`} (images or drawings), which are matched below.`}
         </p>
-      </div>
       <div className="ilist">
         {exact.fonts.map((f) => {
           const usage = scan?.fonts.find((u) => u.key === f.key) ?? null;
@@ -1011,7 +997,7 @@ function ExactFonts({ exact, scan, tabId, onOpenFont, showEditor, onShowEditor }
           <button className="btn sm" onClick={onShowEditor}>Match it as a picture</button>
         </div>
       )}
-    </section>
+    </Block>
   );
 }
 
@@ -1023,12 +1009,7 @@ function History({ onOpen, toast }: { onOpen: (j: ImageJob) => void; toast: (m: 
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
   if (!jobs.length) return null;
   return (
-    <section className="section irecent">
-      <div className="sechead">
-        <h2>Recent</h2>
-        <span className="icount">{jobs.length}</span>
-        <button className="linkbtn" onClick={async () => { await db.imageJobs.clear(); toast('Recent cleared'); }}>Clear all</button>
-      </div>
+    <Block title="Recent" info="Pictures you matched before. Open one to see its fonts again." count={plural(jobs.length, 'picture')} className="irecent">
       <div className="rlist">
         {jobs.map((j, i) => {
           const res = j.results ?? [];
@@ -1049,6 +1030,7 @@ function History({ onOpen, toast }: { onOpen: (j: ImageJob) => void; toast: (m: 
           );
         })}
       </div>
-    </section>
+      <button className="btn sm wide" onClick={async () => { await db.imageJobs.clear(); toast('Recent cleared'); }}>Clear all</button>
+    </Block>
   );
 }
