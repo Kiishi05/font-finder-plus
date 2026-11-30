@@ -287,10 +287,10 @@
 .tester.tbar { flex-wrap: wrap; row-gap: 20px; column-gap: 8px; padding: 16px; min-height: 0; }
 .tester.tbar .tbar-input { flex: 1 1 100%; gap: 8px; }
 .tester.tbar .tbar-input input { height: 18px; font-size: 13px; }
-.tester.tbar > :last-child { margin-left: auto; }
+.tester.tbar .tmore { margin-left: auto; }
 .tester.tbar .ddbtn, .tester.tbar .tbar-sizebox { height: 34px; padding: 0 10px; border-radius: 10px; background: var(--inset); color: var(--muted); font-size: 13px; gap: 8px; }
 .tester.tbar .ddbtn .ddlabel { color: var(--muted); }
-.tester.tbar .tbar-sizebox output { font: 400 13px/13px var(--mono); color: var(--muted); }
+.tester.tbar .tbar-sizebox output { font: 400 13px/13px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
 .tester.tbar .tbar-size { width: 64px; }
 
 /* Make it free: the percentage is Geist Mono */
@@ -331,7 +331,7 @@
 @media (prefers-reduced-motion: reduce) { .esk-hover .esk-h { box-shadow: 0 0 0 1.5px var(--sketch-blue); } }
 
 /* Type your own text: the more button sits on the card's right edge */
-.tester.tbar > .dd:last-child { margin-right: -8px; }
+.tester.tbar .tmore { margin-right: -8px; }
 
 /* Letters missing note (Figma Frame 57) */
 .missing { padding: 12px; gap: 8px; border-radius: 12px; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; }
@@ -375,3 +375,28 @@
 :root[data-theme='dark'] .newcol-inline .ncf-cancel { background: #313131; color: #FFFFFF; }
 .newcol-inline .ncf-create { background: var(--chip-on-bg); color: var(--chip-on-ink); }
 .newcol-inline .ncf-create:disabled { background: var(--btn-off-bg); color: var(--btn-off-ink); opacity: 1; }
+
+/* ---- Page v2, round 4 ---- */
+/* Letters missing note, light (Figma Warning/Light and Warning/Dark) */
+.missing { background: #FFF8E6; color: #7A4900; }
+.missing > svg { color: #7A4900; }
+:root[data-theme='dark'] .missing > svg { color: #F0B44C; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .missing > svg { color: #F0B44C; } }
+
+/* Fonts did not load: one bullet per item; the name and its note both sit after the bullet */
+.nllist li { position: relative; padding-left: 14px; }
+.nllist li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--ink); }
+
+/* Done: no ring; looks off until a collection is picked, then like our main button */
+.cpdone { box-shadow: none; background: var(--btn-off-bg); color: var(--btn-off-ink); }
+.cpdone.on { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+@media (hover: hover) and (pointer: fine) { .cpdone:hover { background: var(--btn-off-bg); } .cpdone.on:hover { background: var(--chip-on-bg); opacity: 0.9; } }
+
+/* Collection chips wrap with 8px between rows */
+.cphead .chips { row-gap: 8px; }
+
+/* New collection form: grey field (Figma), and the earlier colour picker with a ring on the chosen colour */
+.newcol-inline .fld .field { background: var(--form-field); }
+.newcol-inline .lswatches { gap: 8px; flex-wrap: wrap; padding: 4px; margin: -4px; }
+.newcol-inline .lswatches button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-ctl); background: var(--c); box-shadow: 0 0 0 2px var(--form-bg), 0 0 0 2px transparent; }
+.newcol-inline .lswatches button[aria-checked='true'] { border: 0; box-shadow: 0 0 0 2px var(--form-bg), 0 0 0 4px var(--form-label); }

@@ -543,7 +543,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       {picking && saved?.id != null && (
         <div className="cardpicker">
           <div className="cphead"><b>Add to collection</b><CollectionPicker savedId={saved.id} /></div>
-          <button className="cpdone" onClick={() => setPicking(false)}>Done</button>
+          <button className={`cpdone${saved.collectionIds?.length ? ' on' : ''}`} onClick={() => setPicking(false)}>Done</button>
         </div>
       )}
     </article>

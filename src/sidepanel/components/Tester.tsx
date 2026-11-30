@@ -173,7 +173,7 @@ function MoreMenu({ value, set, onReset }: { value: TesterState; set: (p: Partia
     else if (e.key === 'Tab') setOpen(false);
   };
   return (
-    <div className="dd" ref={root}>
+    <div className="dd tmore" ref={root}>
       <button ref={btn} type="button" className={`iconbtn sm${open ? '' : ' tip'}`} data-tip="Style" aria-label="Preview style" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon icon={MoreHorizontalIcon} size={16} />
       </button>
