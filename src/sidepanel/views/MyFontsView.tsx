@@ -98,7 +98,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
     setOnPage(true);
     if (!(await showOnPage(rows))) {
       setOnPage(false);
-      toast('The page did not answer. Reload it and try again.');
+      toast('No answer. Reload the page');
     }
   };
 
@@ -401,8 +401,8 @@ function ExportStep({ rows, names, setNames, format, setFormat, site, toast }: {
     if (await copyToClipboard(text)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
-      if (format === 'figma') toast('Copied. In Figma, open the Font Finder Plus plugin and paste.');
-    } else toast('Could not copy. Click the panel first, then try again.');
+      if (format === 'figma') toast('Copied for Figma');
+    } else toast("Couldn't copy. Try again");
   };
   const download = () => {
     const file = format === 'css' ? 'my-type.css' : 'my-theme.css';

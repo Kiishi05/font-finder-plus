@@ -209,11 +209,11 @@ try {
   await pickSample('Arabic');
   await panel.waitForTimeout(400);
   const miss = await panel.locator('.missing').first().innerText().catch(() => '');
-  check('missing letters are named in words, in quotes', /does not support Arabic\. \d+ letters are missing \(“/.test(miss), miss.slice(0, 90));
+  check('missing letters are said in words', /can't show Arabic\. \d+ letters appear as boxes/.test(miss), miss.slice(0, 90));
   await pickSample('Chinese (Simplified)');
   await panel.waitForTimeout(500);
   const missZh = await panel.locator('.missing').first().innerText().catch(() => '');
-  check('missing Chinese is detected too', /does not support Chinese/.test(missZh), missZh.slice(0, 80));
+  check('missing Chinese is detected too', /can't show Chinese/.test(missZh), missZh.slice(0, 80));
   await pickSample('Yoruba');
   await panel.waitForTimeout(150);
   check('language sample shows Yoruba text', (await panel.locator('.fcard .specimen').first().innerText()).includes('káàárọ̀'));
@@ -305,7 +305,7 @@ try {
   await panel.locator('.subtop button.dsave').click();
   await panel.waitForSelector('h2:text-is("In your library")');
   check('Save in the details turns to Saved', /Saved/.test(await panel.locator('.subtop button.dsave.on').innerText().catch(() => '')));
-  await panel.locator('button', { hasText: '+ New collection' }).click();
+  await panel.locator('button', { hasText: 'New collection' }).click();
   await panel.fill('input[aria-label="Collection name"]', 'Editorial');
   await panel.locator('button', { hasText: 'Create' }).click();
   await panel.waitForTimeout(400);

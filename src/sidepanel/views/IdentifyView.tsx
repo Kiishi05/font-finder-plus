@@ -904,7 +904,7 @@ function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOp
     setTrying(true);
     try {
       await trySwap(tabId, target.key, m.family, null);
-      toast(`Showing ${m.family} on the page in place of ${target.displayName || target.family}`);
+      toast(`Showing ${m.family}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not try it on the page');
     } finally {

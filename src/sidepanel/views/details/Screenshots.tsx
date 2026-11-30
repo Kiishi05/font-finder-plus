@@ -31,7 +31,7 @@ export function Screenshots({ fontId, tabId, onPage, toast }: { fontId: string; 
       toast('Screenshot saved with this font');
     } catch {
       if (tabId != null) sendToTab(tabId, { type: 'ffp:hide-ui', hidden: false });
-      toast('Chrome did not allow a screenshot of this page. Click the extension icon on the page and try again.');
+      toast("Couldn't take a screenshot");
     } finally {
       setBusy(false);
     }

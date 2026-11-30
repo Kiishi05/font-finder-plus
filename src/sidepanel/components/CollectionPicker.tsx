@@ -7,7 +7,7 @@ import { usePreviewFamily, type PreviewSource } from '../lib/preview';
 import { Icon } from './Icon';
 
 /** Collection colours, as in the approved design. */
-export const SWATCHES = ['#3b5bdb', '#2f9e44', '#e8590c', '#c2255c', '#7048e8', '#0c8599', '#e67700', '#495057'];
+export const SWATCHES = ['#425AD3', '#529C4F', '#D7622B', '#B2355C', '#6A4AE0', '#3C8396', '#D87D2E', '#4A5056'];
 /** Collection names stay short so they fit on one line. */
 export const MAX_COLLECTION_NAME = 28;
 
@@ -56,10 +56,11 @@ export function FontPill({ rec, on, onClick }: { rec: FontRecord; on: boolean; o
   );
 }
 
-/** Toggle one saved font in and out of any number of collections. */
+/** Toggle one saved font in and out of any number of collections. The form for a new one opens below the chips. */
 export function CollectionPicker({ savedId, hint = true }: { savedId: number; hint?: boolean }) {
   const saved = useLiveQuery(() => db.savedFonts.get(savedId), [savedId]);
   const collections = useLiveQuery(() => db.collections.orderBy('createdAt').toArray(), []) ?? [];
+  const [adding, setAdding] = useState(false);
   if (!saved) return null;
   const toggle = async (id: number) => {
     const cur = (await db.savedFonts.get(savedId))?.collectionIds ?? [];
@@ -68,61 +69,59 @@ export function CollectionPicker({ savedId, hint = true }: { savedId: number; hi
   };
   return (
     <div className="picker">
-      {hint && (
-        <span className="sub">
-          {collections.length ? 'Add to collections. Pick as many as you like.' : 'Make a collection to group fonts, for example by project.'}
-        </span>
-      )}
-      <div className="chips">
-        {collections.map((c) => {
-          const on = saved.collectionIds.includes(c.id!);
-          return (
-            <button key={c.id} className={`chip colchip${on ? ' on' : ''}`} aria-pressed={on} title={c.name} onClick={(e) => { e.stopPropagation(); toggle(c.id!); }}>
-              {on ? <Icon icon={Tick02Icon} size={13} stroke={2} /> : <span className="sq" style={{ background: c.color }} />}
-              <span className="cn">{c.name}</span>
+      {hint && <span className="sub">Make a collection to group fonts, for example by project.</span>}
+      {(collections.length > 0 || !adding) && (
+        <div className="chips">
+          {collections.map((c) => {
+            const on = saved.collectionIds.includes(c.id!);
+            return (
+              <button key={c.id} className={`chip pchip colchip${on ? ' on' : ''}`} aria-pressed={on} title={c.name} onClick={(e) => { e.stopPropagation(); toggle(c.id!); }}>
+                {on ? <Icon icon={Tick02Icon} size={16} stroke={1.8} /> : <span className="sq" style={{ background: c.color }} />}
+                <span className="cn">{c.name}</span>
+              </button>
+            );
+          })}
+          {!adding && (
+            <button className="chip pchip" onClick={(e) => { e.stopPropagation(); setAdding(true); }}>
+              <Icon icon={PlusSignIcon} size={16} stroke={1.8} />New collection
             </button>
-          );
-        })}
-        <NewCollectionInline onCreated={(id) => toggle(id)} />
-      </div>
+          )}
+        </div>
+      )}
+      {adding && <NewCollectionInline onCancel={() => setAdding(false)} onCreated={(id) => { setAdding(false); toggle(id); }} />}
     </div>
   );
 }
 
-export function NewCollectionInline({ onCreated }: { onCreated?: (id: number) => void }) {
-  const [open, setOpen] = useState(false);
+export function NewCollectionInline({ onCreated, onCancel }: { onCreated?: (id: number) => void; onCancel?: () => void }) {
   const [name, setName] = useState('');
   const count = useLiveQuery(() => db.collections.count(), []) ?? 0;
   const [color, setColor] = useState<string | null>(null);
   const chosen = color ?? SWATCHES[count % SWATCHES.length];
-  if (!open) {
-    return (
-      <button className="chip" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>+ New collection</button>
-    );
-  }
   const create = async () => {
     const n = name.trim();
     if (!n) return;
     const id = await db.collections.add({ name: n, color: chosen, createdAt: Date.now() });
-    setOpen(false);
     setName('');
     setColor(null);
     onCreated?.(id);
   };
   return (
     <div className="newcol-inline" onClick={(e) => e.stopPropagation()}>
-      <label className="fld">
-        <span className="fl"><span>Name</span><span className="cc">{name.length}/{MAX_COLLECTION_NAME}</span></span>
-        <input className="field" autoFocus maxLength={MAX_COLLECTION_NAME} placeholder="For example: Client pitch" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} aria-label="Collection name" />
-      </label>
-      <div className="swatches lswatches" role="radiogroup" aria-label="Collection colour">
-        {SWATCHES.map((c) => (
-          <button key={c} type="button" role="radio" style={{ '--c': c } as React.CSSProperties} aria-label={`Colour ${c}`} aria-checked={chosen === c} onClick={() => setColor(c)} />
-        ))}
+      <div className="ncf-top">
+        <label className="fld">
+          <span className="fl"><span>Name</span><span className="cc">{name.length}/{MAX_COLLECTION_NAME}</span></span>
+          <input className="field" autoFocus maxLength={MAX_COLLECTION_NAME} placeholder="For example: Client pitch" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} aria-label="Collection name" />
+        </label>
+        <div className="swatches lswatches" role="radiogroup" aria-label="Collection colour">
+          {SWATCHES.map((c) => (
+            <button key={c} type="button" role="radio" style={{ '--c': c } as React.CSSProperties} aria-label={`Colour ${c}`} aria-checked={chosen === c} onClick={() => setColor(c)} />
+          ))}
+        </div>
       </div>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn sm" onClick={() => setOpen(false)}>Cancel</button>
-        <button className="btn sm primary" onClick={create} disabled={!name.trim()}>Create</button>
+      <div className="ncf-btns">
+        <button className="btn ncf-cancel" onClick={() => onCancel?.()}>Cancel</button>
+        <button className="btn ncf-create" onClick={create} disabled={!name.trim()}>Create</button>
       </div>
     </div>
   );

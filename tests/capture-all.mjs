@@ -406,7 +406,14 @@ try {
       await cap(P, F, 12.5, 'Add to collection · Several collections, two picked');
       await pk.locator('.colchip', { hasText: 'Editorial' }).click();
       await P.waitForTimeout(300);
-      await cap(P, F, 12.6, 'Add to collection · One taken off');
+      await cap(P, F, 12.6, 'Add to collection · All three picked');
+      await pk.locator('button', { hasText: 'New collection' }).click();
+      await pk.locator('input[aria-label="Collection name"]').waitFor({ timeout: 5000 });
+      await cap(P, F, 12.62, 'Add to collection · New collection form, with collections');
+      await pk.locator('input[aria-label="Collection name"]').fill('Client website');
+      await cap(P, F, 12.64, 'Add to collection · Name typed, with collections');
+      await pk.locator('button', { hasText: 'Cancel' }).click();
+      await P.waitForTimeout(300);
       await card.locator('.cardpicker button', { hasText: 'Done' }).click();
       await P.waitForTimeout(400);
       await cap(P, F, 12.7, 'Add to collection · Done, font saved');

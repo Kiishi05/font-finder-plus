@@ -134,7 +134,7 @@ export function usePageScan(tabId: number | null, ready: boolean, url: string | 
     setError(null);
     const r = await sendToTab<ScanReply>(tabId, { type: 'ffp:scan' }, 30000);
     setLoading(false);
-    if (!r) setError('The page did not answer. Reload the page and try again.');
+    if (!r) setError('No answer. Reload the page');
     else if (!r.ok) setError(r.error);
     else {
       scanCache.set(`${tabId}|${url}|${version}`, r.scan);
@@ -172,7 +172,7 @@ export function useSystemScan(tabId: number | null, ready: boolean, url: string 
     setError(null);
     const r = await sendToTab<{ ok: boolean; system?: SystemScan; error?: string }>(tabId, { type: 'ffp:system' }, 30000);
     setLoading(false);
-    if (!r) setError('The page did not answer. Reload the page and try again.');
+    if (!r) setError('No answer. Reload the page');
     else if (!r.ok || !r.system) setError(r.error ?? 'Could not read the page.');
     else {
       systemCache.set(`${tabId}|${url}|${version}`, r.system);

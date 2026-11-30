@@ -23,7 +23,7 @@ interface Props {
   onMyFonts: () => void;
 }
 
-const COPY_FAIL = 'Could not copy. Click the panel first, then try again.';
+const COPY_FAIL = "Couldn't copy. Try again";
 
 /** A key that reads as "copied" for 1.6s after a successful copy. */
 function useCopied() {
@@ -115,8 +115,8 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
       return;
     }
     const r = await applyToPage(tabId, 'scale', rows.filter((x) => x.ideal !== x.size).map((x) => ({ selectorRole: x.item.name.replace(/-\d+$/, ''), styleId: x.item.id, name: prettyStyleName(x.item.name), size: x.ideal, lineHeight: x.item.lh != null ? Math.round(x.item.lh * x.ideal * 10) / 10 : undefined })));
-    if (!r?.ok) toast('The page did not answer. Reload it and try again.');
-    else toast(`Showing the ×${ratio} scale on the page`);
+    if (!r?.ok) toast('No answer. Reload the page');
+    else toast(`Showing the ×${ratio} scale`);
   };
   const again = () => {
     const svg = spinRef.current?.querySelector('svg');
@@ -177,7 +177,7 @@ function ScaleRow({ s, font, tabId, ideal, diff, far, toast }: { s: NamedStyle; 
   const show = async () => {
     if (tabId == null) return;
     const r = await sendToTab<{ shown: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: `style:${s.id}`, label: name });
-    if (r && !r.shown && !r.cleared) toast('This style is not visible on the page right now');
+    if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
   return (
     <button className="cr" data-style={s.name} onClick={show} aria-label={`${name}: ${+s.size.toFixed(1)}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`}>
@@ -233,7 +233,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     }));
     const r = await applyToPage(tabId, 'figma', withFaces);
     if (!r?.ok) {
-      toast('The page did not answer. Reload it and try again.');
+      toast('No answer. Reload the page');
       setMode('idle');
       return;
     }
@@ -374,7 +374,7 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: c.show, label: c.title });
     setOn(!!r?.shown);
     if (r?.shown) window.setTimeout(() => setOn(false), 6000);
-    if (r && !r.shown && !r.cleared) toast('These are not visible on the page right now');
+    if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
   return (
     <section className="section" id="sys-health">
@@ -597,7 +597,7 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
     try {
       return (await buildFigmaPayload(scan, tabId, system)).text;
     } catch {
-      toast('Could not prepare the fonts for Figma. Check the page again and retry.');
+      toast("Couldn't copy for Figma");
       return null;
     } finally {
       setBusy(false);
@@ -608,7 +608,7 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
     if (t == null) return;
     if (await copyToClipboard(t)) {
       markCopied('code');
-      if (format === 'figma') toast('Copied. In Figma, open the Font Finder Plus plugin and paste.');
+      if (format === 'figma') toast('Copied for Figma');
     } else toast(COPY_FAIL);
   };
   const download = async () => {

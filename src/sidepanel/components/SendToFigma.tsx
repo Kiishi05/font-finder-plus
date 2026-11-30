@@ -15,15 +15,15 @@ export function SendToFigma({ scan, tabId, system, toast, primary, label = 'Send
     if (tabId == null) return;
     setBusy(true);
     try {
-      const { text, payload } = await buildFigmaPayload(scan, tabId, system);
+      const { text } = await buildFigmaPayload(scan, tabId, system);
       if (await copyToClipboard(text)) {
-        toast(`Copied ${payload.fonts.length} fonts and ${payload.styles.length} styles. In Figma, open the Font Finder Plus plugin and paste.`);
+        toast('Fonts and styles copied');
         setCopied(true);
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setCopied(false), 1600);
-      } else toast('Could not copy. Click the panel first, then try again.');
+      } else toast("Couldn't copy. Try again");
     } catch {
-      toast('Could not prepare the fonts for Figma. Scan the page again and retry.');
+      toast("Couldn't copy for Figma");
     } finally {
       setBusy(false);
     }

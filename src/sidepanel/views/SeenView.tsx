@@ -42,7 +42,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
     update({ seenPaused: list });
     toast(list.includes(h) ? `Paused on ${h}` : `Recording again on ${h}`);
   };
-  const turnOff = () => { update({ seenEnabled: false }); toast("Fonts I've seen is off. Nothing new is recorded."); };
+  const turnOff = () => { update({ seenEnabled: false }); toast("Fonts I've seen is off"); };
   const hostPaused = !!host && paused.includes(host);
 
   const top = (

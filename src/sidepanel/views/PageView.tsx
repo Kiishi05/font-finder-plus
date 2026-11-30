@@ -171,7 +171,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     if (tab.tabId == null) return;
     const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
     if (!r) {
-      toast('The page did not answer. Reload the page and try again.');
+      toast('No answer. Reload the page');
       return;
     }
     if (!r.rect) {
@@ -463,11 +463,11 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
     if (saved?.id != null) {
       await db.savedFonts.delete(saved.id);
       setPicking(false);
-      toast(`Removed ${name} from your library`);
+      toast(`Removed ${name}`);
       return;
     }
     await saveFont(recordFromUsage(f, bestFileUrl(f, f.sample.fontWeight)), host, f.sample);
-    toast(`Saved ${name} to your library`);
+    toast(`Saved ${name}`);
     setPicking(true);
   };
   const [outlined, setOutlined] = useState(false);
@@ -488,7 +488,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
     // The outlines fade on the page after 6 seconds; match that here.
     if (r?.shown) outlineTimer.current = window.setTimeout(() => setOutlined(false), 6000);
     window.dispatchEvent(new CustomEvent('ffp-outline', { detail: r?.shown ? f.key : null }));
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is only in hidden parts of the page, like a closed menu. Open it and try again.` : `${name} is not on the page right now`);
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is hidden on the page` : `${name} is not on the page`);
   };
 
 
@@ -543,7 +543,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       {picking && saved?.id != null && (
         <div className="cardpicker">
           <div className="cphead"><b>Add to collection</b><CollectionPicker savedId={saved.id} /></div>
-          <button className="btn cpdone" onClick={() => setPicking(false)}>Done</button>
+          <button className="cpdone" onClick={() => setPicking(false)}>Done</button>
         </div>
       )}
     </article>
@@ -602,7 +602,7 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
       }
     }
     setBusy(false);
-    toast(n ? `Showing ${n} free ${n === 1 ? 'font' : 'fonts'} on the page` : 'Could not swap these fonts');
+    toast(n ? `Showing ${n} free ${n === 1 ? 'font' : 'fonts'}` : 'Could not swap these fonts');
   };
   return (
     <div className="secgroup">

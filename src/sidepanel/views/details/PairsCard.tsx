@@ -53,7 +53,7 @@ function PairRow({ p, name, fontCss, target, active, tabId, toast }: { p: Pair; 
     setBusy(true);
     try {
       await trySwap(tabId, target.key, p.family, null);
-      toast(`Showing ${p.family} for the ${p.role === 'body' ? 'body text' : 'headings'} on the page`);
+      toast(`Showing ${p.family}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not try it on the page');
     } finally {

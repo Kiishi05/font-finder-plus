@@ -215,7 +215,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         await saveWithImage(recordForName(fam), image, col);
         done.add(fam);
       }
-      toast(done.size ? `Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection, with the picture` : 'Nothing clear enough to save. Pick a font in a card first.');
+      toast(done.size ? `Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection` : 'Pick a font in a card first');
     } finally {
       setSaving(false);
     }

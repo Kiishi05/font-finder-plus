@@ -13,10 +13,10 @@ export function SaveFontButton({ fontId, name, onSave, toast }: { fontId: string
     try {
       if (saved?.id != null) {
         await db.savedFonts.delete(saved.id);
-        toast(`Removed ${name} from your library`);
+        toast(`Removed ${name}`);
       } else {
         await onSave();
-        toast(`Saved ${name} to your library, with the image`);
+        toast(`Saved ${name}`);
       }
     } finally {
       setBusy(false);

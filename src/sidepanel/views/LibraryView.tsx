@@ -160,7 +160,7 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
     setMenu(null);
     const data = await exportLibrary();
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `font-finder-plus-library-${new Date().toISOString().slice(0, 10)}.json`);
-    toast(`Exported ${data.savedFonts.length} fonts, ${data.collections.length} collections and ${data.boards.length} boards`);
+    toast('Library exported');
   };
   const importInput = (
     <input
@@ -175,10 +175,10 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
         setMenu(null);
         if (!file) return;
         try {
-          const r = await importLibrary(JSON.parse(await file.text()));
-          toast(`Imported ${r.fonts} new ${r.fonts === 1 ? 'font' : 'fonts'}${r.merged ? `, merged ${r.merged}` : ''}, ${r.collections} new collections, ${r.boards} boards`);
+          await importLibrary(JSON.parse(await file.text()));
+          toast('Library imported');
         } catch (err) {
-          toast(err instanceof SyntaxError ? 'This file is not valid JSON.' : err instanceof Error ? err.message : 'Could not import this file.');
+          toast(err instanceof SyntaxError ? 'Not a valid JSON file' : err instanceof Error ? err.message : "Couldn't import this file");
         }
       }}
     />
@@ -340,7 +340,7 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
             <>
               <span className="grow">Delete “{activeCollection.name}”? Its fonts stay in your library.</span>
               <button className="btn sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button className="btn sm dangerfill" onClick={async () => { const n = activeCollection.name; await deleteCollection(activeCollection.id!); setCollection('all'); setConfirmDelete(false); toast(`Deleted ${n}. Its fonts stay in your library.`); }}>Delete</button>
+              <button className="btn sm dangerfill" onClick={async () => { const n = activeCollection.name; await deleteCollection(activeCollection.id!); setCollection('all'); setConfirmDelete(false); toast(`Deleted ${n}`); }}>Delete</button>
             </>
           ) : (
             <>
@@ -501,7 +501,7 @@ function LibraryCard({ f, s, collections, tester, wide, onOpen, onNewCollection,
       <button role="menuitem" onClick={() => { setMenu(false); onNewCollection(); }}><Icon icon={PlusSignIcon} size={16} />New collection…</button>
       <div className="sep" />
       <button role="menuitem" onClick={() => { setMenu(false); onOpen(); }}><Icon icon={ArrowUpRight01Icon} size={16} />Open details</button>
-      <button role="menuitem" className="danger" onClick={async () => { setMenu(false); await db.savedFonts.delete(s.id!); toast(`Removed ${name} from your library`); }}>
+      <button role="menuitem" className="danger" onClick={async () => { setMenu(false); await db.savedFonts.delete(s.id!); toast(`Removed ${name}`); }}>
         <Icon icon={Delete02Icon} size={16} />Remove
       </button>
     </div>

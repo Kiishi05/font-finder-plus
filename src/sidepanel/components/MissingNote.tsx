@@ -8,15 +8,15 @@ import type { TesterState } from './Tester';
 export function MissingNote({ css, text, ready, tester, name, style }: { css: string; text: string; ready: boolean; tester: TesterState; name: string; style?: React.CSSProperties }) {
   const missing = useMissing(css, text, ready && tester.mode !== 'names');
   if (!missing.length) return null;
-  const quoted = missing.slice(0, 12).map((c) => `“${c}”`).join(' ') + (missing.length > 12 ? ` and ${missing.length - 12} more` : '');
   const n = missing.length;
+  const boxes = n === 1 ? '1 letter appears as a box' : `${n} letters appear as boxes`;
   const msg =
     tester.mode === 'language'
-      ? `${name} does not support ${languageSample(tester.lang).label}. ${n === 1 ? '1 letter is' : `${n} letters are`} missing (${quoted}) and ${n === 1 ? 'shows as a box' : 'show as boxes'}.`
-      : `${n === 1 ? '1 character you typed is' : `${n} characters you typed are`} not in ${name} (${quoted}) and ${n === 1 ? 'shows as a box' : 'show as boxes'}.`;
+      ? `${name} can't show ${languageSample(tester.lang).label}. ${boxes}.`
+      : `${name} can't show some letters you typed. ${boxes}.`;
   return (
     <div className="missing" style={style} role="note">
-      <Icon icon={Alert02Icon} size={15} />
+      <Icon icon={Alert02Icon} size={16} />
       <span>{msg}</span>
     </div>
   );

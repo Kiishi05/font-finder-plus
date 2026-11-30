@@ -308,3 +308,70 @@
 .shtop .shacts { justify-self: end; }
 .shtop .backbtn { background: var(--track); color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .shtop .backbtn:hover { background: var(--border); } }
+
+/* ---- Page v2, round 3 (Figma CSS) ---- */
+:root { --sketch-blue: #2F6BFF; --chip-bg: #F2F2F2; --chip-ink: #171717; --chip-on-bg: #181818; --chip-on-ink: #FFFFFF;
+  --form-bg: #F9F9F9; --form-field: #F2F2F2; --form-ink: #171717; --form-label: #181818; --form-hint: #A3A3A3;
+  --btn-off-bg: #D4D4D4; --btn-off-ink: #F9F9F9; --cp-line: #F9F9F9; --done-ink: #525252; --nl-desc: #737373; --nl-bg: #F9F9F9; }
+:root[data-theme='dark'] { --sketch-blue: #7FAEFF; --chip-bg: #272727; --chip-ink: #F1F1F1; --chip-on-bg: #FFFFFF; --chip-on-ink: #141414;
+  --form-bg: #272727; --form-field: #313131; --form-ink: #D7D7D7; --form-label: #F1F1F1; --form-hint: #A3A3A3;
+  --btn-off-bg: #737373; --btn-off-ink: #272727; --cp-line: #242424; --done-ink: #BDBDBD; --nl-desc: #A3A3A3; --nl-bg: #272727; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --sketch-blue: #7FAEFF; --chip-bg: #272727; --chip-ink: #F1F1F1; --chip-on-bg: #FFFFFF; --chip-on-ink: #141414;
+  --form-bg: #272727; --form-field: #313131; --form-ink: #D7D7D7; --form-label: #F1F1F1; --form-hint: #A3A3A3;
+  --btn-off-bg: #737373; --btn-off-ink: #272727; --cp-line: #242424; --done-ink: #BDBDBD; --nl-desc: #A3A3A3; --nl-bg: #272727; } }
+
+/* Sketch blue: the outlined heading and the file-access switch */
+.esk-h { box-shadow: 0 0 0 1.5px var(--sketch-blue); }
+.esk-tgl i { background: var(--sketch-blue); }
+@keyframes eskOutline {
+  0%, 40% { box-shadow: 0 0 0 1.5px transparent; }
+  46%, 92% { box-shadow: 0 0 0 1.5px var(--sketch-blue); }
+  100% { box-shadow: 0 0 0 1.5px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .esk-hover .esk-h { box-shadow: 0 0 0 1.5px var(--sketch-blue); } }
+
+/* Type your own text: the more button sits on the card's right edge */
+.tester.tbar > .dd:last-child { margin-right: -8px; }
+
+/* Letters missing note (Figma Frame 57) */
+.missing { padding: 12px; gap: 8px; border-radius: 12px; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; }
+.missing > svg { margin-top: 1px; color: var(--amber); }
+:root[data-theme='dark'] .missing { background: rgba(255, 255, 255, 0.08); color: #B4B8BF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .missing { background: rgba(255, 255, 255, 0.08); color: #B4B8BF; } }
+
+/* Fonts did not load, open (Figma Frame 82) */
+.nllist { padding: 12px; gap: 20px; border-radius: 12px; background: var(--nl-bg); }
+.nllist li { gap: 4px; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
+.nllist b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); padding-left: 0; }
+.nllist b::before { content: none; }
+
+/* Chips: collections and fonts on the share card (Figma) */
+.chip.pchip { height: 40px; padding: 8px 12px; gap: 4px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.chip.pchip svg { color: currentColor; }
+.chip.pchip.on, .chip.pchip[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.chip.pchip .sq { width: 10px; height: 10px; border-radius: 4px; }
+.cphead .chips { gap: 4px; }
+.shchips { gap: 8px; }
+
+/* Add to collection (Figma Frame 39) */
+.pcard .cardpicker { gap: 16px; padding: 12px 0 0; border-top: 1px solid var(--cp-line); align-items: stretch; }
+.cphead .picker .sub { color: var(--nl-desc); letter-spacing: -0.01em; }
+.cphead > b { letter-spacing: -0.01em; }
+.cpdone { align-self: flex-end; height: 26px; padding: 4px 10px; border: 0; border-radius: 8px; background: transparent; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--done-ink); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .cpdone:hover { background: var(--chip-bg); } }
+.newcol-inline { gap: 20px; padding: 12px; border-radius: 12px; background: var(--form-bg); }
+.newcol-inline .ncf-top { display: flex; flex-direction: column; gap: 12px; }
+.newcol-inline .fld { gap: 8px; }
+.newcol-inline .fld > span { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--form-label); }
+.newcol-inline .fld .cc { color: var(--form-hint); }
+.newcol-inline .field { height: 42px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--form-field); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--form-ink); }
+.newcol-inline .field::placeholder { color: var(--form-hint); }
+.newcol-inline .lswatches { gap: 2px; flex-wrap: nowrap; }
+.newcol-inline .lswatches button { width: 24px; height: 24px; padding: 1px; border: 1px solid transparent; border-radius: 8px; background: var(--c); background-clip: content-box; box-shadow: none; }
+.newcol-inline .lswatches button[aria-checked='true'] { border-color: var(--form-label); box-shadow: none; }
+.newcol-inline .ncf-btns { display: flex; gap: 8px; }
+.newcol-inline .ncf-btns .btn { flex: 1; height: 40px; padding: 8px 16px; border: 0; border-radius: 12px; font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.newcol-inline .ncf-cancel { background: var(--chip-bg); color: var(--chip-ink); }
+:root[data-theme='dark'] .newcol-inline .ncf-cancel { background: #313131; color: #FFFFFF; }
+.newcol-inline .ncf-create { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.newcol-inline .ncf-create:disabled { background: var(--btn-off-bg); color: var(--btn-off-ink); opacity: 1; }

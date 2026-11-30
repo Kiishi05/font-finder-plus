@@ -121,7 +121,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
   const doSave = async () => {
     if (saved?.id != null) {
       await db.savedFonts.delete(saved.id);
-      toast(`Removed ${name} from your library`);
+      toast(`Removed ${name}`);
       return;
     }
     if (!base) return;
@@ -141,9 +141,9 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
       return;
     }
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight', key: usage.key, label: name });
-    if (!r) return toast('Could not reach the page. Reload it and try again.');
+    if (!r) return toast("Couldn't reach the page");
     setOutlined(true);
-    toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}${r.hidden ? ` (${r.hidden} hidden)` : ''}` : 'Its elements are hidden right now');
+    toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}` : 'Hidden on the page right now');
   };
   useEffect(() => () => {
     if (outlinedRef.current && tabId != null) void sendToTab(tabId, { type: 'ffp:highlight', key: null });
@@ -184,7 +184,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
       const parsedLocal = await parseFontBytes(await (await face.blob()).arrayBuffer());
       setLocalCov({ codepoints: new Set(parsedLocal.codepoints ?? []), from: 'installed', fileCount: 1 });
     } catch {
-      toast('The installed font file could not be read');
+      toast("Couldn't read the font file");
     }
   };
   const langCoverage = gfCov ?? localCov ?? fileCov;

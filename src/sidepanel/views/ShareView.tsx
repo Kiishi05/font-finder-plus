@@ -71,7 +71,7 @@ export function ShareView({ fontId, onBack, toast }: { fontId: string; onBack: (
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      toast('Chrome did not allow copying the image. Use Download instead.');
+      toast("Couldn't copy. Use Download");
     }
   };
 

@@ -55,7 +55,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
     setBusy(family);
     try {
       const n = await trySwap(tabId, pageKey, family, matchX ? x : null);
-      toast(n ? `Showing ${family} on the page` : 'This font is not on the page right now');
+      toast(n ? `Showing ${family}` : 'Not on the page right now');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not try this font on the page');
     } finally {

@@ -90,7 +90,7 @@ export function SettingsView({ settings, update, toast, onBack, onOpenSeen }: Pr
   const doExport = async () => {
     const data = await exportLibrary();
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `font-finder-plus-library-${new Date().toISOString().slice(0, 10)}.json`);
-    toast(`Exported ${data.savedFonts.length} fonts, ${data.collections.length} collections and ${data.boards.length} boards`);
+    toast('Library exported');
   };
 
   const doImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -98,10 +98,10 @@ export function SettingsView({ settings, update, toast, onBack, onOpenSeen }: Pr
     e.target.value = '';
     if (!file) return;
     try {
-      const r = await importLibrary(JSON.parse(await file.text()));
-      toast(`Imported ${r.fonts} new ${r.fonts === 1 ? 'font' : 'fonts'}${r.merged ? `, merged ${r.merged}` : ''}, ${r.collections} new collections, ${r.boards} boards`);
+      await importLibrary(JSON.parse(await file.text()));
+      toast('Library imported');
     } catch (err) {
-      toast(err instanceof SyntaxError ? 'This file is not valid JSON.' : err instanceof Error ? err.message : 'Could not import this file.');
+      toast(err instanceof SyntaxError ? 'Not a valid JSON file' : err instanceof Error ? err.message : "Couldn't import this file");
     }
   };
 

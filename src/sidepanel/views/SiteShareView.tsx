@@ -61,7 +61,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
       window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      toast('Chrome blocked the copy. Use Download.');
+      toast('Copy blocked. Use Download');
     }
   };
 
@@ -96,12 +96,12 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
             <SecLabel title="Fonts on the card" info="Pick up to 4 fonts to show on the card." open={fontsOpen} onToggle={() => setFontsOpen(!fontsOpen)} count="4 per card" />
             {fontsOpen && (
               <section className="section">
-                <div className="chips">
+                <div className="chips shchips">
                   {fonts.map((f) => {
                     const on = picked.includes(f.key);
                     return (
-                      <button key={f.key} className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(f.key)}>
-                        {on ? <Icon icon={Tick02Icon} size={14} stroke={2} /> : <Icon icon={PlusSignIcon} size={14} />}
+                      <button key={f.key} className={`chip pchip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(f.key)}>
+                        {on ? <Icon icon={Tick02Icon} size={16} stroke={1.8} /> : <Icon icon={PlusSignIcon} size={16} stroke={1.8} />}
                         {f.displayName || f.family}
                       </button>
                     );
