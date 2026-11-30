@@ -32,6 +32,7 @@ import { SimilarCard } from './details/SimilarCard';
 import { SectionNav } from './details/SectionNav';
 import { CopyButton } from './details/CopyButton';
 import { shapeFor, type ShapeResult } from '../lib/shapes';
+import { Block } from '../components/Block';
 import { CollectionPicker } from '../components/CollectionPicker';
 
 interface Props {
@@ -236,29 +237,36 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
         </div>
         <h1 className="nm" style={{ fontFamily: preview.css, fontWeight: Number(usage?.sample.fontWeight) || undefined }}>{name}</h1>
         {designerText && <p className="by">by {designerText}</p>}
-        <div className="row3">
-          <CopyButton className="btn sm" icon={Copy01Icon} label="Name" ariaLabel="Copy name" text={name} onFail={() => toast('Could not copy')} />
-          <CopyButton className="btn sm" icon={SourceCodeIcon} label="CSS" ariaLabel="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
-          <button
-            className="btn sm"
-            onClick={async () => {
-              // A share card needs the font's record; make sure it exists.
-              if (!record && base) await upsertFont(base);
-              onShare(fontId);
-            }}
-          >
-            <Icon icon={Share08Icon} size={15} /> Share
-          </button>
+        <div className="dacts">
+          {gf ? (
+            <a className="btn primary dfull" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">
+              Open on Google Fonts <Icon icon={ArrowUpRight01Icon} size={15} />
+            </a>
+          ) : known ? (
+            <a className={`btn dfull${known.licence === 'commercial' ? '' : ' primary'}`} href={known.url} target="_blank" rel="noreferrer">
+              {known.licence === 'commercial' ? `Buy from ${known.by}` : `Get it from ${known.by}`} <Icon icon={ArrowUpRight01Icon} size={15} />
+            </a>
+          ) : (
+            <span className="grow" />
+          )}
+          <div className="igrp">
+            <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={16} ariaLabel="Copy name" tip="Copy name" text={name} onFail={() => toast('Could not copy')} />
+            <CopyButton className="iconbtn sm" icon={SourceCodeIcon} iconSize={16} ariaLabel="Copy CSS" tip="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
+            <button
+              className="iconbtn sm tip"
+              data-tip="Share card"
+              aria-label="Share card"
+              onClick={async () => {
+                // A share card needs the font's record; make sure it exists.
+                if (!record && base) await upsertFont(base);
+                onShare(fontId);
+              }}
+            >
+              <Icon icon={Share08Icon} size={16} />
+            </button>
+          </div>
         </div>
-        {gf ? (
-          <a className="btn wide primary dfull" href={googleFontsUrl(gf.family)} target="_blank" rel="noreferrer">
-            Open on Google Fonts <Icon icon={ArrowUpRight01Icon} size={15} />
-          </a>
-        ) : known ? (
-          <a className={`btn wide dfull${known.licence === 'commercial' ? '' : ' primary'}`} href={known.url} target="_blank" rel="noreferrer">
-            {known.licence === 'commercial' ? `Buy from ${known.by}` : `Get it from ${known.by}`} <Icon icon={ArrowUpRight01Icon} size={15} />
-          </a>
-        ) : (
+        {!gf && !known && (
           <p className="dnote">
             {data.source === 'image' ? 'Not in the catalogues we know. Search for it by name to find who makes it.' : parsed || kind !== 'web' ? 'Not in the Google Fonts catalogue.' : 'Not matched to Google Fonts yet. The font file is being checked.'}
           </p>
@@ -319,8 +327,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
 
       <PairsCard id="sec-pairs" shape={shape} loading={shapeLoading} classification={classification} name={name} fontCss={preview.css} exclude={gf?.family ?? name} pageKey={usage?.key ?? null} pageFonts={pageScan?.fonts ?? null} tabId={tabId} toast={toast} />
 
-      <section className="section" id="sec-page">
-        <div className="sechead"><h2>On this page</h2>{usage && <span className="count">{usage.elementCount} {usage.elementCount === 1 ? 'element' : 'elements'}</span>}</div>
+      <Block id="sec-page" title="On this page" count={usage ? `${usage.elementCount} ${usage.elementCount === 1 ? 'element' : 'elements'}` : undefined}>
         {!usage && <p className="sub">Open this font from the Page tab on a site to see where and how it is used.</p>}
         {usage && (
           <dl className="specs">
@@ -347,10 +354,9 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           )}
           <CopyButton className="btn sm" icon={SourceCodeIcon} label="Copy CSS" text={cssText} onFail={() => toast('Could not copy')} />
         </div>
-      </section>
+      </Block>
 
-      <section className="section" id="sec-letters">
-        <div className="sechead"><h2>Letters and languages</h2>{letters > 0 && <span className="count">{letters} letters</span>}</div>
+      <Block id="sec-letters" title="Letters and languages" count={letters > 0 ? `${letters} letters` : undefined}>
         <GlyphsCard
           codepoints={glyphSet}
           fontCss={glyphCss}
@@ -363,10 +369,9 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           fontCss={kind === 'web' ? preview.css : glyphCss}
           empty={kind === 'web' ? 'The font file could not be read, so its characters are unknown.' : 'Use "Show installed styles" below to read the installed copy and check its languages.'}
         />
-      </section>
+      </Block>
 
-      <section className="section" id="sec-files">
-        <div className="sechead"><h2>Files</h2><span className="count">{kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed font' : 'No file'}</span></div>
+      <Block id="sec-files" title="Files" count={kind === 'web' ? `${nFiles} ${nFiles === 1 ? 'file' : 'files'}` : kind === 'local' ? 'Installed font' : 'No file'}>
         {kind === 'web' && <FilesCard files={files} toast={toast} />}
         {kind === 'web' && !nFiles && <p className="sub">No font file address is known for this font.</p>}
         <dl className="dkv">
@@ -391,13 +396,12 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           <summary>Cap height and x-height diagram</summary>
           <MetricsCard fontCss={preview.css} weight={weight} parsed={parsed} />
         </details>
-      </section>
+      </Block>
 
       <InstalledCard family={parsed?.familyName ?? name} onFaces={onInstalled} />
 
       {saved && (
-        <section className="section">
-          <div className="sechead"><h2>In your library</h2></div>
+        <Block title="In your library">
           <CollectionPicker savedId={saved.id!} />
           <label className="dlabel" htmlFor="notes">Notes</label>
           <NotesField id={saved.id!} initial={saved.notes} />
@@ -406,7 +410,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           <button className="linkbtn danger" style={{ alignSelf: 'flex-start' }} onClick={async () => { await db.savedFonts.delete(saved.id!); toast('Removed from library'); }}>
             <Icon icon={Delete02Icon} size={15} /> Remove from library
           </button>
-        </section>
+        </Block>
       )}
 
       <div className="dend" aria-hidden="true" />

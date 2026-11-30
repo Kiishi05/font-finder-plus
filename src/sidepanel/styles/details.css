@@ -212,3 +212,70 @@
 /* Tooltips on buttons at the right edge open leftwards, so they never widen the page */
 .dview :is(.dinner .btns, .dfilerow) .tip::after { left: auto; right: 0; transform: translate(0, 2px); }
 .dview :is(.dinner .btns, .dfilerow) .tip:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
+
+/* ===== Details v2: the Page v2 look ===== */
+/* Labels outside the cards, as on Page */
+.dview .block { display: flex; flex-direction: column; gap: 10px; }
+.dview .block .slab .cpill .dinst { gap: 6px; }
+
+/* Body text: Geist 13/18, the Figma greys */
+.dview .section { gap: 16px; }
+.dview .dnote, .dview .sub, .dview .dinner .why, .dhead .by, .dview .dopt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
+.dview .section h3, .dsubhead h3 { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.dsubhead .count { font: 400 10px/1 var(--mono); text-transform: uppercase; color: var(--muted); }
+
+/* Head card: a mono caption over the name, then the main button and a grey icon group */
+.dhead { gap: 14px; padding: 16px; }
+.dhead .meta { font: 400 11px/11px var(--mono); text-transform: uppercase; color: var(--faint); gap: 8px; }
+.dhead .meta .lic { font: inherit; }
+.dhead .by { margin-top: -8px; }
+.dhead .dacts { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--inset); }
+.dhead .dacts .dfull { flex: 1; width: auto; min-width: 0; }
+.dhead .dacts .grow { flex: 1; }
+.dhead .igrp { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--inset); flex: none; }
+.dhead .igrp .iconbtn.sm { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); background: transparent; }
+@media (hover: hover) and (pointer: fine) { .dhead .igrp .iconbtn.sm:hover { background: var(--card); color: var(--ink); } }
+.dhead .igrp .iconbtn.sm:focus-visible, .dhead .igrp .iconbtn.sm.copied { background: var(--card); color: var(--ink); }
+.dhead .igrp .tip::after { left: auto; right: 0; transform: translate(0, 2px); }
+
+/* Grey boxes inside cards: 12px in, radius 12 */
+.dverdict, .specs > div, .dmetric, .dview .glyphsel { padding: 12px; border-radius: 12px; background: var(--nl-bg); }
+.dverdict { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
+.specs dt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
+.specs dd { font: 400 13px/18px var(--mono); }
+
+/* Similar fonts and pairs: inner cards like the Page font cards */
+.dinners { gap: 8px; }
+.dview .dinner { padding: 12px; border-radius: 12px; background: var(--inset); }
+.dview .dinner .row b, .dpair .nm b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.dview .dinner .pct { font: 400 13px/18px var(--mono); }
+.dview .dinner .btns { gap: 4px; margin-top: 12px; }
+.dview .dinner .btn:not(.primary), .dview .dinner .btns a.btn { height: 40px; padding: 8px 12px; gap: 4px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.dview .dinner .btn.on, .dview .dinner .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+@media (hover: hover) and (pointer: fine) { .dview .dinner .btn:not(.primary):not(.on):not(:disabled):hover { background: var(--card); } }
+
+/* Licence rows */
+.duse { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); border-top-color: var(--inset); }
+.dview .st { font: 400 13px/18px var(--ui); }
+
+/* Key and value lists */
+.dkv { gap: 8px 12px; }
+.dkv dt { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--nl-desc); }
+.dkv dd { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dkv dd.mono { font: 400 13px/18px var(--mono); }
+
+/* Languages */
+.dview .langhead { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; }
+.dview .langhead .faint { font-size: 13px; color: var(--nl-desc); }
+.dview .lst { font: 400 13px/18px var(--ui); }
+
+/* Files */
+.dfilerow code { font: 400 13px/18px var(--mono); }
+
+/* Fields: grey, radius 16, like the Name field */
+.dfind { height: 42px; border-radius: 16px; background: var(--form-field); }
+.dview .selectwrap select { height: 42px; border-radius: 16px; background: var(--form-field); font: 500 13px/18px var(--ui); }
+
+/* Buttons under sections: the Page chip */
+.dview .dfoot .btn:not(.primary), .dview .dmore { height: 40px; padding: 8px 12px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.dview .dfoot .btn.primary, .dview .dfoot .btn.on { height: 40px; border-radius: 12px; background: var(--chip-on-bg); color: var(--chip-on-ink); font: 500 13px/18px var(--ui); }

@@ -1,6 +1,7 @@
 import { ALLOWED_LABEL, USES, knownFont, summaryFor, type Allowed } from '../../../shared/licences';
 import { ArrowUpRight01Icon } from '../../../shared/icons';
 import type { LicenseType, ParsedFontFile } from '../../../shared/types';
+import { Block } from '../../components/Block';
 import { Icon } from '../../components/Icon';
 
 /** General practice in paid font licences, shown as things to check, never as this font's terms. */
@@ -20,8 +21,7 @@ export function LicenceCard({ id, name, licenseType, source, parsed, fromCatalog
   const known = knownFont(name) ?? (parsed?.familyName ? knownFont(parsed.familyName) : null);
   const s = summaryFor(licenseType, known, source);
   return (
-    <section className="section" id={id}>
-      <div className="sechead"><h2>Licence</h2></div>
+    <Block id={id} title="Licence">
       <div className="dverdict">
         <p><b>{s.name.replace(/\.$/, '')}.</b> {s.short}</p>
         {known && (
@@ -71,6 +71,6 @@ export function LicenceCard({ id, name, licenseType, source, parsed, fromCatalog
         )}
         <span className="dnote">A summary, not legal advice.</span>
       </div>
-    </section>
+    </Block>
   );
 }

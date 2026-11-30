@@ -542,7 +542,7 @@ try {
     });
     await step(F, 'Share card', async () => {
       await P.evaluate(() => window.scrollTo(0, 0));
-      await P.locator('.dhead button', { hasText: 'Share' }).click();
+      await P.locator('.dhead button[aria-label="Share card"]').click();
       await P.waitForSelector('canvas.cardcanvas', { timeout: 10000 });
       await P.waitForTimeout(1500);
       await cap(P, F, 4, 'Share card');
@@ -869,7 +869,7 @@ try {
       await P.locator('.lcard button[aria-label="Options for Fraunces"]').click();
       await P.locator('.lcard .cardmenu button', { hasText: 'Open details' }).click();
       await P.waitForSelector('h1.nm');
-      await P.locator('.dhead button', { hasText: 'Share' }).click();
+      await P.locator('.dhead button[aria-label="Share card"]').click();
       await P.waitForSelector('canvas.cardcanvas', { timeout: 10000 });
       await P.waitForTimeout(1500);
       await cap(P, F, 12, 'Share card · Landscape, light');

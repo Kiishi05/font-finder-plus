@@ -6,6 +6,7 @@ import type { Classification, PageFontUsage } from '../../../shared/types';
 import { Icon } from '../../components/Icon';
 import { trySwap, undoSwap, useGoogleFont, useSwaps } from '../../lib/google';
 import type { ShapeResult } from '../../lib/shapes';
+import { Block } from '../../components/Block';
 import { CopyButton } from './CopyButton';
 
 export function PairsCard({ id, shape, loading, classification, name, fontCss, exclude, pageKey, pageFonts, tabId, toast }: { id?: string; shape: ShapeResult | null; loading?: boolean; classification: Classification; name: string; fontCss: string; exclude: string; pageKey: string | null; pageFonts: PageFontUsage[] | null; tabId: number | null; toast: (m: string) => void }) {
@@ -14,11 +15,8 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
   // Every partner for one font has the same role: a heading font, or a body font.
   const forBody = pairs[0]?.role === 'body';
   return (
-    <section className="section" id={id}>
-      <div className="dpairhead">
-        <div className="sechead"><h2>{forBody ? 'Pair with a body font' : 'Pair with a heading font'}</h2>{pairs.length > 0 && <span className="count">{pairs.length}</span>}</div>
-        {pairs.length > 0 && <p className="sub">Shown with {name} as the {forBody ? 'headings' : 'body text'}.</p>}
-      </div>
+    <Block id={id} title={forBody ? 'Pair with a body font' : 'Pair with a heading font'} count={pairs.length > 0 ? `${pairs.length} pairs` : undefined}>
+      {pairs.length > 0 && <p className="sub">Shown with {name} as the {forBody ? 'headings' : 'body text'}.</p>}
       {!shape && <p className="sub">{loading ? 'Measuring the font…' : 'The font could not be measured, so pairs cannot be suggested.'}</p>}
       {shape && !pairs.length && <p className="sub">No pairs to suggest for this font.</p>}
       {pairs.length > 0 && (
@@ -31,7 +29,7 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
         </div>
       )}
       {pairs.length > 0 && <p className="dnote">Suggestions, not rules: a contrasting style, a similar x-height ratio, and well-made, widely used free families.</p>}
-    </section>
+    </Block>
   );
 }
 

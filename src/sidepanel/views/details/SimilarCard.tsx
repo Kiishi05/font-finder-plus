@@ -6,6 +6,7 @@ import { freeLookalikes, type LookalikeInput, type LookalikeResult } from '../..
 import type { Classification } from '../../../shared/types';
 import { Icon } from '../../components/Icon';
 import { trySwap, undoSwap, useGoogleFont, useSwaps } from '../../lib/google';
+import { Block } from '../../components/Block';
 import type { ShapeResult } from '../../lib/shapes';
 
 interface Props {
@@ -65,8 +66,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
 
   const shown = all ? matches : matches.slice(0, FIRST);
   return (
-    <section className="section" id={id}>
-      <div className="sechead"><h2>Similar free fonts</h2>{matches.length > 0 && <span className="count">{matches.length}</span>}</div>
+    <Block id={id} title="Similar free fonts" count={matches.length > 0 ? `${matches.length} fonts` : undefined}>
       {loading && !shape && <p className="sub">Measuring the font…</p>}
       {shape && letters === undefined && <p className="sub">Comparing letter shapes…</p>}
       {letters === false && <p className="sub">Compared by proportions only (its letters could not be drawn), so these are rougher.</p>}
@@ -101,7 +101,7 @@ export function SimilarCard({ id, shape, loading, pageKey, tabId, input, sampleT
           </p>
         </>
       )}
-    </section>
+    </Block>
   );
 }
 

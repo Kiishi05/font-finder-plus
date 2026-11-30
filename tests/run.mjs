@@ -271,7 +271,7 @@ try {
     await panel.locator('.dpair button', { hasText: 'Showing on page' }).first().click();
     await page.waitForTimeout(300);
   }
-  check('installed check answers', /Installed|Not installed/.test(d2));
+  check('installed check answers', /Installed|Not installed/i.test(d2));
   // Phase 3: similar fonts, live swap, pairs, playground
   await panel.waitForSelector('#sec-similar .match', { timeout: 15000 }).catch(() => {});
   await panel.locator('#sec-similar button', { hasText: /^Show all \d+/ }).click().catch(() => {});
@@ -321,7 +321,7 @@ try {
   await viewer.close();
 
   // Phase 5: share card
-  await panel.locator('.dhead button', { hasText: 'Share' }).click();
+  await panel.locator('.dhead button[aria-label="Share card"]').click();
   await panel.waitForSelector('canvas.cardcanvas');
   await panel.waitForTimeout(1500);
   const cardInfo = async () => panel.evaluate(() => {

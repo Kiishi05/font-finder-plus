@@ -3,6 +3,7 @@ import { SourceCodeIcon, Target02Icon } from '../../../shared/icons';
 import { sendToTab } from '../../../shared/messages';
 import { Icon } from '../../components/Icon';
 import { useGoogleFont } from '../../lib/google';
+import { Block } from '../../components/Block';
 import { CopyButton } from './CopyButton';
 
 export interface Axis { tag: string; name: string; min: number; max: number; default: number }
@@ -40,8 +41,7 @@ export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, page
 
   if (!axes.length) return null;
   return (
-    <section className="section" id={id}>
-      <div className="sechead"><h2>Variable</h2><span className="count">{axes.length} {axes.length === 1 ? 'axis' : 'axes'}</span></div>
+    <Block id={id} title="Variable" count={`${axes.length} ${axes.length === 1 ? 'axis' : 'axes'}`}>
       <p className="dplay" dir="auto" style={{ fontFamily: css, fontVariationSettings: settings }}>{text}</p>
       <div className="axes">
         {axes.map((a) => {
@@ -67,6 +67,6 @@ export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, page
       <p className="dnote">
         {fromFile ? 'Using the font file from this site.' : 'Using the Google Fonts version. The site loads a fixed weight, so these settings cannot be shown on the page.'}
       </p>
-    </section>
+    </Block>
   );
 }
