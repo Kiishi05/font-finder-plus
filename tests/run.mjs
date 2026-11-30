@@ -218,8 +218,8 @@ try {
   await panel.waitForTimeout(150);
   check('language sample shows Yoruba text', (await panel.locator('.fcard .specimen').first().innerText()).includes('káàárọ̀'));
   await panel.screenshot({ path: path.join(out, 'panel-page-yoruba.png'), fullPage: true });
-  await pickSample('Font name');
-  check('Font name sample shows each font in its own name', (await panel.locator('.fcard', { hasText: 'Fraunces' }).locator('.specimen').innerText()).trim() === 'Fraunces');
+  check('the sample menu has no Font name option', !(await panel.locator('.ddlist li[role="option"]', { hasText: /^Font name$/ }).count()));
+  await pickSample('English');
   const interCard = panel.locator('.fcard', { hasText: 'Inter' }).first();
   await interCard.locator('button[aria-label="Save Inter to your library"]').click();
   await panel.waitForTimeout(300);
@@ -836,7 +836,7 @@ try {
   const siteCard = await panel.evaluate(() => { const c = document.querySelector('canvas.cardcanvas'); return { w: c.width, h: c.height }; });
   check('"Fonts used on" share card is drawn', siteCard.w === 1200 && siteCard.h === 675, JSON.stringify(siteCard));
   await panel.screenshot({ path: path.join(out, 'panel-site-card.png'), fullPage: true });
-  const [sdl] = await Promise.all([panel.waitForEvent('download'), panel.locator('button', { hasText: 'Download PNG' }).click()]);
+  const [sdl] = await Promise.all([panel.waitForEvent('download'), panel.locator('.shacts button[aria-label="Download PNG"]').click()]);
   check('"Fonts used on" share card downloads', /^fonts-used-on-127-0-0-1-landscape\.png$/.test(sdl.suggestedFilename()), sdl.suggestedFilename());
   await panel.locator('button[aria-label="Back"]').click();
 

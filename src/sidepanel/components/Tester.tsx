@@ -26,7 +26,7 @@ export function sampleText(t: TesterState, familyName: string): string {
 
 /** The sample choices in the dropdown: each font's own name, then the languages. */
 const NAMES = '__names';
-const OPTIONS: { key: string; label: string }[] = [{ key: NAMES, label: 'Font name' }, ...LANGUAGE_SAMPLES.map((l) => ({ key: l.code, label: l.label }))];
+const OPTIONS: { key: string; label: string }[] = [...LANGUAGE_SAMPLES.map((l) => ({ key: l.code, label: l.label }))];
 
 /** One compact bar: your own text, a sample picker, the size, and a menu for alignment, invert and reset. */
 export function Tester({ value, onChange, min = 12, max = 96, extra }: { value: TesterState; onChange: (v: TesterState) => void; min?: number; max?: number; extra?: React.ReactNode }) {

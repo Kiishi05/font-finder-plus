@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CLASS_LABEL, licenseBadge } from '../../shared/catalog';
 import { ArrowLeft01Icon, Copy01Icon, Download01Icon, PlusSignIcon, Share08Icon, Tick02Icon } from '../../shared/icons';
+import { SecLabel } from '../components/Block';
 import type { PageFontUsage } from '../../shared/types';
 import { Icon } from '../components/Icon';
-import { SIZES, canvasBlob, downloadBlob, drawSiteCard, fontCssForUsage, slug, type CardSize, type Theme } from '../lib/cards';
+import { SIZES, canvasBlob, downloadBlob, drawSiteCard, fontCssForUsage, slug, type CardSize } from '../lib/cards';
 import { usePageScan, type TabState } from '../lib/hooks';
 
 const ROLE: Record<string, string> = { heading: 'Headings', body: 'Body text', button: 'Buttons', link: 'Links', nav: 'Navigation', code: 'Code', caption: 'Captions' };
@@ -20,7 +21,11 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
   const fonts = useMemo(() => (scan?.fonts ?? []).filter((f) => f.kind !== 'generic'), [scan]);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [size, setSize] = useState<CardSize>('landscape');
-  const [theme, setTheme] = useState<Theme>('light');
+  // The card is the panel's opposite: a dark card on the light panel, a light card on the dark one.
+  const theme = usePanelDark() ? 'light' : 'dark';
+  const [cardOpen, setCardOpen] = useState(true);
+  const [fontsOpen, setFontsOpen] = useState(true);
+  const [sizeOpen, setSizeOpen] = useState(true);
   const [watermark, setWatermark] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
@@ -42,15 +47,35 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
 
   const toggle = (k: string) => {
     const cur = picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k];
-    setChosen(cur.slice(0, 5));
+    setChosen(cur.slice(0, 4));
   };
   const file = `fonts-used-on-${slug(scan?.host ?? 'site')}-${size}.png`;
 
+  const download = async () => { if (canvas.current) downloadBlob(await canvasBlob(canvas.current), file); };
+  const copyImage = async () => {
+    if (!canvas.current) return;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvasBlob(canvas.current) })]);
+      toast('Copied the image');
+      setCopied(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast('Chrome blocked the copy. Use Download.');
+    }
+  };
+
   return (
     <>
-      <div className="subtop">
+      <div className="subtop shtop">
         <button className="backbtn" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
         <span className="crumb"><span>Page /</span><b>Share card</b></span>
+        {scan && (
+          <span className="shacts">
+            <button className="backbtn tip" data-tip="Download PNG" aria-label="Download PNG" onClick={download}><Icon icon={Download01Icon} size={18} /></button>
+            <button className="backbtn tip" data-tip={copied ? 'Copied' : 'Copy image'} aria-label={copied ? 'Copied' : 'Copy image'} onClick={copyImage}><Icon icon={copied ? Tick02Icon : Copy01Icon} size={18} /></button>
+          </span>
+        )}
       </div>
       {!scan ? (
         <section className="empty">
@@ -59,54 +84,67 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
         </section>
       ) : (
         <>
-          <section className="section shareprev">
-            <div className="sechead"><h2>Fonts used on {scan.host}</h2><span className="count">{SIZES[size][0]} × {SIZES[size][1]} px · PNG</span></div>
-            <canvas ref={canvas} className="cardcanvas" aria-label={`Fonts used on ${scan.host}`} />
-          </section>
-          <section className="section">
-            <h2>Fonts on the card<span className="count">Up to 5</span></h2>
-            <div className="chips">
-              {fonts.map((f) => {
-                const on = picked.includes(f.key);
-                return (
-                  <button key={f.key} className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(f.key)}>
-                    {on ? <Icon icon={Tick02Icon} size={13} stroke={2} /> : <Icon icon={PlusSignIcon} size={13} />}
-                    {f.displayName || f.family}
-                  </button>
-                );
-              })}
-            </div>
-            <h2 className="minor">Size</h2>
-            <div className="seg shareseg" role="group" aria-label="Size">
-              <button aria-pressed={size === 'landscape'} onClick={() => setSize('landscape')}>Landscape 1200×675</button>
-              <button aria-pressed={size === 'portrait'} onClick={() => setSize('portrait')}>Portrait 1080×1350</button>
-            </div>
-            <h2 className="minor">Theme</h2>
-            <div className="seg shareseg" role="group" aria-label="Theme">
-              {(['light', 'dark', 'green'] as Theme[]).map((t) => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
-            </div>
-            <div className="row">
-              <span className="grow">Watermark “Font Finder Plus”</span>
-              <button className="switch" role="switch" aria-checked={watermark} aria-label="Watermark" onClick={() => setWatermark(!watermark)} />
-            </div>
-          </section>
-          <div className="shareacts">
-            <button className="btn primary wide" onClick={async () => canvas.current && downloadBlob(await canvasBlob(canvas.current), file)}><Icon icon={Download01Icon} size={16} />Download PNG</button>
-            <button className="btn wide" onClick={async () => {
-              if (!canvas.current) return;
-              try {
-                await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvasBlob(canvas.current) })]);
-                toast('Copied the image');
-                setCopied(true);
-                window.clearTimeout(copyTimer.current);
-                copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
-              } catch {
-                toast('Chrome did not allow copying the image. Use Download instead.');
-              }
-            }}><Icon icon={copied ? Tick02Icon : Copy01Icon} size={16} />{copied ? 'Copied' : 'Copy image'}</button>
+          <div className="secgroup">
+            <SecLabel title="Fonts used on web" open={cardOpen} onToggle={() => setCardOpen(!cardOpen)} count={`${SIZES[size][0]} × ${SIZES[size][1]}`} />
+            {cardOpen && (
+              <section className="section shareprev">
+                <canvas ref={canvas} className="cardcanvas" aria-label={`Fonts used on ${scan.host}`} />
+              </section>
+            )}
+          </div>
+          <div className="secgroup">
+            <SecLabel title="Fonts on the card" info="Pick up to 4 fonts to show on the card." open={fontsOpen} onToggle={() => setFontsOpen(!fontsOpen)} count="4 per card" />
+            {fontsOpen && (
+              <section className="section">
+                <div className="chips">
+                  {fonts.map((f) => {
+                    const on = picked.includes(f.key);
+                    return (
+                      <button key={f.key} className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(f.key)}>
+                        {on ? <Icon icon={Tick02Icon} size={14} stroke={2} /> : <Icon icon={PlusSignIcon} size={14} />}
+                        {f.displayName || f.family}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
+          <div className="secgroup">
+            <SecLabel title="Size" open={sizeOpen} onToggle={() => setSizeOpen(!sizeOpen)} />
+            {sizeOpen && (
+              <section className="section">
+                <div className="seg shareseg" role="group" aria-label="Size">
+                  <button aria-pressed={size === 'landscape'} onClick={() => setSize('landscape')}>Landscape</button>
+                  <button aria-pressed={size === 'portrait'} onClick={() => setSize('portrait')}>Portrait</button>
+                </div>
+                <div className="row">
+                  <span className="grow">Watermark “Font Finder Plus”</span>
+                  <button className="switch" role="switch" aria-checked={watermark} aria-label="Watermark" onClick={() => setWatermark(!watermark)} />
+                </div>
+              </section>
+            )}
           </div>
         </>
       )}
     </>
   );
+}
+
+/** True when the panel shows its dark theme (set in Settings, or the computer's when Settings says System). */
+function usePanelDark(): boolean {
+  const read = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  const [dark, setDark] = useState(read);
+  useEffect(() => {
+    const on = () => setDark(read());
+    const mo = new MutationObserver(on);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', on);
+    return () => { mo.disconnect(); media.removeEventListener('change', on); };
+  }, []);
+  return dark;
 }

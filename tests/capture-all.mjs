@@ -385,9 +385,12 @@ try {
       await P.waitForTimeout(1500);
       await cap(P, F, 14, 'Share · Fonts used on this site');
       await P.locator('.shareseg button', { hasText: 'Portrait' }).click().catch(() => {});
-      await P.locator('.shareseg button', { hasText: 'Dark' }).click().catch(() => {});
       await P.waitForTimeout(1200);
-      await cap(P, F, 14.5, 'Share · Fonts used on this site · Portrait, dark card');
+      await cap(P, F, 14.5, 'Share · Fonts used on this site · Portrait');
+      await setTheme(P, 'dark');
+      await P.waitForTimeout(1500);
+      await cap(P, F, 14.6, 'Share · Fonts used on this site · Dark mode');
+      await setTheme(P, 'light');
       await back(P);
     });
     skip(F, 'Compare', 'Compare is not on the Page tab; it is in System (captured there as "Compare with another tab").');

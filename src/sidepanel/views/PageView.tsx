@@ -29,7 +29,7 @@ import type { Match } from '../../shared/similar';
 import { trySwap, undoSwap, useSwaps } from '../lib/google';
 import { SendToFigma } from '../components/SendToFigma';
 import { FILE_ACCESS_HINT, drawsTextAsPictures } from '../../shared/pageaccess';
-import { CLOSE_MATCH, freeLookalikes, type LookalikeResult } from '../lib/lookalike';
+import { freeLookalikes, type LookalikeResult } from '../lib/lookalike';
 import { Icon } from '../components/Icon';
 import { Cap, EmptyState, Gesture, KeyRow, Steps } from '../components/EmptyState';
 import { SecLabel } from '../components/Block';
@@ -205,7 +205,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
             listTitle="How to turn it on"
             list={<Steps items={['Click Open extension settings', <>Turn on “{FILE_ACCESS_HINT}”</>, 'Come back and reload this page']} />}
           >
-            <p>This page is a file on your computer. Turn on file access to read it.</p>
+            <p>This page is a file on your computer.<br />Turn on file access to read it.</p>
           </EmptyState>
         );
       }
@@ -216,7 +216,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
           actions={<button className="btn" onClick={shot}>Use a screenshot</button>}
           list={keysList}
         >
-          <p>{blocked ? 'Chrome blocks extensions on its own pages. Try a screenshot instead.' : tab.injectError}</p>
+          <p>{blocked ? <>Chrome blocks extensions on its own pages.<br />Try a screenshot instead.</> : tab.injectError}</p>
         </EmptyState>
       );
     }
@@ -239,7 +239,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
         listTitle="Two ways to find the fonts"
         list={<Steps items={['Select an area around the text', 'Or paste a screenshot in the Image tab']} />}
       >
-        <p>Chrome's PDF viewer blocks extensions. You can still find a font from the text itself.</p>
+        <p>Chrome's PDF viewer blocks extensions. You<br />can still find a font from the text itself.</p>
       </EmptyState>
     );
   }
@@ -399,7 +399,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
 function Loading(_: { host: string | null }) {
   return (
     <EmptyState title="Reading this page" busy>
-      <p>Finding every font on this page. This takes a few seconds.</p>
+      <p>Finding every font on this page.<br />This takes a few seconds.</p>
     </EmptyState>
   );
 }
@@ -415,7 +415,7 @@ function NotLoaded({ items }: { items: { family: string; reason: string; fellBac
           <b>{items.length === 1 ? '1 font did not load' : `${items.length} fonts did not load`}</b>
           <span className="sub">Other fonts show instead</span>
         </span>
-        <span className="chev"><Icon icon={ArrowRight01Icon} size={16} /></span>
+        <span className="chev"><Icon icon={ArrowDown01Icon} size={16} /></span>
       </button>
       {open && (
         <ul className="nllist">
@@ -542,8 +542,8 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       </div>
       {picking && saved?.id != null && (
         <div className="cardpicker">
-          <CollectionPicker savedId={saved.id} />
-          <button className="linkbtn" style={{ alignSelf: 'flex-start', fontSize: 12.5 }} onClick={() => setPicking(false)}>Done</button>
+          <div className="cphead"><b>Add to collection</b><CollectionPicker savedId={saved.id} /></div>
+          <button className="btn cpdone" onClick={() => setPicking(false)}>Done</button>
         </div>
       )}
     </article>
@@ -556,7 +556,6 @@ const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent
 /**
  * Swap paid or unknown-licence web fonts for their closest free Google Fonts
  * match, live on the page, to preview the site with free fonts.
- * Matches below CLOSE_MATCH are marked as not close.
  */
 function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; tabId: number | null; swaps: Record<string, string>; toast: (m: string) => void }) {
   const candidates = fonts.filter((f) => f.kind === 'web' && !f.catalogFamily);
@@ -627,9 +626,6 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
                       <b>{r.match.family}</b>
                       <span className="pct">{r.match.score}%</span>
                     </span>
-                    {r.match.score < CLOSE_MATCH && (
-                      <span className="far" title="No free font is close to this one. This is the nearest, but it will look noticeably different.">Not a close match</span>
-                    )}
                   </>
                 ) : r.state === 'measuring' ? (
                   <span className="far">Measuring…</span>
@@ -651,7 +647,7 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
         <button className="btn primary" onClick={swapAll} disabled={busy || !rows.some((r) => r.match)}>{busy ? 'Loading fonts…' : anySwapped ? 'Swap again' : 'Swap all on the page'}</button>
         {anySwapped && <button className="btn" onClick={() => undoSwap(tabId, null)}>Undo all</button>}
       </div>
-      <small>The same matches as each font's Similar fonts. Under {CLOSE_MATCH}% is marked as not a close match. Nothing changes on the real site, and reloading the page undoes it.</small>
+      <small>The same matches as each font's Similar fonts. Nothing changes on the real site, and reloading the page undoes it.</small>
     </section>
     )}
     </div>
