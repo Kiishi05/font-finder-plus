@@ -66,7 +66,20 @@ async function settle(page, ms = 400) {
 }
 
 /** Save one state. `order` sorts the state within its flow; `state` is its plain name. */
+const DARK_TWINS = process.env.FFP_DARK_TWINS ? new Set(process.env.FFP_DARK_TWINS.split(',')) : null;
 async function cap(page, flow, order, state, opts = {}) {
+  const twin = DARK_TWINS?.has(flow) && !opts.rootSel;
+  // With dark twins on, the flow's own dark captures are made by the twin instead.
+  if (twin && /\bDark\b/.test(state)) return;
+  await capOne(page, flow, order, state, opts);
+  if (!twin) return;
+  const was = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await capOne(page, flow, order + 0.0001, `${state} · Dark`, { ...opts, wait: Math.max(opts.wait ?? 400, 600) });
+  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t || 'light'), was);
+  await page.waitForTimeout(200);
+}
+async function capOne(page, flow, order, state, opts = {}) {
   await settle(page, opts.wait ?? 400);
   const title = `${flow} · ${state}`;
   const { html, width, height } = await snapshotHtml(page, { ...opts, title });
@@ -368,8 +381,38 @@ try {
       const card = P.locator('.fcard', { hasText: 'Inter' }).first();
       await card.locator('button[aria-label="Save Inter to your library"]').click();
       await card.locator('.cardpicker').waitFor({ timeout: 5000 });
-      await cap(P, F, 12, 'Font card · Save and pick a collection');
+      await cap(P, F, 12, 'Add to collection · No collections yet');
+      const pk = card.locator('.cardpicker');
+      await pk.locator('button', { hasText: 'New collection' }).click();
+      await pk.locator('input[aria-label="Collection name"]').waitFor({ timeout: 5000 });
+      await cap(P, F, 12.1, 'Add to collection · New collection form');
+      await pk.locator('input[aria-label="Collection name"]').fill('Client pitch');
+      await cap(P, F, 12.2, 'Add to collection · Name typed');
+      await pk.locator('.lswatches button').nth(3).click();
+      await cap(P, F, 12.3, 'Add to collection · Colour picked');
+      await pk.locator('button', { hasText: 'Create' }).click();
+      await P.waitForTimeout(400);
+      await cap(P, F, 12.4, 'Add to collection · Created and added');
+      await pk.locator('button', { hasText: 'New collection' }).click();
+      await pk.locator('input[aria-label="Collection name"]').fill('Editorial');
+      await pk.locator('button', { hasText: 'Create' }).click();
+      await P.waitForTimeout(300);
+      await pk.locator('button', { hasText: 'New collection' }).click();
+      await pk.locator('input[aria-label="Collection name"]').fill('Portfolio');
+      await pk.locator('button', { hasText: 'Create' }).click();
+      await P.waitForTimeout(300);
+      await pk.locator('.colchip', { hasText: 'Editorial' }).click();
+      await P.waitForTimeout(300);
+      await cap(P, F, 12.5, 'Add to collection · Several collections, two picked');
+      await pk.locator('.colchip', { hasText: 'Editorial' }).click();
+      await P.waitForTimeout(300);
+      await cap(P, F, 12.6, 'Add to collection · One taken off');
       await card.locator('.cardpicker button', { hasText: 'Done' }).click();
+      await P.waitForTimeout(400);
+      await cap(P, F, 12.7, 'Add to collection · Done, font saved');
+      // Leave the profile as later flows expect: no collections.
+      await P.evaluate(() => new Promise((res) => { const r = indexedDB.open('font-finder-plus'); r.onsuccess = () => { const db = r.result; const tx = db.transaction(['collections', 'savedFonts'], 'readwrite'); tx.objectStore('collections').clear(); const sf = tx.objectStore('savedFonts'); sf.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; c.update({ ...c.value, collectionIds: [] }); c.continue(); }; tx.oncomplete = () => { db.close(); res(); }; }; }));
+      await P.waitForTimeout(300);
     });
     await step(F, 'Show on page', async () => {
       await page.evaluate(() => window.scrollTo(0, 0));
