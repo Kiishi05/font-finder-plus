@@ -125,4 +125,16 @@ svg { display: block; flex: none; }
 }
 @media (max-width: 640px) { .coach { white-space: normal; width: calc(100vw - 24px); } }
 @media (prefers-reduced-motion: reduce) { .hl { transition: none; } .marks .mark, .dock, .coach { animation: none; } .db .tip { transition: none; } }
+
+/* Dock follows the extension's light or dark mode (Settings > Appearance). Light by default. */
+.dock:not([data-mode="dark"]) { background: #FFFFFF; color: #525252; box-shadow: 0 0 0 1px rgba(0,0,0,0.08), 0 12px 32px rgba(0,0,0,0.12); }
+.dock:not([data-mode="dark"]) .grip i { background: rgba(23,23,23,0.28); }
+.dock:not([data-mode="dark"]) .grip:hover i { background: rgba(23,23,23,0.6); }
+.dock:not([data-mode="dark"]) .db:hover { background: #F2F2F2; color: #171717; }
+.dock:not([data-mode="dark"]) .db[aria-pressed="true"] { background: #F2F2F2; color: #171717; }
+.dock:not([data-mode="dark"]) .sep { background: rgba(0,0,0,0.1); }
+.dock[data-mode="dark"] { background: #1D1D1D; color: rgba(255,255,255,0.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 12px 32px rgba(0,0,0,0.4); }
+.dock[data-mode="dark"] .db[aria-pressed="true"] { background: #313131; }
+.db .tip { background: #171717; }
+.dock[data-mode="dark"] .db .tip { background: #313131; }
 `;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp01Icon, Settings02Icon } from '../shared/icons';
+import { ArrowUp01Icon, Settings01Icon, SidebarRightIcon } from '../shared/icons';
 import type { PageFontUsage } from '../shared/types';
 import { Icon } from './components/Icon';
 import { DEFAULT_TESTER, type TesterState } from './components/Tester';
@@ -107,6 +107,16 @@ export function App() {
     return () => chrome.runtime.onMessage.removeListener(on);
   }, []);
 
+  // Empty states can send you to another tab (for example "Use a screenshot" opens Image).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const to = (e as CustomEvent<string>).detail;
+      if (to === 'image' || to === 'page' || to === 'system' || to === 'library') setView({ name: to } as View);
+    };
+    window.addEventListener('ffp-goto', on);
+    return () => window.removeEventListener('ffp-goto', on);
+  }, []);
+
   useEffect(() => {
     const el = document.documentElement;
     if (settings.theme === 'system') el.removeAttribute('data-theme');
@@ -138,6 +148,13 @@ export function App() {
   return (
     <div className="app">
       {!fullScreen && (
+        <div className="paneltop">
+          <button className="iconbtn bare tip" data-tip="Close the panel" aria-label="Close the panel" onClick={() => window.close()}>
+            <Icon icon={SidebarRightIcon} size={20} />
+          </button>
+        </div>
+      )}
+      {!fullScreen && (
         <div className="topbar">
           <nav className="tabs" aria-label="Sections">
             <button aria-current={top === 'page' ? 'page' : undefined} onClick={() => setView({ name: 'page' })}>Page</button>
@@ -146,7 +163,7 @@ export function App() {
             <button aria-current={top === 'library' ? 'page' : undefined} onClick={() => setView({ name: 'library' })}>Library</button>
           </nav>
           <button className="iconbtn" aria-label="Settings" onClick={() => { settingsBack.current = view; setView({ name: 'settings' }); }}>
-            <Icon icon={Settings02Icon} />
+            <Icon icon={Settings01Icon} size={18} />
           </button>
         </div>
       )}

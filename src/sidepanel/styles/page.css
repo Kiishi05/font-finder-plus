@@ -182,3 +182,34 @@
 .shareacts { display: flex; gap: 8px; }
 .shareacts .btn.wide { flex: 1; width: auto; }
 
+
+/* ---- From the Figma design (Page): status card, section labels, Make it free, notes ---- */
+.pstatus .who { gap: 4px; }
+.pstatus .who .cap { font: 400 11px/11px var(--mono); text-transform: uppercase; color: var(--faint); }
+.pstatus .who b { font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: -0.01em; }
+.pstatus .st1 .pdot { width: 7px; height: 7px; margin-top: 2px; }
+.pstatus .st2 { border-top-color: var(--inset); }
+.pstatus .igrp { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--inset); }
+.pstatus .igrp .iconbtn.sm { width: 32px; height: 32px; border-radius: 8px; color: var(--muted); background: transparent; }
+.pstatus .cpill, .slab .cpill { height: 26px; padding: 0 8px; border-radius: 10px; background: var(--track); font: 400 10px/1 var(--mono); text-transform: uppercase; color: var(--muted); }
+
+.seclabel.slab { display: flex; align-items: center; gap: 6px; padding: 4px 0 0; }
+.slabbtn { display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; padding: 4px 0; color: var(--ink); cursor: pointer; }
+.slabbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.seclabel.slab h2 { font: 400 14px/20px var(--ui); letter-spacing: -0.01em; text-transform: none; color: var(--ink); }
+.slabchev { display: inline-flex; color: var(--ink); transform: rotate(-90deg); transition: transform 200ms var(--ease-out); }
+.slabchev.open { transform: none; }
+.slabinfo { display: inline-flex; color: var(--faint); }
+.secgroup { display: flex; flex-direction: column; gap: 10px; }
+
+.mif .info { margin: 0; color: var(--faint); }
+.mflist { padding: 12px; gap: 16px; background: var(--inset); }
+.mflist li { min-height: 18px; padding: 0; border-top: 0; }
+.mflist .from { color: var(--ink); }
+.mflist .dest b { color: var(--muted); }
+.mflist .pct { font-weight: 400; color: var(--faint); }
+.mif .showall { align-self: stretch; }
+.mifacts { display: flex; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--inset); }
+.mifacts .btn { flex: 1; }
+
+.pnote { gap: 8px; }

@@ -248,7 +248,7 @@ try {
     await step(F, 'Before you start', async () => {
       const { page: fresh, tabId: freshId } = await openTab(`${FIX}/page2.html`, { inject: false });
       const p = await panelFor(freshId, { init: () => { chrome.permissions.contains = async () => false; } });
-      await p.waitForSelector('.empty', { timeout: 10000 });
+      await p.waitForSelector('.estate', { timeout: 10000 });
       await cap(p, F, 1, 'Before you start');
       await p.close();
       await fresh.close();
@@ -258,7 +258,7 @@ try {
         const send = chrome.tabs.sendMessage.bind(chrome.tabs);
         chrome.tabs.sendMessage = (id, msg, ...rest) => (msg?.type === 'ffp:scan' ? undefined : send(id, msg, ...rest));
       } });
-      await p.waitForSelector('.ploading', { timeout: 10000 });
+      await p.waitForSelector('.estate[role=status]', { timeout: 10000 });
       await cap(p, F, 2, 'Reading');
       await p.close();
     });
@@ -269,7 +269,7 @@ try {
       // Chrome hides the address of its own pages from the extension: it is the newest tab without one.
       const cid = ids.filter((t) => !t.url).map((t) => t.id).sort((a, b) => b - a)[0];
       const p = await panelFor(cid);
-      await p.waitForFunction(() => /Chrome doesn't let extensions read this page/.test(document.body.innerText), null, { timeout: 15000 });
+      await p.waitForFunction(() => /Can't read Chrome pages/.test(document.body.innerText), null, { timeout: 15000 });
       await cap(p, F, 3, "Can't read this page (chrome://)");
       await p.close();
       await cp.close();
@@ -290,7 +290,7 @@ try {
     await step(F, 'No fonts found', async () => {
       const { page: ep, tabId: eid } = await openTab(`${FIX}/stress/empty.html`);
       const p = await panelFor(eid);
-      await p.waitForFunction(() => /No text on this page uses a font/.test(document.body.innerText), null, { timeout: 20000 });
+      await p.waitForFunction(() => /No fonts on this page/.test(document.body.innerText), null, { timeout: 20000 });
       await cap(p, F, 5, 'No fonts found (picture-only page)');
       await p.close();
       await ep.close();
@@ -298,7 +298,7 @@ try {
     await step(F, 'This is a PDF', async () => {
       const { page: pp, tabId: pid } = await openTab(`${FIX}/pdf.html`);
       const p = await panelFor(pid);
-      await p.waitForFunction(() => /This is a PDF/.test(document.body.innerText), null, { timeout: 15000 });
+      await p.waitForFunction(() => /Can't read PDFs/.test(document.body.innerText), null, { timeout: 15000 });
       await cap(p, F, 5.5, 'This is a PDF');
       await p.close();
       await pp.close();
@@ -309,17 +309,17 @@ try {
       await P.waitForFunction(() => [...document.querySelectorAll('.fcard')].some((c) => c.textContent.includes('Libre Caslon Condensed')), null, { timeout: 20000 }).catch(() => {});
       await P.waitForFunction(() => { const rows = [...document.querySelectorAll('.mflist li')]; return rows.length && rows.every((r) => !/Measuring/.test(r.textContent)); }, null, { timeout: 30000 }).catch(() => {});
       await P.waitForTimeout(1500);
-      await cap(P, F, 6, 'Main · How it works visible');
+      await cap(P, F, 6, 'Main');
       await setTheme(P, 'dark');
       await cap(P, F, 6.1, 'Main · Dark');
       await setTheme(P, 'light');
     });
     await step(F, 'Paused', async () => {
       await P.locator('.pstatus button[role="switch"]').click();
-      await P.waitForFunction(() => /Paused · turn on/.test(document.body.innerText), null, { timeout: 5000 });
+      await P.waitForFunction(() => /PAUSED|Paused/.test(document.body.innerText), null, { timeout: 5000 });
       await cap(P, F, 6.2, 'Paused');
       await P.locator('.pstatus button[role="switch"]').click();
-      await P.waitForFunction(() => /Inspecting · point/.test(document.body.innerText), null, { timeout: 5000 });
+      await P.waitForFunction(() => /Inspecting website/i.test(document.body.innerText), null, { timeout: 5000 });
     });
     await step(F, 'Copy for Figma', async () => {
       await P.evaluate(() => { window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
@@ -329,11 +329,6 @@ try {
       await cap(P, F, 6.3, 'Copy for Figma · Copied', { wait: 100 });
       figmaPayload = await P.evaluate(() => window.__copied);
       fs.writeFileSync(path.join(work, 'figma-payload.txt'), figmaPayload);
-    });
-    await step(F, 'How it works hidden', async () => {
-      await P.locator('button[aria-label="Hide this guide"]').click();
-      await P.waitForTimeout(300);
-      await cap(P, F, 7, 'How it works hidden');
     });
     await step(F, 'Language menu', async () => {
       await P.evaluate(() => window.scrollTo(0, 0));
@@ -413,7 +408,7 @@ try {
           setTimeout(() => cb?.(undefined), 50);
         };
       } });
-      await p.waitForFunction(() => /Couldn't finish reading this page/.test(document.body.innerText), null, { timeout: 15000 });
+      await p.waitForFunction(() => /Couldn't finish reading/.test(document.body.innerText), null, { timeout: 15000 });
       await cap(p, F, 17, "Error · Couldn't finish reading");
       await p.close();
     });
@@ -870,10 +865,6 @@ try {
       await P.waitForTimeout(300);
       await cap(P, F, 2.1, "Fonts I've seen off");
       await sw2("Fonts I've seen").click();
-      await sw2('How it works guide').click();
-      await P.waitForTimeout(300);
-      await cap(P, F, 2.2, 'How it works guide on');
-      await sw2('How it works guide').click();
     });
     await step(F, 'Delete all data', async () => {
       await P.locator('button', { hasText: 'Delete all my data' }).click();
@@ -1120,7 +1111,12 @@ try {
       await cap(page, F, 10, 'Dock moved', OP);
       await page.locator('#ffp-root >> .grip').dblclick();
     });
-    skip(F, 'Dark', 'the dock and card on the page have one look (dark dock, white card); there is no dark mode to show');
+    await step(F, 'Dark dock', async () => {
+      await shadowEval(page, (sr) => sr.querySelector('.dock').setAttribute('data-mode', 'dark'));
+      await shadowEval(page, (sr) => { sr.querySelector('.card').hidden = true; sr.querySelector('.hl').hidden = true; });
+      await cap(page, F, 11, 'Dock · Dark mode', OP);
+      await shadowEval(page, (sr) => sr.querySelector('.dock').setAttribute('data-mode', 'light'));
+    });
   }
   await P.close();
 } catch (e) {

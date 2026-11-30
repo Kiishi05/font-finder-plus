@@ -159,7 +159,7 @@ try {
   // BrandSerif is only recognised after the file's own name table is read.
   await panel.waitForFunction(() => [...document.querySelectorAll('.fcard')].some((c) => c.textContent.includes('Libre Caslon Condensed')), null, { timeout: 15000 }).catch(() => {});
   check('font renamed in CSS confirmed from its file', (await panel.locator('.fcard', { hasText: 'Libre Caslon Condensed' }).count()) === 1);
-  check('how it works guide is shown', (await panel.locator('.guide').count()) === 1);
+  check('results list has no how-it-works card (the keys are on the empty screens)', (await panel.locator('.guide').count()) === 0);
   // Show on page: outlines sit on the heading text itself
   await panel.locator('.fcard', { hasText: 'Fraunces' }).locator('button[aria-label="Show Fraunces on the page"]').click();
   await page.waitForTimeout(300);
@@ -931,7 +931,7 @@ try {
   const tabP = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.includes('pdf.html'))?.id);
   if (tabP != null) await sw.evaluate(async (id) => chrome.scripting.executeScript({ target: { tabId: id }, files: ['content.js'] }).catch(() => {}), tabP);
   await panel.waitForFunction(() => /This is a PDF/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
-  check('a PDF shows a clear message, not 0 fonts', /This is a PDF/.test(await panel.locator('body').innerText()));
+  check('a PDF shows a clear message, not 0 fonts', /Can't read PDFs/.test(await panel.locator('body').innerText()));
   await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
   await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
 
