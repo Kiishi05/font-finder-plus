@@ -724,7 +724,7 @@ try {
   // The licence is the badge's tooltip.
   const first = await panel.locator('.match').first().evaluate((m) => [m.innerText, ...[...m.querySelectorAll('.lic[title]')].map((t) => t.title)].join(' | '));
   check('matches show the free licence and letter coverage', /Free · SIL Open Font License/.test(first) && /Has every letter of your text/.test(first), first.replace(/\s+/g, ' ').slice(0, 160));
-  const liveBtn = panel.locator('.match button', { hasText: 'Try it live on the page' }).first();
+  const liveBtn = panel.locator('.match button', { hasText: 'Try on page' }).first();
   await liveBtn.click();
   await page.waitForFunction(() => !!document.querySelector('[data-ffp-swap]'), null, { timeout: 20000 }).catch(() => {});
   check('image matches can be tried live on the page', await page.evaluate(() => !!document.querySelector('[data-ffp-swap]')));

@@ -215,3 +215,81 @@
 @media (prefers-reduced-motion: reduce) {
   .idrop, .itool, .ocrline, .ibar i, .ifold .chev, .histmain { transition: none; }
 }
+
+/* ===== Image v2: the Page and Details look ===== */
+.ivw { display: contents; --dbox: #F9F9F9; --dchip: #F2F2F2; --dchip2: #F2F2F2; --ddesc: #737373; --dsmall: #737373; --dnum: #737373;
+  --st-ok: #3D8B3D; --st-paid: #C77700; --st-no: #D32F2F; --st-chk: #A3A3A3; }
+:root[data-theme='dark'] .ivw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --dsmall: #8B8B8B;
+  --st-ok: #4CC884; --st-paid: #F2B04A; --st-no: #FF8A80; --st-chk: #8B8B8B; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .ivw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --dsmall: #8B8B8B;
+  --st-ok: #4CC884; --st-paid: #F2B04A; --st-no: #FF8A80; --st-chk: #8B8B8B; } }
+
+/* Cards and labels */
+.ivw .block { display: flex; flex-direction: column; gap: 10px; }
+.ivw .section { padding: 16px; border-radius: 16px; gap: 16px; background: var(--card); }
+.ivw .isub, .ivw .iht > p, .ivw .iwhy, .ivw .ehint p, .ivw .ihint, .ivw .sub { margin: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .ihint b { color: var(--ink); font-weight: 500; }
+.ivw .ifoot, .ivw .inote { font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--dsmall); }
+.ivw .section h2 { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+
+/* Buttons: the grey chip, 40 tall; the main one in ink */
+.ivw .btn, .ivw a.btn.sm { height: 40px; padding: 8px 12px; gap: 4px; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; justify-content: center; }
+.ivw .btn.wide { width: 100%; }
+.ivw .btn svg { color: currentColor; flex: none; }
+.ivw .btn.primary, .ivw .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+@media (hover: hover) and (pointer: fine) { .ivw .btn:not(.primary):not([aria-pressed='true']):not(:disabled):hover { background: var(--hover); } }
+.ivw .dbox .btn, .ivw .match .btn, .ivw .ires .btn { background: var(--dchip); }
+
+/* Start */
+.ivw .idrop { border-radius: 16px; background: var(--dbox); border-width: 1px; }
+.ivw .idrop b { font: 500 14px/20px var(--ui); letter-spacing: -0.015em; }
+.ivw .idrop .dsub { font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.ivw .idrop .dicon { background: var(--card); border-radius: 12px; }
+.ivw .istart kbd { font: 400 11px/11px var(--mono); }
+
+/* Picture */
+.ivw .istage { border-radius: 16px; background: var(--dbox); }
+.ivw .ifile b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.ivw .ifile span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+
+/* Adjust: tool chips like the weights, black when on */
+.ivw .itools { gap: 4px; }
+.ivw .itool { border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.ivw .itool[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.ivw .isl { font: 400 13px/18px var(--ui); color: var(--ink); }
+.ivw .isl svg { color: var(--ddesc); }
+.ivw .isl .val { font: 400 13px/13px var(--mono); color: var(--ink); }
+
+/* Text found: each line in a grey box */
+.ivw .ocrline { border-radius: 12px; background: var(--dbox); font: 400 13px/18px var(--ui); letter-spacing: -0.01em; }
+.ivw .ifold { border-radius: 12px; background: var(--dbox); }
+.ivw .ifold b { font: 500 13px/18px var(--ui); }
+.ivw .ifold small { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+
+/* A match */
+.ivw .ires .nmrow { display: flex; align-items: center; gap: 8px; }
+.ivw .ires .nmrow b, .ivw .iexact .nmrow b { font: 500 14px/20px var(--ui); letter-spacing: -0.015em; color: var(--ink); }
+.ivw .lic { font: 500 12px/18px var(--ui); letter-spacing: -0.01em; gap: 4px; }
+.ivw .lic i { width: 6px; height: 6px; }
+.ivw .lic.free { color: var(--st-ok); } .ivw .lic.free i { background: var(--st-ok); }
+.ivw .lic.paid { color: var(--st-paid); } .ivw .lic.paid i { background: var(--st-paid); }
+.ivw .pct { font: 400 13px/13px var(--mono); color: var(--ddesc); white-space: nowrap; }
+.ivw .pct strong { font-weight: 400; }
+.ivw .cmp, .ivw .icmp { border-radius: 16px; background: var(--dbox); }
+.ivw .ilive { display: flex; flex-direction: column; gap: 8px; }
+.ivw .ilive span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.ivw .ires .chips { gap: 4px; row-gap: 8px; align-items: center; }
+.ivw .ires .olbl { font: 400 13px/18px var(--ui); color: var(--ddesc); margin-right: 4px; }
+.ivw .ires .chip.pchip em { font: 400 13px/13px var(--mono); font-style: normal; color: inherit; opacity: 0.7; margin-left: 2px; }
+.ivw .racts { display: flex; gap: 8px; flex-wrap: nowrap; }
+.ivw .racts > * { flex: 1 1 0; min-width: 0; }
+
+/* Recent */
+.ivw .histrow { border-radius: 12px; background: var(--dbox); padding: 8px; }
+.ivw .histmain .rt b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.ivw .histmain .rt span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.ivw .rthumb { border-radius: 8px; background: var(--card); }
+.ivw .rdel { color: var(--st-no); }
+.ivw .rlist { gap: 8px; }
+.ivw .racts { flex-wrap: wrap; }
+.ivw .racts .getlink { flex-basis: 100%; }
