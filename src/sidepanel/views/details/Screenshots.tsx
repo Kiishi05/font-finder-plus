@@ -46,7 +46,7 @@ export function Screenshots({ fontId, tabId, onPage, toast }: { fontId: string; 
 
   return (
     <Block title="Where you saw it" info="Screenshots of pages where you saw this font, kept with it in your library.">
-      <p className="dnote dbig">{shots.length ? 'Pages where you saw this font. Click one to see it full size.' : 'Save a screenshot of the page to remember where you saw this font.'} Screenshots stay on this computer.</p>
+      {!shots.length && <p className="dnote dbig">Save a screenshot of the page to remember where you saw this font. Screenshots stay on this computer.</p>}
       {shots.length > 0 && (
         <div className="shots">
           {shots.map((s, i) =>
