@@ -591,3 +591,16 @@ kbd.cap { display: inline-flex; align-items: center; justify-content: center; mi
 .esk-tgl i { position: relative; width: 20px; height: 11px; border-radius: 6px; background: #2F6BFF; }
 .esk-tgl i::after { content: ''; position: absolute; right: 1.5px; top: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .esk-off { color: var(--faintest); display: inline-flex; }
+
+/* ===== Polish (Dec 1) ===== */
+/* No focus ring after a mouse click */
+:root.ptr :focus-visible { outline: none !important; }
+:root.ptr .field:focus { box-shadow: none; }
+/* Tooltips: regular Geist, 4px more room around the text */
+.tip::after { font-weight: 400; padding: 10px 12px; line-height: 16px; border-radius: 10px; }
+/* Top bar buttons: the tooltip opens below, and the right-hand ones line up with their right edge so they stay inside the panel */
+.subtop .tip::after { bottom: auto; top: calc(100% + 6px); }
+.subtop .shacts .tip::after, .subtop > .tip:last-child::after { left: auto; right: 0; transform: translate(0, -2px); }
+.subtop .shacts .tip:is(:hover, :focus-visible)::after, .subtop > .tip:last-child:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
+.subtop > .backbtn.tip:first-child::after { left: 0; transform: translate(0, -2px); }
+.subtop > .backbtn.tip:first-child:is(:hover, :focus-visible)::after { transform: translate(0, 0); }

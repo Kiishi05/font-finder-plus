@@ -597,7 +597,7 @@ function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect:
       >
         <span className="dicon"><Icon icon={ImageUploadIcon} size={20} /></span>
         <b>Drop a picture here</b>
-        <span className="dsub">or paste it <kbd>{IS_MAC ? '⌘' : 'Ctrl'}</kbd><kbd>V</kbd></span>
+        <span className="dsub">or paste it <kbd>{IS_MAC ? 'Cmd' : 'Ctrl'}</kbd><kbd>V</kbd></span>
       </button>
       <div className="irow2">
         <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Font Finder Plus icon on the page first'}>

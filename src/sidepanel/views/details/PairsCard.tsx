@@ -12,7 +12,10 @@ const FIRST = 3;
 
 export function PairsCard({ id, shape, loading, classification, name, fontCss, exclude, pageKey, pageFonts, tabId, toast }: { id?: string; shape: ShapeResult | null; loading?: boolean; classification: Classification; name: string; fontCss: string; exclude: string; pageKey: string | null; pageFonts: PageFontUsage[] | null; tabId: number | null; toast: (m: string) => void }) {
   const swaps = useSwaps(tabId);
-  const pairs = useMemo(() => (shape ? pairsFor(shape.shape, classification, { exclude, limit: 4 }) : []), [shape, classification, exclude]);
+  // How the page uses this font: mostly for body text, or mostly for headings.
+  const own = pageKey && pageFonts ? pageFonts.find((f) => f.key === pageKey) ?? null : null;
+  const usedAs = own ? ((own.roles.body ?? 0) > (own.roles.heading ?? 0) ? 'body' : (own.roles.heading ?? 0) > 0 ? 'heading' : null) : null;
+  const pairs = useMemo(() => (shape ? pairsFor(shape.shape, classification, { exclude, limit: 4, usedAs }) : []), [shape, classification, exclude, usedAs]);
   // Every partner for one font has the same role: a heading font, or a body font.
   const forBody = pairs[0]?.role === 'body';
   const [all, setAll] = useState(false);
@@ -42,8 +45,10 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
 /** The page's main font for headings or body text, other than this one. */
 function partnerTarget(fonts: PageFontUsage[], ownKey: string, role: Pair['role']): PageFontUsage | null {
   const want = role === 'body' ? 'body' : 'heading';
-  const others = fonts.filter((f) => f.key !== ownKey && f.kind !== 'generic' && (f.roles[want] ?? 0) > 0);
-  return others.sort((a, b) => (b.roles[want] ?? 0) - (a.roles[want] ?? 0))[0] ?? null;
+  const others = fonts.filter((f) => f.key !== ownKey && f.kind !== 'generic');
+  // The page's font for that role; failing that, its most used other font.
+  return [...others].filter((f) => (f.roles[want] ?? 0) > 0).sort((a, b) => (b.roles[want] ?? 0) - (a.roles[want] ?? 0))[0]
+    ?? [...others].sort((a, b) => b.elementCount - a.elementCount)[0] ?? null;
 }
 
 function PairRow({ n, p, name, fontCss, target, active, tabId, toast }: { n: number; p: Pair; name: string; fontCss: string; target: PageFontUsage | null; active: boolean; tabId: number | null; toast: (m: string) => void }) {

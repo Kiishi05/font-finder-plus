@@ -21,7 +21,7 @@ import {
 } from '../../shared/icons';
 import { sendToExtension, sendToTab } from '../../shared/messages';
 import { bestFileUrl, fontId, recordFromUsage } from '../../shared/records';
-import { hasAllSitesAccess } from '../../shared/settings';
+import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
 import type { PageFontUsage, Role } from '../../shared/types';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { MissingNote } from '../components/MissingNote';
@@ -159,7 +159,9 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   // With access to all sites, read the page as soon as you are on it.
   const autoTried = useRef<string | null>(null);
   useEffect(() => {
-    if (ready || !canInject || tab.tabId == null || tab.injectError) return;
+    // Each new page in the tab gets its own try.
+    if (ready) { autoTried.current = null; return; }
+    if (!canInject || tab.tabId == null || tab.injectError) return;
     const k = String(tab.tabId);
     if (autoTried.current === k) return;
     autoTried.current = k;
@@ -189,7 +191,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
       <KeyRow what="Copy one value"><Gesture text="Click on the card" /></KeyRow>
       <KeyRow what="Copy all as CSS"><Cap k="C" /></KeyRow>
       <KeyRow what="Unpin, then turn off"><Cap k="Esc" /></KeyRow>
-      <KeyRow what="Turn on or off"><span className="kbds">{(IS_MAC ? ['⌥', '⇧', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span></KeyRow>
+      <KeyRow what="Turn on or off"><span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span></KeyRow>
     </>
   );
   const shot = () => window.dispatchEvent(new CustomEvent('ffp-goto', { detail: 'image' }));
@@ -222,9 +224,25 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     }
     if (canInject) return <Loading host={null} />;
     return (
-      <EmptyState drawing="hover" title="No page read yet" list={keysList}>
+      <EmptyState
+        drawing="hover"
+        title="No page read yet"
+        list={keysList}
+        actions={
+          <button
+            className="btn"
+            onClick={async () => {
+              if (!(await requestAllSitesAccess())) return;
+              if (tab.tabId != null) await sendToExtension({ type: 'ffp:inject', tabId: tab.tabId, startInspecting: true });
+              tab.refresh();
+            }}
+          >
+            Read every site I open
+          </button>
+        }
+      >
         <p className="presskeys">
-          Press <span className="kbds">{(IS_MAC ? ['⌥', '⇧', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website, then point at text to see its fonts here.
+          Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website, then point at text to see its fonts here.
         </p>
       </EmptyState>
     );

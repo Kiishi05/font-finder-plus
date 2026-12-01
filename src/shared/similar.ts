@@ -198,11 +198,13 @@ const PARTNERS: Record<Classification, Classification[]> = {
  * similar x-height so the two sit well together on a line, and well-made,
  * widely used families. These are suggestions, not rules.
  */
-export function pairsFor(target: Shape, cls: Classification, opts: { exclude?: string; limit?: number } = {}): Pair[] {
+export function pairsFor(target: Shape, cls: Classification, opts: { exclude?: string; limit?: number; usedAs?: 'heading' | 'body' | null } = {}): Pair[] {
   const list = load();
-  const partners = PARTNERS[cls] ?? PARTNERS.unknown;
   const xr = target.x / target.cap;
-  const role: Pair['role'] = cls === 'display' || cls === 'script' ? 'body' : cls === 'sans' ? 'heading' : 'body';
+  // The partner takes the other role. How the page uses the font decides first (a body font gets a
+  // heading partner); with no page, its style decides (display and script fonts are headings).
+  const role: Pair['role'] = opts.usedAs === 'body' ? 'heading' : opts.usedAs === 'heading' ? 'body' : cls === 'display' || cls === 'script' ? 'body' : cls === 'sans' ? 'heading' : 'body';
+  const partners = PARTNERS[cls] ?? PARTNERS.unknown;
   const out: Pair[] = [];
   const firstWords = new Set<string>();
   const candidates = list

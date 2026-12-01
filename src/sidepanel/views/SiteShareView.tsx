@@ -88,7 +88,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
             <SecLabel title="Fonts used on web" open={cardOpen} onToggle={() => setCardOpen(!cardOpen)} count={`${SIZES[size][0]} × ${SIZES[size][1]}`} />
             {cardOpen && (
               <section className="section shareprev">
-                <canvas ref={canvas} className="cardcanvas" aria-label={`Fonts used on ${scan.host}`} />
+                <canvas ref={canvas} className={`cardcanvas ${size}`} aria-label={`Fonts used on ${scan.host}`} />
               </section>
             )}
           </div>

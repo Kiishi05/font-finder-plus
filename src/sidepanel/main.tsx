@@ -24,4 +24,9 @@ function connectPanel() {
 connectPanel();
 
 const shot = Number(new URLSearchParams(location.search).get('shot'));
+// Focus rings are for the keyboard: a mouse click never leaves one behind.
+const root = document.documentElement;
+window.addEventListener('pointerdown', () => root.classList.add('ptr'), true);
+window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.classList.remove('ptr'); }, true);
+
 createRoot(document.getElementById('root')!).render(shot ? <ShotViewer id={shot} /> : <App />);

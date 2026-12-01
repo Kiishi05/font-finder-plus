@@ -400,3 +400,35 @@
 .newcol-inline .lswatches { gap: 8px; flex-wrap: wrap; padding: 4px; margin: -4px; }
 .newcol-inline .lswatches button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-ctl); background: var(--c); box-shadow: 0 0 0 2px var(--form-bg), 0 0 0 2px transparent; }
 .newcol-inline .lswatches button[aria-checked='true'] { border: 0; box-shadow: 0 0 0 2px var(--form-bg), 0 0 0 4px var(--form-label); }
+
+/* ---- Polish: the empty-state hover, faster and more natural ----
+   3.2s loop: the cursor glides in (700ms, ease-out), the heading is outlined at once,
+   the card pops in 150ms later, everything holds, then fades out together. */
+.esk-hover .esk-h { animation: eskOutline2 3.2s linear infinite; }
+.esk-hover .esk-cur { animation: eskCursor2 3.2s linear infinite; }
+.esk-hover .esk-card { animation: eskCard2 3.2s linear infinite; }
+@keyframes eskCursor2 {
+  0% { transform: translate(64px, 52px); opacity: 0; animation-timing-function: ease-out; }
+  6% { transform: translate(60px, 48px); opacity: 1; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  28% { transform: translate(0, 0); opacity: 1; }
+  86% { transform: translate(0, 0); opacity: 1; animation-timing-function: ease-in; }
+  96%, 100% { transform: translate(0, 0); opacity: 0; }
+}
+@keyframes eskOutline2 {
+  0%, 29% { box-shadow: 0 0 0 1.5px transparent; }
+  31%, 86% { box-shadow: 0 0 0 1.5px var(--sketch-blue); }
+  96%, 100% { box-shadow: 0 0 0 1.5px transparent; }
+}
+@keyframes eskCard2 {
+  0%, 33% { opacity: 0; transform: translateY(4px) scale(0.97); }
+  33% { animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  38%, 86% { opacity: 1; transform: none; }
+  96%, 100% { opacity: 0; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .esk-hover .esk-h, .esk-hover .esk-cur, .esk-hover .esk-card { animation: none; }
+}
+
+/* ---- Polish: previews at 80% so the panel is not all card ---- */
+.shareprev canvas.cardcanvas.portrait { width: 80%; margin: 0 auto; }
+.dshareview .shareprev canvas.cardcanvas { width: 80%; margin: 0 auto; }

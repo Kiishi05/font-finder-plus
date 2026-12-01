@@ -337,9 +337,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
         <dl className="dkv dkvrows">
           {usage && (<div><dt>Used for</dt><dd>{roleSummary(usage, 7) || 'Not sure'}</dd></div>)}
           <div><dt>Rendered as</dt><dd>{kind === 'web' ? `${name}, web font` : kind === 'local' ? `${name}, installed on this computer` : `${name}`}</dd></div>
-          {name !== family && (<div><dt>CSS name</dt><dd>{family}</dd></div>)}
-          <div><dt>CSS stack</dt><dd>{declared.join(', ')}</dd></div>
-          {usage?.fellBackFrom.length ? (<div><dt>Did not load</dt><dd>{usage.fellBackFrom.join(', ')}</dd></div>) : null}
+          <div><dt>CSS name</dt><dd>{family}</dd></div>
         </dl>
         <div className="dfoot">
           {usage && tabId != null && (
@@ -495,14 +493,18 @@ function MetricsCard({ fontCss, weight, parsed }: { fontCss: string; weight: str
       c.fillStyle = v('--mx-label');
       c.fillText('Baseline', w - 8, base - 2);
     };
-    document.fonts.ready.then(() => (raf = requestAnimationFrame(draw)));
-    raf = requestAnimationFrame(draw);
+    // Draw only once the font itself is loaded, so the lines sit on its real cap height,
+    // x-height and baseline (not a fallback font's); draw again whenever more fonts arrive.
+    const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+    document.fonts.load(`${weight} 100px ${fontCss}`, 'Hxg').then(redraw).catch(redraw);
+    document.fonts.ready.then(redraw);
+    document.fonts.addEventListener('loadingdone', redraw);
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
     ro.observe(canvas);
     // Redraw when the panel switches between light and dark.
     const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); document.fonts.removeEventListener('loadingdone', redraw); };
   }, [fontCss, weight, parsed]);
 
   return <canvas ref={ref} className="metrics-canvas" aria-label="Cap height, x-height and baseline diagram" />;
