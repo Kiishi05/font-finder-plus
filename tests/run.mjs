@@ -506,7 +506,7 @@ try {
   await panel.locator('#sys-styles button', { hasText: 'Put page back' }).click();
   await page.waitForTimeout(300);
   check('Put page back undoes the clean scale', await page.evaluate(() => document.querySelectorAll('[data-ffp-type]').length === 0 && getComputedStyle(document.querySelector('h1')).fontSize === '48px'));
-  check('Use with my fonts is a white card button below the scale', await panel.evaluate(() => { const b = document.querySelector('button.mfentry'); return !!b && b.previousElementSibling?.id === 'sys-styles' && /Use with my fonts/.test(b.textContent) && /Pick a heading and body font\. Sizes and spacing are adjusted to fit them\./.test(b.textContent); }));
+  check('Use with my fonts is a button in the card below the scale', await panel.evaluate(() => { const b = document.querySelector('button.mfentry'); return !!b && b.closest('.block')?.previousElementSibling?.id === 'sys-styles' && /Use with my fonts/.test(b.textContent) && /Pick a heading and body font\. Sizes and spacing are adjusted to fit them\./.test(b.textContent); }));
   // Ladder readability: a score, then check tiles with icons and measured values.
   check('readability flags low contrast', /Low contrast text/.test(sysText));
   const tiles = await panel.evaluate(() => [...document.querySelectorAll('#sys-health .tile:not(.sum)')].map((t) => `${t.querySelector('.st')?.getAttribute('aria-label')}|${t.querySelector('.v')?.textContent}|${t.querySelector('b')?.textContent}`));

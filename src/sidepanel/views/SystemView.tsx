@@ -9,6 +9,7 @@ import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
 import { CLEAN_RATIOS, cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
 import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../../shared/types';
 import { Icon } from '../components/Icon';
+import { Block } from '../components/Block';
 import { applyToPage, undoOnPage, useAppliedOwner } from '../lib/applytype';
 import { buildFigmaPayload } from '../lib/figma';
 import { freeCssUrl, swapFaces } from '../lib/google';
@@ -58,18 +59,20 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
   }
 
   return (
-    <div className="sys">
+    <div className="sys svw">
       {loading && !system && <div className="notice neutral">Reading the page's text styles…</div>}
       {error && <div className="notice neutral"><Icon icon={Alert02Icon} size={15} />{error}</div>}
       {system && scan && health && (
         <>
           <ScaleCard styles={styles} scan={scan} tabId={tab.tabId} toast={toast} onAgain={rerun} loading={loading} />
-          <button className="mfentry" onClick={onMyFonts}>
-            <span className="ic"><Icon icon={SysMagicIcon} size={18} /></span>
-            <span className="t"><b>Use with my fonts</b><span>Pick a heading and body font. Sizes and spacing are adjusted to fit them.</span></span>
-            <span className="chev"><Icon icon={ArrowRight01Icon} size={16} /></span>
-          </button>
-          <FigmaPasteRow tabId={tab.tabId} toast={toast} />
+          <Block title="Try other type" info="Put your own fonts, or type from the Figma plugin, on this page." className="strybox">
+            <button className="mfentry" onClick={onMyFonts}>
+              <span className="ic"><Icon icon={SysMagicIcon} size={16} /></span>
+              <span className="t"><b>Use with my fonts</b><span>Pick a heading and body font. Sizes and spacing are adjusted to fit them.</span></span>
+              <span className="chev"><Icon icon={ArrowRight01Icon} size={16} /></span>
+            </button>
+            <FigmaPasteRow tabId={tab.tabId} toast={toast} />
+          </Block>
           <ReadabilityCard system={system} styles={styles} health={health} tabId={tab.tabId} toast={toast} />
           <DevCard system={system} scan={scan} health={health} />
           <ExportCard styles={styles} scan={scan} system={system} tabId={tab.tabId} toast={toast} />
@@ -125,15 +128,12 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   };
 
   return (
-    <section className="section" id="sys-styles">
-      <div className="ht">
-        <div className="hrow">
-          <h2>Type scale <span className="count">{styles.length} {styles.length === 1 ? 'style' : 'styles'}</span></h2>
-          <button className="iconbtn sm tip sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
-            <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
-          </button>
-        </div>
+    <Block id="sys-styles" title="Type scale" info="The sizes this website uses, next to a tidy scale built from its body size." count={`${styles.length} ${styles.length === 1 ? 'style' : 'styles'}`}>
+      <div className="hrow">
         <p className="sub">The sizes this website uses, next to a tidy scale built from its body size ({fmt(base)}). Each step is {ratio}× the one before.</p>
+        <button className="iconbtn sm tip sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
+          <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
+        </button>
       </div>
       <div className="ratio">
         <span className="rl" id="sys-ratio-label">How much bigger each step is</span>
@@ -165,9 +165,9 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
         <button className="btn primary grow" onClick={copy}>
           <Icon icon={copied === 'scale' ? Tick02Icon : Copy01Icon} size={16} />{copied === 'scale' ? 'Copied' : 'Copy this scale'}
         </button>
-        <button className="btn" aria-pressed={trying} onClick={tryOn} disabled={tabId == null}>{trying ? 'Put page back' : 'Try on page'}</button>
+        <button className="btn" aria-pressed={trying} onClick={tryOn} disabled={tabId == null}><Icon icon={Target02Icon} size={16} />{trying ? 'Put page back' : 'Try on page'}</button>
       </div>
-    </section>
+    </Block>
   );
 }
 
@@ -260,7 +260,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   if (mode === 'done' && clip && result) {
     const missed = result.applied.filter((a) => !a.count).length;
     return (
-      <section className="section figpaste" id="sys-figma-paste">
+      <div className="figpaste" id="sys-figma-paste">
         <div className="ht">
           <h2>{clip.name}</h2>
           <p className="sub">Type from Figma, on this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</p>
@@ -280,12 +280,12 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
         <div className="exacts">
           <button className="btn primary grow" onClick={undo}>Put page back</button>
         </div>
-      </section>
+      </div>
     );
   }
   if (mode === 'field' || mode === 'busy') {
     return (
-      <section className="section figpaste" id="sys-figma-paste">
+      <div className="figpaste" id="sys-figma-paste">
         <div className="ht">
           <div className="hrow">
             <h2>Paste type from Figma</h2>
@@ -304,7 +304,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
           onChange={(e) => apply(e.target.value)}
         />
         {bad && <p className="hint"><Icon icon={Alert02Icon} size={16} /><span>That is not type from the Figma plugin. Copy it again in Figma, then paste.</span></p>}
-      </section>
+      </div>
     );
   }
   return (
@@ -377,12 +377,9 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
     if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
   return (
-    <section className="section" id="sys-health">
+    <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines.">
       <div className="ht row">
-        <div>
-          <h2>Readability</h2>
-          <p className="sub">{fails || warns ? `${fails} to fix, ${warns} to check. ` : 'Everything passes. '}Tap a check to see it.</p>
-        </div>
+        <p className="sub">{fails || warns ? `${fails} to fix, ${warns} to check. ` : 'Everything passes. '}Tap a check to see it.</p>
         <div className="bigscore" aria-label={`Readability score ${score} out of 100`}><b>{score}</b><span>/100</span></div>
       </div>
       <div className="tiles" id="sys-read">
@@ -405,7 +402,7 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
         )}
       </div>
       <p className="readnote">Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked for contrast.</p>
-    </section>
+    </Block>
   );
 }
 
@@ -424,10 +421,10 @@ function DevCard({ system, scan, health }: { system: SystemScan; scan: PageScan;
   const size = d.files ? (kb ? `${kb} KB${d.unknownSizes ? '+' : ''}` : 'Size hidden') : null;
   const summary = [`${d.files} ${d.files === 1 ? 'file' : 'files'}`, size, `${tips} ${tips === 1 ? 'tip' : 'tips'}`, `health ${health.score}/100`].filter(Boolean).join(' · ');
   return (
-    <section className="section" id="sys-dev">
-      <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="t"><span className="h">Developer checks</span><span className="sub">{summary}</span></span>
-        <span className="chev"><Icon icon={ArrowDown01Icon} size={18} /></span>
+    <Block id="sys-dev" title="Developer checks" info="Font files, sizes, loading tips and the type system's health." count={`${health.score}/100`}>
+      <button className="btn wide fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="t"><span className="h">For developers</span><span className="sub">{summary}</span></span>
+        <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
       </button>
       {open && (
         <div className="sysload">
@@ -500,7 +497,7 @@ function DevCard({ system, scan, health }: { system: SystemScan; scan: PageScan;
           </div>
         </div>
       )}
-    </section>
+    </Block>
   );
 }
 
@@ -625,11 +622,8 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
   };
   const options = [...EXPORTS.map((e) => ({ value: e.id as ExportChoice, label: e.label, hint: e.file })), { value: 'figma' as ExportChoice, label: 'Figma (Font Finder Plus plugin)', hint: 'Paste in the plugin' }];
   return (
-    <section className="section" id="sys-export">
-      <div className="ht">
-        <h2>Use this type system</h2>
-        <p className="sub">Copy it as code, or paste it into a design tool.</p>
-      </div>
+    <Block id="sys-export" title="Use this type system" info="Copy it as code, or paste it into a design tool." count={`${styles.length} ${styles.length === 1 ? 'style' : 'styles'}`}>
+      <p className="sub">Copy it as code, or paste it into a design tool.</p>
       <Dropdown<ExportChoice> label="Export format" value={format} onChange={setFormat} options={options} />
       {format === 'figma' ? (
         <div className="figsteps">
@@ -652,7 +646,7 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
         </button>
         <button className="btn" onClick={download} disabled={busy}><Icon icon={Download01Icon} size={16} />Download</button>
       </div>
-    </section>
+    </Block>
   );
 }
 
@@ -681,11 +675,11 @@ function CompareCard({ tabId, scan, system, styles }: { tabId: number | null; sc
   }, [tabId]);
   const other = others.find((o) => String(o.tabId) === pick) ?? null;
   return (
-    <section className="section syscompare" id="sys-compare">
-      <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="lead"><Icon icon={SysArrowReloadIcon} size={18} /></span>
+    <Block id="sys-compare" title="Compare" info="See this page's type next to another site open in a tab." className="syscompare">
+      <button className="btn wide fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon icon={SysArrowReloadIcon} size={16} />
         <span className="t"><span className="h">Compare with another tab</span><span className="sub">See this page's type next to another site.</span></span>
-        <span className="chev"><Icon icon={ArrowDown01Icon} size={18} /></span>
+        <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
       </button>
       {open && (!others.length ? (
         <p className="sub">Open another site in a new tab and click the Font Finder Plus icon there (or switch to it with the panel open). It then appears here to compare with this page.</p>
@@ -701,7 +695,7 @@ function CompareCard({ tabId, scan, system, styles }: { tabId: number | null; sc
           {other && <Comparison a={{ scan, system, styles }} b={other.saved} />}
         </>
       ))}
-    </section>
+    </Block>
   );
 }
 

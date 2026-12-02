@@ -196,3 +196,84 @@
 @media (prefers-reduced-motion: reduce) {
   .sysdd ul { animation: none; }
 }
+
+/* ===== System v2: the Page, Details and Image look ===== */
+.svw { --dbox: #F9F9F9; --dchip: #F2F2F2; --dchip2: #F2F2F2; --ddesc: #737373; --st-ok: #3D8B3D; --st-no: #D32F2F; --st-chk: #737373; gap: 10px; }
+:root[data-theme='dark'] .svw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --st-ok: #4CC884; --st-no: #FF8A80; --st-chk: #A3A3A3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dchip2: #313131; --ddesc: #A3A3A3; --st-ok: #4CC884; --st-no: #FF8A80; --st-chk: #A3A3A3; } }
+.svw .block { display: flex; flex-direction: column; gap: 10px; }
+.svw .section { padding: 16px; border-radius: 16px; gap: 16px; background: var(--card); box-shadow: none; }
+.svw .sub, .svw .hint, .svw .readnote, .svw .exnote, .svw .tdet p { margin: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.svw .readnote { font-size: 12px; }
+.svw .hrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+/* Buttons: grey chips 40 tall; the main one in ink */
+.svw .btn { height: 40px; padding: 8px 12px; gap: 4px; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; justify-content: center; }
+.svw .btn.primary, .svw .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+@media (hover: hover) and (pointer: fine) { .svw .btn:not(.primary):not([aria-pressed='true']):not(:disabled):hover { background: var(--hover); } }
+.svw .exacts { margin-top: 0; }
+
+/* Type scale: ratio chips, rows in grey boxes */
+.svw .ratio .rl { font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.svw .seg { display: flex; flex-wrap: wrap; gap: 4px; background: none; padding: 0; }
+.svw .seg button { flex: 1 1 auto; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); box-shadow: none; }
+.svw .seg button[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.svw .seg button[aria-pressed='true'] .n { color: inherit; opacity: 0.7; }
+.svw .ctbl { gap: 4px; }
+.svw .ch { padding: 0 12px 4px; font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .cr { padding: 12px; border: 0; border-radius: 12px; background: var(--dbox); }
+@media (hover: hover) and (pointer: fine) { .svw .cr:hover { background: var(--dchip2); } }
+.svw .cr .cy, .svw .cs .cv b { font: 400 13px/20px var(--mono); }
+.svw .cs small { font: 400 11px/14px var(--mono); color: var(--ddesc); }
+.svw .hint svg { color: var(--ddesc); }
+
+/* Try other type: two grey rows, like For developers */
+.svw .strybox { gap: 8px; }
+.svw .mfentry, .svw .mfentry.small { align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dchip); }
+@media (hover: hover) and (pointer: fine) { .svw .mfentry:hover { background: var(--hover); } }
+.svw .mfentry .t { gap: 2px; }
+.svw .mfentry .t b, .svw .mfentry.small .t b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.svw .mfentry .t span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .mfentry .ic, .svw .mfentry .chev { margin: 0; color: var(--ink); align-self: center; }
+.svw .figpaste { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 12px; background: var(--dbox); }
+.svw .figpaste h2 { margin: 0; font: 500 13px/18px var(--ui); }
+
+/* Readability: score, grey tiles, the chosen tile in ink outline */
+.svw .bigscore b { font: 500 32px/1 var(--ui); letter-spacing: -0.02em; }
+.svw .bigscore span { font: 400 13px/18px var(--mono); color: var(--ddesc); }
+.svw .tiles { gap: 4px; }
+.svw .tile { min-height: 76px; border-radius: 12px; background: var(--dbox); }
+.svw .tile[aria-pressed='true'] { background: var(--dbox); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.svw .tile b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.svw .tile .v { font: 400 13px/24px var(--mono); color: var(--ddesc); }
+.svw .tile .st { background: var(--card); }
+.svw .tile.sum { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.svw .st.pass { color: var(--st-ok); } .svw .st.fail { color: var(--st-no); } .svw .st.warn { color: var(--st-chk); }
+.svw .tdet { padding: 16px; border: 0; border-radius: 16px; background: var(--dbox); }
+.svw .tdet .hrow b { font: 500 13px/24px var(--ui); }
+.svw .tdet .quote { background: var(--card); }
+.svw .tdet .btn { background: var(--dchip2); }
+
+/* Folds: a grey button with a line of text, like Check the letters */
+.svw .btn.fold { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dchip); color: var(--ink); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .svw .btn.fold:hover { background: var(--hover); } }
+.svw .btn.fold:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.svw .fold .t { gap: 2px; }
+.svw .fold .h { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.svw .fold .sub { font: 400 12px/18px var(--ui); }
+.svw .sysload .stat, .svw .famsbox { border-radius: 12px; background: var(--dbox); }
+.svw .sysload .stat span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .sysload .stat b { font: 400 13px/18px var(--mono); }
+.svw .dlist p { font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.svw .fams { background: var(--card); }
+.svw .syshealth h3 { font: 500 13px/18px var(--ui); }
+
+/* Export */
+.svw .sysdd > button { height: 40px; border-radius: 12px; background: var(--dchip); border: 0; box-shadow: none; font: 500 13px/18px var(--ui); }
+.svw pre.code { border-radius: 16px; background: var(--dbox); border: 0; font: 400 12px/18px var(--mono); }
+.svw .figsteps { padding: 16px; border-radius: 16px; background: var(--dbox); font: 400 13px/18px var(--ui); color: var(--ddesc); }
+/* Text on grey chips: a touch darker so it reads (AA) */
+.svw { --dchipdesc: #666666; }
+:root[data-theme='dark'] .svw { --dchipdesc: #A3A3A3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --dchipdesc: #A3A3A3; } }
+.svw .mfentry .t span, .svw .fold .sub, .svw .seg .n { color: var(--dchipdesc); }
