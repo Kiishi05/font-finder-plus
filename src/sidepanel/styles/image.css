@@ -293,3 +293,172 @@
 .ivw .rlist { gap: 8px; }
 .ivw .racts { flex-wrap: wrap; }
 .ivw .racts .getlink { flex-basis: 100%; }
+
+/* ===== Image v2, round 2 (the user's Figma) ===== */
+.ivw { --idash2: #E5E5E5; --idrop-ic: #737373; --idrop-ink: #181818; --idrop-sub: #737373; --kbd-bg: #FFFFFF; --kbd-line: rgba(15, 23, 42, 0.08); --kbd-ink: #404040;
+  --ibar-bg: #F2F2F2; --ibar-on: #181818; --ipct: #525252; }
+:root[data-theme='dark'] .ivw { --idash2: #313131; --idrop-ic: #8B8B8B; --idrop-ink: #F1F1F1; --idrop-sub: #A3A3A3; --kbd-bg: #272727; --kbd-line: rgba(255, 255, 255, 0.1); --kbd-ink: #D7D7D7;
+  --ibar-bg: #313131; --ibar-on: #F1F1F1; --ipct: #BDBDBD; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .ivw { --idash2: #313131; --idrop-ic: #8B8B8B; --idrop-ink: #F1F1F1; --idrop-sub: #A3A3A3; --kbd-bg: #272727; --kbd-line: rgba(255, 255, 255, 0.1); --kbd-ink: #D7D7D7;
+  --ibar-bg: #313131; --ibar-on: #F1F1F1; --ipct: #BDBDBD; } }
+
+/* A heading and its text inside a card */
+.ivw .iht2 { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ivw .iht2 h2 { margin: 0; font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.ivw .iht2 p { margin: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+
+/* Start: the card, then a tip card, 16 apart */
+.ivw .istartwrap { display: flex; flex-direction: column; gap: 16px; }
+.ivw .section.istart { padding: 16px; gap: 20px; }
+.ivw .istart .iht2 { margin-bottom: 4px; }
+.ivw .idrop { padding: 24px 12px; gap: 20px; border: 1px dashed var(--idash2); border-radius: 16px; background: var(--dbox); }
+@media (hover: hover) and (pointer: fine) { .ivw .idrop:not(:disabled):hover { border-color: var(--idrop-ic); } }
+.ivw .idrop.over { border-color: var(--ink); }
+.ivw .idrop .dicon { color: var(--idrop-ic); width: 16px; height: 16px; margin: 0; background: none; box-shadow: none; }
+.ivw .idrop .dtext { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ivw .idrop b { font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--idrop-ink); }
+.ivw .idrop .dsub { display: inline-flex; align-items: center; gap: 4px; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--idrop-sub); }
+.ivw .idrop .dsub kbd:first-of-type { margin-left: 0; }
+.ivw .istart kbd { box-sizing: border-box; height: 24px; min-width: 0; padding: 4px 8px; border-radius: 8px; background: var(--kbd-bg); border: 1px solid var(--kbd-line); box-shadow: 0 2px 0 var(--kbd-line); font: 400 11px/11px var(--mono); color: var(--kbd-ink); }
+.ivw .istart .irow2 { margin-top: 0; }
+
+/* Tip card: an info icon and a sentence */
+.ivw .section.itip { flex-direction: row; align-items: flex-start; gap: 8px; padding: 16px; color: var(--ddesc); }
+.ivw .itip svg { flex: none; margin-top: 1px; color: var(--ddesc); }
+.ivw .itip p { margin: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .itip b { font-weight: 500; color: var(--ink); }
+
+/* Reading the text */
+.ivw .section.ireading { gap: 16px; }
+.ivw .ibarrow { display: flex; align-items: center; gap: 12px; }
+.ivw .ibar { flex: 1; height: 6px; border-radius: 100px; background: var(--ibar-bg); }
+.ivw .ibar i { background: var(--ibar-on); }
+.ivw .ireading .pctnum { flex: none; min-width: 28px; text-align: right; font: 400 11px/11px var(--mono); color: var(--ipct); }
+
+/* Check the letters: like For developers, with a line of text under the name */
+.ivw .iletters { padding: 0; background: none; border-radius: 0; gap: 12px; }
+.ivw .btn.ifold { height: auto; padding: 12px; gap: 8px; justify-content: flex-start; align-items: center; text-align: left; background: var(--dchip); }
+.ivw .btn.ifold > .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ivw .btn.ifold b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.ivw .btn.ifold small { font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .btn.ifold svg { color: var(--ink); }
+.ivw .iline .tile { background: var(--dbox); }
+
+/* Adjust: smaller labels so Perspective has room; bar sliders */
+.ivw .itool { font: 500 12px/16px var(--ui); letter-spacing: -0.01em; gap: 6px; }
+.ivw .itool svg { width: 17px; height: 17px; }
+.ivw .isliders { gap: 8px; }
+.ivw .isl.bslider { display: flex; grid-template-columns: none; min-height: 0; color: var(--ink); font: 500 13px/18px var(--ui); }
+.ivw .isl.bslider .bsval { color: var(--ink); font: 400 13px/13px var(--mono); }
+
+/* Crop, like Photos: a frame with thick corners and edge bars, dimmed outside, thirds grid while dragging */
+.ivw .editbox.cropping { overflow: hidden; cursor: crosshair; }
+.ivw .istage .cropbox { pointer-events: auto; cursor: move; border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 0; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5); box-sizing: border-box; touch-action: none; }
+.ivw .editbox.dragging .cropbox { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); }
+.ivw .cropbox .cgrid { position: absolute; background: rgba(255, 255, 255, 0.55); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.ivw .editbox.dragging .cropbox .cgrid { opacity: 1; }
+.ivw .cropbox .cgrid.v1, .ivw .cropbox .cgrid.v2 { top: 0; bottom: 0; width: 1px; }
+.ivw .cropbox .cgrid.v1 { left: 33.33%; } .ivw .cropbox .cgrid.v2 { left: 66.66%; }
+.ivw .cropbox .cgrid.h1, .ivw .cropbox .cgrid.h2 { left: 0; right: 0; height: 1px; }
+.ivw .cropbox .cgrid.h1 { top: 33.33%; } .ivw .cropbox .cgrid.h2 { top: 66.66%; }
+/* Handles: 24px to grab, the visible mark inside */
+.ivw .cropbox .ch { position: absolute; width: 24px; height: 24px; touch-action: none; }
+.ivw .cropbox .ch::before { content: ''; position: absolute; border: 0 solid #fff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45)); }
+.ivw .cropbox .ch.nw { left: -1px; top: -1px; cursor: nwse-resize; } .ivw .cropbox .ch.nw::before { left: 0; top: 0; width: 16px; height: 16px; border-left-width: 3px; border-top-width: 3px; }
+.ivw .cropbox .ch.ne { right: -1px; top: -1px; cursor: nesw-resize; } .ivw .cropbox .ch.ne::before { right: 0; top: 0; width: 16px; height: 16px; border-right-width: 3px; border-top-width: 3px; }
+.ivw .cropbox .ch.se { right: -1px; bottom: -1px; cursor: nwse-resize; } .ivw .cropbox .ch.se::before { right: 0; bottom: 0; width: 16px; height: 16px; border-right-width: 3px; border-bottom-width: 3px; }
+.ivw .cropbox .ch.sw { left: -1px; bottom: -1px; cursor: nesw-resize; } .ivw .cropbox .ch.sw::before { left: 0; bottom: 0; width: 16px; height: 16px; border-left-width: 3px; border-bottom-width: 3px; }
+.ivw .cropbox .ch.n, .ivw .cropbox .ch.s { left: calc(50% - 12px); cursor: ns-resize; }
+.ivw .cropbox .ch.n { top: -1px; } .ivw .cropbox .ch.s { bottom: -1px; }
+.ivw .cropbox .ch.n::before, .ivw .cropbox .ch.s::before { left: 4px; width: 16px; height: 0; border-top-width: 3px; }
+.ivw .cropbox .ch.n::before { top: 0; } .ivw .cropbox .ch.s::before { bottom: 0; }
+.ivw .cropbox .ch.e, .ivw .cropbox .ch.w { top: calc(50% - 12px); cursor: ew-resize; }
+.ivw .cropbox .ch.e { right: -1px; } .ivw .cropbox .ch.w { left: -1px; }
+.ivw .cropbox .ch.e::before, .ivw .cropbox .ch.w::before { top: 4px; height: 16px; width: 0; border-left-width: 3px; }
+.ivw .cropbox .ch.e::before { right: 0; } .ivw .cropbox .ch.w::before { left: 0; }
+
+/* ===== Results for one font: shared ===== */
+.ivw .ipicstrip { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dbox); min-width: 0; }
+.ivw .ipicstrip small { font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .ipicstrip .from { display: flex; max-width: 100%; padding: 6px 10px; border-radius: 8px; overflow: hidden; }
+.ivw .ipicstrip .from img { display: block; max-width: 100%; max-height: 48px; object-fit: contain; object-position: left center; }
+.ivw .ires .nmrow .pct { font: 400 13px/13px var(--mono); color: var(--ddesc); margin-left: 0; padding-left: 0; }
+.ivw .nmrow .grow { flex: 1; }
+.ivw .btn.itry { width: 100%; }
+.ivw .iacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ivw .iacts > * { min-width: 0; width: 100%; }
+.ivw .iacts .getlink { grid-column: 1 / -1; }
+.ivw .iacts > :only-child { grid-column: 1 / -1; }
+
+/* A: the match large, then the others as rows */
+.ivw .section.ihero { gap: 20px; }
+.ivw .ihbody { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ivw .ispec { font-size: 32px; line-height: 38px; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.ivw .section.ilista { gap: 8px; padding: 8px; }
+.ivw .irowa { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; cursor: pointer; min-width: 0; transition: background-color 150ms ease; }
+.ivw .irowa + .irowa { box-shadow: 0 -1px 0 var(--line); border-top-left-radius: 0; border-top-right-radius: 0; }
+@media (hover: hover) and (pointer: fine) { .ivw .irowa:hover { background: var(--dbox); box-shadow: none; } }
+.ivw .irowa:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.ivw .irowa .nmrow b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ivw .irowa .pct { font: 400 13px/13px var(--mono); color: var(--ddesc); }
+.ivw .ipv { display: block; min-width: 0; font-size: 22px; line-height: 28px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* B: one list; the chosen match opens */
+.ivw .section.ilistb { gap: 16px; }
+.ivw .iopts { display: flex; flex-direction: column; gap: 8px; }
+.ivw .iopt { border-radius: 16px; background: var(--dbox); min-width: 0; transition: box-shadow 150ms ease; }
+.ivw .iopt.open { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ivw .iopthead { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 14px 16px; cursor: pointer; border-radius: 16px; min-width: 0; }
+.ivw .iopthead:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ivw .iopthead .n { font: 400 13px/13px var(--mono); color: var(--ddesc); }
+.ivw .iopthead .nmrow b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ivw .iopt.open .ipv { font-size: 30px; line-height: 36px; white-space: normal; overflow-wrap: anywhere; }
+.ivw .ioptbody { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+.ivw .iopt .btn { background: var(--dchip2); }
+.ivw .iopt .btn.primary, .ivw .iopt .btn[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+
+/* ===== Results for many fonts ===== */
+.ivw .iblocksa { display: flex; flex-direction: column; gap: 10px; }
+.ivw .blockcard.ihero .chips { display: flex; flex-wrap: wrap; gap: 4px; row-gap: 8px; align-items: center; }
+.ivw .blockcard .olbl { font: 400 13px/18px var(--ui); color: var(--ddesc); margin-right: 4px; }
+.ivw .blockcard .chip { height: 30px; padding: 0 10px; border-radius: 10px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.ivw .blockcard .chip em { font: 400 12px/12px var(--mono); font-style: normal; opacity: 0.7; margin-left: 4px; }
+.ivw .blockcard .chip.on { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.ivw .iresults > .btn.wide { width: 100%; }
+.ivw .section.iallb { gap: 16px; }
+.ivw .iblks { display: flex; flex-direction: column; }
+.ivw .iblk { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); min-width: 0; }
+.ivw .iblk:first-child { padding-top: 0; border-top: 0; }
+.ivw .iblk .from { align-self: flex-start; display: flex; max-width: 100%; padding: 4px 8px; border-radius: 8px; overflow: hidden; }
+.ivw .iblk .from img { display: block; max-width: 100%; max-height: 32px; object-fit: contain; object-position: left center; }
+.ivw .iblk .nmrow b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ivw .iblk .pct { font: 400 13px/13px var(--mono); color: var(--ddesc); }
+.ivw .iblk .iwhy { font: 400 12px/18px var(--ui); }
+.ivw .ialso { margin: 0; font: 400 12px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .ialso .linkbtn { color: var(--ink); text-decoration: underline; text-decoration-color: var(--faintest); text-underline-offset: 3px; height: auto; padding: 0; font: inherit; }
+.ivw .iblk .iacts .btn { height: 34px; border-radius: 10px; }
+.ivw .altacts { background: var(--dbox); border-radius: 12px; }
+
+/* ===== Fonts in this area ===== */
+.ivw .itipcol { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.ivw .itipcol .btn { height: 34px; border-radius: 10px; }
+/* A: boxes like Similar free fonts */
+.ivw .section.iexa { gap: 8px; }
+.ivw .iexcard { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 16px; background: var(--dbox); min-width: 0; }
+.ivw .iexcard .nmrow b { font: 500 14px/20px var(--ui); letter-spacing: -0.015em; color: var(--ink); }
+.ivw .iexcard .ispec { font-size: 28px; line-height: 34px; }
+.ivw .iexcard .btn { background: var(--dchip2); }
+/* B: a list, small icon buttons on the right */
+.ivw .section.iexb { gap: 0; }
+.ivw .iexrow { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); background: none; border-radius: 0; min-width: 0; }
+.ivw .iexrow:first-child { padding-top: 0; border-top: 0; }
+.ivw .iexrow:last-child { padding-bottom: 0; }
+.ivw .iexrow .nmrow b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.ivw .iexrow .nmrow .iconbtn { color: var(--ink); background: var(--dchip); width: 32px; height: 32px; border-radius: 10px; }
+.ivw .iexrow .nmrow .iconbtn + .iconbtn { margin-left: -4px; }
+.ivw .iexrow .ipv { font-size: 24px; line-height: 30px; }
+.ivw .iexrow .tip::after { left: auto; right: 0; transform: none; }
+.ivw .istartwrap { width: 100%; min-width: 0; align-self: stretch; }
+.ivw .itip p, .ivw .itipcol { flex: 1; min-width: 0; }
+.ivw .blockbody { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ivw .iblk .from, .ivw .ipicstrip .from { box-shadow: inset 0 0 0 1px var(--line); }

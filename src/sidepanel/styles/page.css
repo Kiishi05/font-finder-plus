@@ -432,3 +432,7 @@
 /* ---- Polish: previews at 80% so the panel is not all card ---- */
 .shareprev canvas.cardcanvas.portrait { width: 80%; margin: 0 auto; }
 .dshareview .shareprev canvas.cardcanvas { width: 80%; margin: 0 auto; }
+
+/* Size: the bar slider */
+.tester.tbar .bslider.tbar-sizebar { width: 104px; flex: none; height: 34px; border-radius: 10px; font-size: 13px; }
+@media (max-width: 360px) { .tester.tbar .bslider.tbar-sizebar { width: 88px; } }

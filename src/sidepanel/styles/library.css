@@ -228,3 +228,7 @@
 .libv .lcard .nm .namebtn, .libv .lrow .nm .namebtn { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Save stays in reach under a long list of fonts */
 .libv .stickysave { position: sticky; bottom: 12px; z-index: 4; }
+
+/* Size: the bar slider */
+.libtester .bslider.lsizebar { width: 104px; flex: none; }
+@media (max-width: 340px) { .libtester .bslider.lsizebar { width: 84px; } }

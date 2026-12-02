@@ -79,6 +79,8 @@ async function cap(page, flow, order, state, opts = {}) {
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t || 'light'), was);
   await page.waitForTimeout(200);
 }
+/** Switch the Image results design variant for review (A is the default). */
+const ivar = (page, v) => page.evaluate((x) => { if (x === 'a') delete document.documentElement.dataset.ivar; else document.documentElement.dataset.ivar = x; }, v);
 async function capOne(page, flow, order, state, opts = {}) {
   await settle(page, opts.wait ?? 400);
   const title = `${flow} · ${state}`;
@@ -999,10 +1001,17 @@ try {
     await adjust(5.1, 'Adjust · Crop', async () => {
       await P.locator('.itool', { hasText: 'Crop' }).click();
       const box = await P.locator('.ipic .istage canvas').first().boundingBox();
-      await P.mouse.move(box.x + box.width * 0.05, box.y + box.height * 0.1);
-      await P.mouse.down();
-      await P.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.9, { steps: 6 });
-      await P.mouse.up();
+      // Drag the bottom-right corner in, then the top-left corner in (crop like Photos).
+      const dragTo = async (sel, fx, fy) => {
+        const h = await P.locator(sel).boundingBox();
+        await P.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+        await P.mouse.down();
+        await P.mouse.move(box.x + box.width * fx, box.y + box.height * fy, { steps: 6 });
+        await P.mouse.up();
+        await P.waitForTimeout(150);
+      };
+      await dragTo('.cropbox .ch.se', 0.62, 0.9);
+      await dragTo('.cropbox .ch.nw', 0.04, 0.1);
     });
     await adjust(5.2, 'Adjust · Perspective', async () => {
       await P.locator('.itool', { hasText: 'Perspective' }).click();
@@ -1019,7 +1028,10 @@ try {
       await P.locator('.isl input[aria-label="Contrast"]').fill('35');
     });
     await step(F, 'Check the letters', async () => {
+      await P.waitForTimeout(1200);
+      await readingDone(P);
       await P.locator('button.ifold', { hasText: 'Check the letters' }).click();
+      await P.waitForSelector('.iletters .tiles', { timeout: 5000 }).catch(() => {});
       await P.waitForTimeout(300);
       await cap(P, F, 6, 'Text found · Check the letters open');
     });
@@ -1029,11 +1041,19 @@ try {
       await P.waitForFunction(() => /Has every letter|Missing \d+/.test(document.querySelector('.match')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
       await P.waitForTimeout(800);
       await cap(P, F, 7, 'Results for one font');
-      if ((await P.locator('.ires.match .chip').count()) > 1) {
-        await P.locator('.ires.match .chip').nth(1).click();
-        await P.waitForTimeout(800);
-        await cap(P, F, 7.1, 'Results for one font · Another match chosen');
-      }
+      // Another match chosen (A: a row in Other matches; B: the second in the list).
+      await P.locator('.irowa').first().click().catch(() => {});
+      await P.waitForTimeout(900);
+      await cap(P, F, 7.1, 'Results for one font · Another match chosen');
+      // Variant B of both.
+      await ivar(P, 'b');
+      await P.locator('.iopthead').first().click().catch(() => {});
+      await P.waitForTimeout(900);
+      await cap(P, F, 7.2, 'Results for one font · Variant B');
+      await P.locator('.iopthead').nth(1).click().catch(() => {});
+      await P.waitForTimeout(900);
+      await cap(P, F, 7.3, 'Results for one font · Another match chosen · Variant B');
+      await ivar(P, 'a');
     });
     await step(F, 'Start with Recent', async () => {
       await useAnother(P);
@@ -1046,6 +1066,10 @@ try {
       await P.waitForFunction(() => document.querySelector('#allfonts') && !/Comparing letters|Matching…/.test(document.querySelector('#allfonts').textContent), null, { timeout: 180000 }).catch(() => {});
       await P.waitForTimeout(1500);
       await cap(P, F, 8, 'Results for many fonts');
+      await ivar(P, 'b');
+      await P.waitForTimeout(1200);
+      await cap(P, F, 8.1, 'Results for many fonts · Variant B');
+      await ivar(P, 'a');
       await useAnother(P);
     });
     await step(F, 'Fonts in this area', async () => {
@@ -1063,6 +1087,10 @@ try {
       await P.waitForSelector('.iexact', { timeout: 15000 });
       await P.waitForTimeout(800);
       await cap(P, F, 9, 'Fonts in this area (selected on the page)');
+      await ivar(P, 'b');
+      await P.waitForTimeout(600);
+      await cap(P, F, 9.1, 'Fonts in this area · Variant B');
+      await ivar(P, 'a');
       await useAnother(P);
     });
     await step(F, 'No text found', async () => {

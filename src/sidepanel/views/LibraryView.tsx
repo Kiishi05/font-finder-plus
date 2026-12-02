@@ -8,6 +8,7 @@ import {
   PlusSignIcon, Search01Icon, TextAlignCenterIcon, TextAlignLeftIcon, Tick02Icon, Upload01Icon, ArrowReloadHorizontalIcon,
 } from '../../shared/icons';
 import type { Classification, Collection, FontRecord, SavedFont, SourceKind } from '../../shared/types';
+import { BarSlider } from '../components/BarSlider';
 import { Icon } from '../components/Icon';
 import { exportLibrary, importLibrary } from '../lib/backup';
 import { downloadBlob } from '../lib/cards';
@@ -421,8 +422,7 @@ function PreviewBar({ value, onChange }: { value: TesterState; onChange: (t: Tes
         value={value.text}
         onChange={(e) => set({ text: e.target.value, mode: e.target.value ? 'mine' : 'names' })}
       />
-      <span className="px">{value.size}px</span>
-      <input type="range" aria-label="Preview size" min={14} max={72} value={value.size} onChange={(e) => set({ size: Number(e.target.value) })} />
+      <BarSlider className="sm lsizebar" name="Size" value={value.size} min={14} max={72} shown={value.size} label="Preview size" title={`Size: ${value.size}px`} onChange={(n) => set({ size: n })} />
       <span className="anchor" ref={ref}>
         <button className={`iconbtn sm tip tipr${changed ? ' on' : ''}`} data-tip="Preview options" aria-label="Preview options" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon icon={ArrowDown01Icon} size={16} />

@@ -3,6 +3,7 @@ import { ArrowReloadHorizontalIcon, SourceCodeIcon, Target02Icon } from '../../.
 import { sendToTab } from '../../../shared/messages';
 import { Icon } from '../../components/Icon';
 import { useGoogleFont } from '../../lib/google';
+import { BarSlider } from '../../components/BarSlider';
 import { Block } from '../../components/Block';
 import { CopyButton } from './CopyButton';
 
@@ -14,17 +15,6 @@ const NAMES: Record<string, string> = { wght: 'Weight', wdth: 'Width', opsz: 'Op
  * Variable font playground. Uses the site's own file when it is variable
  * (and can then apply settings on the page), or the Google Fonts version.
  */
-/** Hide the bar's line marker while it sits under the name or the value. */
-function hideEdgeUnderText(el: HTMLLabelElement | null) {
-  if (!el) return;
-  requestAnimationFrame(() => {
-    const edge = el.querySelector<HTMLElement>('.axedge'); const n = el.querySelector<HTMLElement>('.axn'); const v = el.querySelector<HTMLElement>('.axv');
-    if (!edge || !n || !v) return;
-    const x = edge.getBoundingClientRect().left; const r = n.getBoundingClientRect(); const rv = v.getBoundingClientRect();
-    edge.classList.toggle('under', (x > r.left - 4 && x < r.right + 4) || (x > rv.left - 4 && x < rv.right + 4));
-  });
-}
-
 export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, pageKey, tabId, text, toast }: { id?: string; axes: Axis[]; fromFile: boolean; fontCss: string; googleFamily: string | null; pageKey: string | null; tabId: number | null; text: string; toast: (m: string) => void }) {
   const gfCss = useGoogleFont(!fromFile ? googleFamily : null, { axes: true });
   const css = fromFile ? fontCss : gfCss;
@@ -58,14 +48,8 @@ export function PlaygroundCard({ id, axes, fromFile, fontCss, googleFamily, page
         {axes.map((a) => {
           const step = a.max - a.min > 20 ? 1 : 0.1;
           const v = vals[a.tag] ?? a.default;
-          const pct = a.max > a.min ? (v - a.min) / (a.max - a.min) : 0;
           return (
-            <label key={a.tag} className="axis axbar" ref={(el) => hideEdgeUnderText(el)} style={{ ['--p' as string]: pct }}>
-              <i className="axfill" aria-hidden="true" /><i className="axedge" aria-hidden="true" />
-              <span className="axn">{NAMES[a.tag] ?? a.name} <span className="axt">{a.tag}</span></span>
-              <span className="axv">{Math.round(v * 10) / 10}</span>
-              <input type="range" min={a.min} max={a.max} step={step} value={v} aria-label={NAMES[a.tag] ?? a.name} onChange={(e) => setVals({ ...vals, [a.tag]: Number(e.target.value) })} />
-            </label>
+            <BarSlider key={a.tag} className="axis" name={NAMES[a.tag] ?? a.name} tag={a.tag} value={v} min={a.min} max={a.max} step={step} shown={Math.round(v * 10) / 10} label={NAMES[a.tag] ?? a.name} onChange={(n) => setVals({ ...vals, [a.tag]: n })} />
           );
         })}
       </div>

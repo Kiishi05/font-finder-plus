@@ -2,7 +2,8 @@
 // font names written in it ("Font: Clash Display"). Save them all at once.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LICENSE_LABEL, allGoogleFamilies, googleFamily, googleFontsUrl, licenseBadge } from '../../../shared/catalog';
-import { Bookmark02Icon } from '../../../shared/icons';
+import { Bookmark02Icon, InformationCircleIcon } from '../../../shared/icons';
+import { useIvar } from '../../lib/ivariant';
 import { Block } from '../../components/Block';
 import { SaveFontButton } from '../../components/SaveFontButton';
 import { imageVerdict, type Verdict } from '../../../shared/imagerank';
@@ -230,27 +231,53 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const hiddenCount = blocks.length - shownCount;
   const total = shownCount + inPost.length + loose.length;
 
-  return (
-    <div className="iresults" id="allfonts" hidden={hidden}>
-      <Block title="Fonts in this picture" info="Each line of text is matched on its own, closest first." count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead">
-        <p className="isub">Each line is matched on its own, against free fonts{samePage ? ' and the fonts this page uses' : ''}.</p>
-        {headExtra}
-        <button className="btn sm wide" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
-          <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all'}
-        </button>
-      </Block>
-
-      {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
-      {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
-
+  const variant = useIvar();
+  const saveAllBtn = (
+    <button className="btn wide" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
+      <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all to a collection'}
+    </button>
+  );
+  const foot = (
+    <>
+      {hiddenCount > 0 && !pending && `${hiddenCount} more ${hiddenCount === 1 ? 'bit' : 'bits'} of text could not be read clearly enough to compare, so ${hiddenCount === 1 ? 'it is' : 'they are'} left out. `}
+      Matched on this computer against Google Fonts and Fontshare{samePage ? ' and the fonts this page uses' : ''}. A paid font gets its closest free look-alike, not its name, unless the name is written in the picture.
+    </>
+  );
+  const cards = (
+    <>
+      {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} variant={variant} />)}
+      {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} variant={variant} />)}
       {blocks.map((b, i) => left(i) ? null : (
-        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j)).length} block={b} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => setPick({ ...pick, [i]: f })} onOpen={open} toast={toast} />
+        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j)).length} block={b} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => setPick({ ...pick, [i]: f })} onOpen={open} toast={toast} variant={variant} />
       ))}
+    </>
+  );
 
-      <p className="ifoot">
-        {hiddenCount > 0 && !pending && `${hiddenCount} more ${hiddenCount === 1 ? 'bit' : 'bits'} of text could not be read clearly enough to compare, so ${hiddenCount === 1 ? 'it is' : 'they are'} left out. `}
-        Matched on this computer against Google Fonts and Fontshare{samePage ? ' and the fonts this page uses' : ''}. A paid font gets its closest free look-alike, not its name, unless the name is written in the picture.
-      </p>
+  if (variant === 'b') {
+    // B: every text style as a row in one card; Save all at the end.
+    return (
+      <div className="iresults ivB" id="allfonts" hidden={hidden}>
+        <Block title="Fonts in this picture" info={`Each line of text is matched on its own, against free fonts${samePage ? ' and the fonts this page uses' : ''}.`} count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead" bare>
+          <section className="section iallb">
+            {headExtra}
+            <div className="iblks">{cards}</div>
+            {saveAllBtn}
+          </section>
+        </Block>
+        <p className="ifoot">{foot}</p>
+      </div>
+    );
+  }
+
+  // A: one card per text style, like the best match; the note at the end.
+  return (
+    <div className="iresults ivA" id="allfonts" hidden={hidden}>
+      <Block title="Fonts in this picture" info={`Each line of text is matched on its own, against free fonts${samePage ? ' and the fonts this page uses' : ''}.`} count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead" bare>
+        {headExtra}
+        <div className="iblocksa">{cards}</div>
+      </Block>
+      {saveAllBtn}
+      <section className="section itip ihow"><Icon icon={InformationCircleIcon} size={16} /><p>{foot}</p></section>
     </div>
   );
 }
@@ -340,31 +367,30 @@ const Score = ({ m, letters }: { m: ImageMatch; letters?: number }) => (
 );
 
 /** A font named in the post or the picture, with no text block of its own. */
-function NamedCard({ n, where, onOpen, image, toast }: { n: NamedFont; where: 'post' | 'picture'; onOpen: () => void; image: HTMLCanvasElement; toast: (m: string) => void }) {
+function NamedCard({ n, where, onOpen, image, toast, variant }: { n: NamedFont; where: 'post' | 'picture'; onOpen: () => void; image: HTMLCanvasElement; toast: (m: string) => void; variant: 'a' | 'b' }) {
   const rec = recordForName(n.name);
   const free = n.kind === 'google' ? null : freeFont(n.name);
   const listed = free ? SOURCE_NAME[free.s] : n.kind === 'google' ? 'Google Fonts' : n.known?.by ?? 'a foundry we know';
   return (
-    <section className="section ires named">
+    <section className={variant === 'b' ? 'iblk named' : 'section ires named'}>
       <div className="nmrow"><b>{n.name}</b><Lic name={n.name} /></div>
       <p className="iwhy">
         {n.kind !== 'unknown'
           ? <>Named in the {where}. Listed on {listed}{rec.foundry && rec.foundry !== listed ? `, by ${rec.foundry}` : ''}.</>
           : <>{n.line < 0 ? 'Named in the post next to a link to its font page' : "Possibly the font's name (the biggest text in a post about a typeface)"}, but not confirmed: it is not in {CATALOGUES_CHECKED.join(', ')}. Who made it and its licence are unknown.</>}
       </p>
-      <div className="racts">
+      <div className="iacts">
         <SaveFontButton fontId={rec.id} name={n.name} onSave={() => saveWithImage(rec, image)} toast={toast} />
         <button className="btn sm" onClick={onOpen}>Details</button>
-        <span className="grow" />
         <WhereToGet name={n.name} />
       </div>
     </section>
   );
 }
 
-function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toast }: {
+function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toast, variant }: {
   i: number; block: TextBlock; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
-  picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void;
+  picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void; variant: 'a' | 'b';
 }) {
   const thumb = useMemo(() => crop(image, block.box), [image, block]);
   const m = result?.matches.find((x) => x.family === picked) ?? result?.matches[0] ?? null;
@@ -404,53 +430,75 @@ function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toa
   // The match drawn in its font (a free Google font, once loaded).
   const css = m && !m.onPage && g.ready && (!confirmed || !!googleFamily(subjectFamily)) ? g.css : null;
 
+  const head = result && m ? (
+    <div className="nmrow">
+      <b>{subject}</b>
+      {pageFont ? <span className="gtag">On this page</span> : <Lic name={subjectFamily} />}
+      <span className="grow" />
+      <Score m={m} letters={result.letters} />
+    </div>
+  ) : result && !m && named ? <div className="nmrow"><b>{named.name}</b><Lic name={named.name} /></div> : null;
+  const spec = <div className="ipv isample" dir="auto" style={{ fontFamily: css ?? undefined, fontWeight: m?.bold ? 700 : 400 }} title={m ? `Your text set in ${m.family}` : undefined}>{sample}</div>;
+  const others = result && m && showChips ? result.matches.filter((x) => x.family !== m.family) : [];
+  const acts = result && m && !pageFont ? (
+    <div className="iacts">
+      <SaveFontButton fontId={recordForName(subjectFamily).id} name={subjectFamily} onSave={() => saveWithImage(recordForName(subjectFamily), image)} toast={toast} />
+      <button className="btn sm" onClick={() => onOpen(subjectFamily)}>Details</button>
+      <WhereToGet name={subjectFamily} />
+    </div>
+  ) : null;
+  const alt = aboutName && m && !m.onPage ? (
+    <div className="altacts">
+      <span className="grow">{m.family}</span>
+      <button className="linkbtn" onClick={() => onOpen(m.family)}>Details</button>
+      <SaveFontButton fontId={recordForName(m.family).id} name={m.family} onSave={() => saveWithImage(recordForName(m.family), image)} toast={toast} />
+      <WhereToGet name={m.family} />
+    </div>
+  ) : null;
+
+  if (variant === 'b') {
+    // B: a row: the line from the picture, the font, your text in it, then small actions.
+    return (
+      <div className="iblk blockcard" aria-label={`Text style ${i + 1}`}>
+        <span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span>
+        {head}
+        {!result && <p className="iwhy">Comparing letters…</p>}
+        {result && !m && <p className="iwhy">Too few letters could be cut out to compare.</p>}
+        {result && m && css && spec}
+        {status && <p className="iwhy">{status}</p>}
+        {others.length > 0 && (
+          <p className="ialso">
+            {aboutName ? 'Closest free:' : 'Also close:'}{' '}
+            {others.map((x, k) => <span key={x.family}>{k > 0 && ', '}<button className="linkbtn inl" onClick={() => onPick(x.family)}>{x.family} {x.score}%</button></span>)}
+          </p>
+        )}
+        {alt}
+        {acts}
+      </div>
+    );
+  }
+
+  // A: a card like the best match: your picture, the font, your text in it large, then actions.
   return (
-    <section className="section ires blockcard" aria-label={`Text style ${i + 1}`}>
-      {result && m && (
-        <div className="nmrow">
-          <b>{subject}</b>
-          {pageFont ? <span className="gtag">On this page</span> : <Lic name={subjectFamily} />}
-          <Score m={m} letters={result.letters} />
+    <section className="section ires blockcard ihero" aria-label={`Text style ${i + 1}`}>
+      <div className="ipicstrip"><small>Your picture</small><span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span></div>
+      <div className="ihbody">
+        {head}
+        {!result && <p className="iwhy">Comparing letters…</p>}
+        {result && !m && <p className="iwhy">Too few letters could be cut out to compare. Joined-up script lettering often cannot be split into letters.</p>}
+        {result && m && css && <div className="ispec isample" dir="auto" style={{ fontFamily: css, fontWeight: m.bold ? 700 : 400 }}>{sample}</div>}
+        {status && <p className="iwhy">{status}</p>}
+      </div>
+      {others.length > 0 && m && (
+        <div className="chips" role="radiogroup" aria-label={`Matches for text style ${i + 1}`}>
+          <span className="olbl">{aboutName ? 'Closest free' : 'Also close'}</span>
+          {result!.matches.map((x) => (
+            <button key={x.family} role="radio" aria-checked={x.family === m.family} className={`chip${x.family === m.family ? ' on' : ''}`} onClick={() => onPick(x.family)}>{x.family}<em>{x.score}</em></button>
+          ))}
         </div>
       )}
-      {result && !m && named && <div className="nmrow"><b>{named.name}</b><Lic name={named.name} /></div>}
-      {!result && <p className="iwhy">Comparing letters…</p>}
-      {result && !m && <p className="iwhy">Too few letters could be cut out to compare. Joined-up script lettering often cannot be split into letters.</p>}
-      {status && <p className="iwhy">{status}</p>}
-      <Cmp cut={thumb} label={verdict === 'exact' || confirmed || pageFont ? 'Match' : 'Closest'} sample={sample} css={css} bold={!!m?.bold} family={m?.family ?? ''} />
-      {result && m && showChips && (
-        <div className="others">
-          <div className="chips" role="radiogroup" aria-label={`Matches for text style ${i + 1}`}>
-            <span className="olbl">{aboutName ? 'Closest free' : 'Matches'}</span>
-            {result.matches.map((x) => (
-              <button key={x.family} role="radio" aria-checked={x.family === m.family} className={`chip${x.family === m.family ? ' on' : ''}`} onClick={() => onPick(x.family)}>{x.family}<em>{x.score}</em></button>
-            ))}
-          </div>
-          {/* The card is about the name; the picked look-alike can still be opened, saved or fetched. */}
-          {aboutName && !m.onPage && (
-            <div className="altacts">
-              <span className="grow">{m.family}</span>
-              <button className="linkbtn" onClick={() => onOpen(m.family)}>Details</button>
-              <SaveFontButton fontId={recordForName(m.family).id} name={m.family} onSave={() => saveWithImage(recordForName(m.family), image)} toast={toast} />
-              <WhereToGet name={m.family} />
-            </div>
-          )}
-        </div>
-      )}
-      {result && m && (
-        <div className="racts">
-          {pageFont ? (
-            <span className="inote">Compared with the fonts this page uses</span>
-          ) : (
-            <>
-              <SaveFontButton fontId={recordForName(subjectFamily).id} name={subjectFamily} onSave={() => saveWithImage(recordForName(subjectFamily), image)} toast={toast} />
-              <button className="btn sm" onClick={() => onOpen(subjectFamily)}>Details</button>
-              <span className="grow" />
-              <WhereToGet name={subjectFamily} />
-            </>
-          )}
-        </div>
-      )}
+      {alt}
+      {pageFont ? <span className="inote">Compared with the fonts this page uses</span> : acts}
     </section>
   );
 }

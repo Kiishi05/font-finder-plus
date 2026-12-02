@@ -23,12 +23,13 @@ export function SecLabel({ title, info, open, onToggle, count }: { title: string
 }
 
 /** A label and its card. The card folds away from the label. */
-export function Block({ id, title, info, count, className, children }: { id?: string; title: string; info?: string; count?: ReactNode; className?: string; children: ReactNode }) {
+/** `bare`: the children are cards of their own, so no card is drawn around them. */
+export function Block({ id, title, info, count, className, children, bare }: { id?: string; title: string; info?: string; count?: ReactNode; className?: string; children: ReactNode; bare?: boolean }) {
   const [open, setOpen] = useState(true);
   return (
     <div className="block" id={id}>
       <SecLabel title={title} info={info} open={open} onToggle={() => setOpen(!open)} count={count} />
-      {open && <section className={`section${className ? ` ${className}` : ''}`}>{children}</section>}
+      {open && (bare ? <div className={`blockbody${className ? ` ${className}` : ''}`}>{children}</div> : <section className={`section${className ? ` ${className}` : ''}`}>{children}</section>)}
     </div>
   );
 }

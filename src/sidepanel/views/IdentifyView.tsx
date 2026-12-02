@@ -7,11 +7,12 @@ import { ensureRecord, pageFontFiles } from '../lib/imagefonts';
 import { knownFont } from '../../shared/licences';
 import { findFontNames, namesFromContext } from '../lib/fontnames';
 import { splitSamples } from '../lib/segments';
-import { AllFonts, Cmp, Lic, WhereToGet, blocksFor, cutOut, type BlockSummary } from './identify/AllFonts';
+import { AllFonts, Lic, WhereToGet, blocksFor, cutOut, type BlockSummary } from './identify/AllFonts';
 import { imageVerdict } from '../../shared/imagerank';
 import {
   Alert02Icon,
   ArrowDown01Icon,
+  ArrowRight01Icon,
   ContrastIcon,
   Delete02Icon,
   ImageNotFound01Icon,
@@ -35,6 +36,7 @@ import { bestFileUrl, fontId, recordFromUsage } from '../../shared/records';
 import { usePreviewFamily } from '../lib/preview';
 import { Icon } from '../components/Icon';
 import { Block } from '../components/Block';
+import { BarSlider } from '../components/BarSlider';
 import { canvasBlob } from '../lib/cards';
 import { trySwap, undoSwap, useGoogleFontReady, useSwaps } from '../lib/google';
 import { heicToCanvas, isHeic } from '../lib/heic';
@@ -43,6 +45,7 @@ import { INDEX_COUNT, matchGlyphs, type ImageMatch } from '../lib/matcher';
 import { useMissing } from '../lib/missing';
 import { recognize, type OcrLine } from '../lib/ocr';
 import { usePageScan, type TabState } from '../lib/hooks';
+import { useIvar } from '../lib/ivariant';
 
 /** A request from the right-click menu (an image's address) or the hover card (a picture's area). */
 export interface IdentifyRequest {
@@ -518,20 +521,22 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       )}
 
       {source && showEditor && stage === 'picture' && busy === 'reading' && (
-        <section className="section iline ireading" aria-live="polite">
-          <div className="sechead"><h2>Reading the text</h2><span className="pctnum">{Math.round(progress * 100)}%</span></div>
-          <div className="ibar"><i style={{ transform: `scaleX(${progress})` }} /></div>
-          <p className="sub">Read on this computer. Nothing is uploaded.</p>
+        <section className="section ireading" aria-live="polite">
+          <div className="iht2">
+            <h2>Reading the text</h2>
+            <p>Read on this computer. Nothing is uploaded.</p>
+          </div>
+          <div className="ibarrow">
+            <div className="ibar"><i style={{ transform: `scaleX(${progress})` }} /></div>
+            <span className="pctnum">{Math.round(progress * 100)}%</span>
+          </div>
         </section>
       )}
 
       {noText && showEditor && stage === 'picture' && (
-        <section className="section inotext">
-          <div className="iht">
-            <h2>No text found</h2>
-            <p>Font Finder Plus needs a few clear letters. Crop closer to the words, turn up the contrast if the text is faint, or use Invert for light text on dark. It reads the picture again after each change.</p>
-          </div>
-        </section>
+        <TipCard className="inotext">
+          <b>No text found.</b> Crop closer to the words, or try Contrast or Invert. It reads again after each change.
+        </TipCard>
       )}
 
       {lines && lines.length > 0 && showEditor && stage === 'picture' && busy !== 'reading' && (
@@ -577,42 +582,56 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
 function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect: boolean; busy: boolean; onSelect: () => void; onUpload: () => void; onFile: (f: File) => void }) {
   const [over, setOver] = useState(false);
   return (
-    <Block title="Find the font in a picture" info="Use a screenshot, logo or poster. Pictures are read on this computer and never uploaded." className="istart">
-      <p className="isub">A screenshot, logo or poster. It's read on this computer. Nothing is uploaded.</p>
-      <button
-        className={`idrop${over ? ' over' : ''}`}
-        onClick={onUpload}
-        disabled={busy}
-        aria-label="Drop a picture here, paste one, or click to choose a file"
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/') || isHeic(x)) ?? e.dataTransfer.files[0];
-          if (f) onFile(f);
-        }}
-      >
-        <span className="dicon"><Icon icon={ImageUploadIcon} size={20} /></span>
-        <b>Drop a picture here</b>
-        <span className="dsub">or paste it <kbd>{IS_MAC ? 'Cmd' : 'Ctrl'}</kbd><kbd>V</kbd></span>
-      </button>
-      <div className="irow2">
-        <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Font Finder Plus icon on the page first'}>
-          <Icon icon={ScanImageIcon} size={16} />Select an area
+    <div className="istartwrap">
+      <section className="section istart">
+        <div className="iht2">
+          <h2>Find the font in a picture</h2>
+          <p>A screenshot, logo or poster. It's read on this computer. Nothing is uploaded.</p>
+        </div>
+        <button
+          className={`idrop${over ? ' over' : ''}`}
+          onClick={onUpload}
+          disabled={busy}
+          aria-label="Drop a picture here, paste one, or click to choose a file"
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/') || isHeic(x)) ?? e.dataTransfer.files[0];
+            if (f) onFile(f);
+          }}
+        >
+          <Icon icon={ImageUploadIcon} size={16} className="dicon" />
+          <span className="dtext">
+            <b>Drop a picture here</b>
+            <span className="dsub">or paste it <kbd>{IS_MAC ? 'Cmd' : 'Ctrl'}</kbd><kbd>V</kbd></span>
+          </span>
         </button>
-        <button className="btn" onClick={onUpload} disabled={busy}>
-          <Icon icon={ImgFileIcon} size={16} />Choose a file
-        </button>
-      </div>
-      <p className="ihint">
-        <Icon icon={InformationCircleIcon} size={16} />
-        <span>
-          On any page, right-click a picture and choose <b>Identify the font in this image</b>.
-          {!canSelect && ' To select an area, first click the Font Finder Plus icon on the page.'}
-        </span>
-      </p>
-    </Block>
+        <div className="irow2">
+          <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Font Finder Plus icon on the page first'}>
+            <Icon icon={ScanImageIcon} size={16} />Select an area
+          </button>
+          <button className="btn" onClick={onUpload} disabled={busy}>
+            <Icon icon={ImgFileIcon} size={16} />Choose a file
+          </button>
+        </div>
+      </section>
+      <TipCard>
+        On any page, right-click a picture and choose Identify the font in this image.
+        {!canSelect && ' To select an area, first click the Font Finder Plus icon on the page.'}
+      </TipCard>
+    </div>
+  );
+}
+
+/** A quiet card: an info icon and a sentence or two. */
+function TipCard({ children, className = '', role }: { children: React.ReactNode; className?: string; role?: string }) {
+  return (
+    <section className={`section itip ${className}`} role={role}>
+      <Icon icon={InformationCircleIcon} size={16} />
+      <p>{children}</p>
+    </section>
   );
 }
 
@@ -656,12 +675,36 @@ function Preview({ canvas }: { canvas: HTMLCanvasElement }) {
   return <div className="istage"><canvas ref={ref} className="prepared" aria-label="The picture, as it is read" /></div>;
 }
 
+type Box = { x: number; y: number; w: number; h: number };
+type CropMode = 'move' | 'new' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'se' | 'sw';
+const CROP_HANDLES: CropMode[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+const HANDLE_NAME: Record<string, string> = { nw: 'Top left corner', n: 'Top edge', ne: 'Top right corner', e: 'Right edge', se: 'Bottom right corner', s: 'Bottom edge', sw: 'Bottom left corner', w: 'Left edge' };
+
+/** Resize or move a crop box, kept inside the picture and at least `min` across. */
+function dragBox(b: Box, mode: CropMode, dx: number, dy: number, W: number, H: number, min: number): Box {
+  let { x, y, w, h } = b;
+  if (mode === 'move') {
+    x = Math.max(0, Math.min(W - w, x + dx));
+    y = Math.max(0, Math.min(H - h, y + dy));
+    return { x, y, w, h };
+  }
+  let x1 = x + w, y1 = y + h;
+  if (mode.includes('w')) x = Math.max(0, Math.min(x1 - min, x + dx));
+  if (mode.includes('e')) x1 = Math.min(W, Math.max(x + min, x1 + dx));
+  if (mode.includes('n')) y = Math.max(0, Math.min(y1 - min, y + dy));
+  if (mode.includes('s')) y1 = Math.min(H, Math.max(y + min, y1 + dy));
+  return { x, y, w: x1 - x, h: y1 - y };
+}
+
 function EditStage({ source, geo, edit, setEdit, tool }: { source: Source; geo: HTMLCanvasElement; edit: Edit; setEdit: (e: Edit) => void; tool: 'crop' | 'perspective' }) {
   const view = tool === 'perspective' ? source.canvas : geo;
   const ref = useRef<HTMLCanvasElement>(null);
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const [live, setLive] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const full: Box = { x: 0, y: 0, w: view.width, h: view.height };
+  // Crop like Photos: a frame over the whole picture, with corners and edges to drag and a grid while dragging.
+  const [box, setBox] = useState<Box>(edit.crop ?? full);
+  const [drag, setDrag] = useState<{ mode: CropMode; x: number; y: number; from: Box } | null>(null);
   const [handle, setHandle] = useState<number | null>(null);
+  useEffect(() => setBox(edit.crop ?? { x: 0, y: 0, w: view.width, h: view.height }), [edit.crop, view]);
 
   useEffect(() => {
     const c = ref.current;
@@ -675,23 +718,36 @@ function EditStage({ source, geo, edit, setEdit, tool }: { source: Source; geo: 
     const r = ref.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * view.width, y: ((e.clientY - r.top) / r.height) * view.height };
   };
+  const minSide = Math.max(8, Math.min(view.width, view.height) * 0.06);
+  const startCrop = (mode: CropMode) => (e: React.PointerEvent) => {
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const p = toImage(e);
+    setDrag({ mode, ...p, from: mode === 'new' ? { x: p.x, y: p.y, w: 0, h: 0 } : box });
+  };
+  const commit = (b: Box) => {
+    const isFull = b.x < 1 && b.y < 1 && b.w > view.width - 2 && b.h > view.height - 2;
+    setEdit({ ...edit, crop: isFull ? null : b });
+  };
   const corners: [number, number][] = edit.perspective ?? [[0, 0], [source.canvas.width, 0], [source.canvas.width, source.canvas.height], [0, source.canvas.height]];
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
-  const crop = live ?? edit.crop;
 
   return (
     <div className="istage editing">
       <div
-        className="editbox"
+        className={`editbox${tool === 'crop' ? ' cropping' : ''}${drag ? ' dragging' : ''}`}
         onPointerDown={(e) => {
           if (tool !== 'crop') return;
-          (e.target as Element).setPointerCapture?.(e.pointerId);
-          setDrag(toImage(e));
+          // Outside the frame: draw a new one from here.
+          startCrop('new')(e);
         }}
         onPointerMove={(e) => {
           if (tool === 'crop' && drag) {
             const p = toImage(e);
-            setLive({ x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) });
+            if (drag.mode === 'new') {
+              const x = Math.max(0, Math.min(drag.x, p.x)), y = Math.max(0, Math.min(drag.y, p.y));
+              setBox({ x, y, w: Math.min(view.width, Math.max(drag.x, p.x)) - x, h: Math.min(view.height, Math.max(drag.y, p.y)) - y });
+            } else setBox(dragBox(drag.from, drag.mode, p.x - drag.x, p.y - drag.y, view.width, view.height, minSide));
           }
           if (tool === 'perspective' && handle != null) {
             const p = toImage(e);
@@ -701,16 +757,21 @@ function EditStage({ source, geo, edit, setEdit, tool }: { source: Source; geo: 
         }}
         onPointerUp={() => {
           if (tool === 'crop' && drag) {
-            if (live && live.w > 6 && live.h > 6) setEdit({ ...edit, crop: live });
+            if (drag.mode !== 'new' || (box.w > minSide && box.h > minSide)) commit(box);
+            else setBox(edit.crop ?? full);
             setDrag(null);
-            setLive(null);
           }
           setHandle(null);
         }}
       >
-        <canvas ref={ref} aria-label={tool === 'crop' ? 'Drag over the text to crop the picture' : 'Drag the corners to flatten the picture'} />
-        {tool === 'crop' && crop && (
-          <div className="cropbox" style={{ left: pct(crop.x, view.width), top: pct(crop.y, view.height), width: pct(crop.w, view.width), height: pct(crop.h, view.height) }} />
+        <canvas ref={ref} aria-label={tool === 'crop' ? 'Drag the corners or edges of the frame to crop the picture' : 'Drag the corners to flatten the picture'} />
+        {tool === 'crop' && (
+          <div className="cropbox" style={{ left: pct(box.x, view.width), top: pct(box.y, view.height), width: pct(box.w, view.width), height: pct(box.h, view.height) }} onPointerDown={startCrop('move')}>
+            <i className="cgrid v1" /><i className="cgrid v2" /><i className="cgrid h1" /><i className="cgrid h2" />
+            {CROP_HANDLES.map((h) => (
+              <span key={h} className={`ch ${h}`} role="slider" aria-label={HANDLE_NAME[h]} aria-valuenow={Math.round(h.includes('w') ? box.x : h.includes('e') ? box.x + box.w : h.includes('n') ? box.y : box.y + box.h)} onPointerDown={startCrop(h)} />
+            ))}
+          </div>
         )}
         {tool === 'perspective' && (
           <>
@@ -751,7 +812,7 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
       </div>
       {(tool || autoInverted) && (
         <div className="ehint">
-          {tool === 'crop' && <p>{edit.crop ? 'Drag again to change the crop.' : 'Drag over the text you want. A tight crop gives better matches.'}</p>}
+          {tool === 'crop' && <p>Drag the corners or edges in to the text you want. Drag inside the frame to move it. A tight crop gives better matches.</p>}
           {tool === 'perspective' && <p>Drag the four corners onto the corners of a slanted sign or page to flatten it.</p>}
           {!tool && autoInverted && <p>Invert is on because the picture looks like light text on a dark background.</p>}
           {tool === 'crop' && edit.crop && <button className="linkbtn" onClick={() => setEdit({ ...edit, crop: null })}>Clear crop</button>}
@@ -768,15 +829,8 @@ function AdjustCard({ edit, setEdit, tool, setTool, source, changed, autoInverte
   );
 }
 
-function Slider({ icon, label, value, min, max, step, shown, onChange }: { icon: unknown; label: string; value: number; min: number; max: number; step: number; shown: string; onChange: (v: number) => void }) {
-  return (
-    <label className="isl">
-      <Icon icon={icon} size={16} />
-      <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
-      <span className="val">{shown}</span>
-    </label>
-  );
+function Slider({ label, value, min, max, step, shown, onChange }: { icon?: unknown; label: string; value: number; min: number; max: number; step: number; shown: string; onChange: (v: number) => void }) {
+  return <BarSlider className="isl" name={label} value={value} min={min} max={max} step={step} shown={shown} label={label} onChange={onChange} />;
 }
 
 // ------------------------------------------------------------- text found
@@ -803,12 +857,12 @@ function TextFound({ lines, chosen, onToggle, tiles, corrections, onCorrect, sev
       </div>
       {tiles.length > 0 && (
         <div className={`iletters${letters ? ' open' : ''}`}>
-          <button className="ifold" aria-expanded={letters} onClick={() => setLetters(!letters)}>
-            <span>
+          <button className="btn wide ifold" aria-expanded={letters} onClick={() => setLetters(!letters)}>
+            <span className="grow">
               <b>Check the letters</b>
               <small>{unsure ? `${plural(unsure, 'letter was', 'letters were')} hard to read. Fix any that are wrong.` : 'Fix any that were read wrongly.'}</small>
             </span>
-            <Icon icon={ArrowDown01Icon} size={16} className="chev" />
+            <Icon icon={letters ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
           </button>
           {letters && (
             <>
@@ -836,6 +890,8 @@ function TextFound({ lines, chosen, onToggle, tiles, corrections, onCorrect, sev
 // ------------------------------------------------------------- results (one text style)
 
 function Results({ matches, usedLetters, text, lines, image, scan, tabId, toast, onOpenFontId }: { matches: ImageMatch[]; usedLetters: number; text: string; lines: OcrLine[]; image: HTMLCanvasElement; scan: PageScan | null; tabId: number | null; toast: (m: string) => void; onOpenFontId: (id: string) => void }) {
+  const variant = useIvar();
+  const [pick, setPick] = useState(0);
   const verdict = imageVerdict(matches.map((m) => m.score), usedLetters);
   const top = matches[0] ?? null;
   const close = matches.length > 2 && (matches[0]?.score ?? 0) - matches[2].score <= 3;
@@ -852,19 +908,54 @@ function Results({ matches, usedLetters, text, lines, image, scan, tabId, toast,
   if (verdict === 'exact' && top) say = `Likely ${top.family}: its letters match very closely.${top.onPage && topUsage ? ` It is a font this page uses${topKnown ? `, sold by ${topKnown.by}` : ''}.` : ''}`;
   else if (verdict === 'close') say = 'No free font is a clear match. It may be one of these, or a paid font that looks like them.';
   else say = `${usedLetters < 4 ? `Only ${plural(usedLetters, 'letter was', 'letters were')} compared. ` : 'No free font matches closely, so it is probably paid or made for this design. '}Crop tightly around one line, straighten it, and fix letters read wrongly.`;
+  if (close && verdict !== 'unlikely') say += ' Several are almost the same: compare a, g, R and y.';
+  const how = `Compared letter by letter on this computer with ${INDEX_COUNT.toLocaleString()} free Google Fonts families${onPage ? ' and the fonts this page uses' : ''}. A paid font that is not on this page gets its closest free look-alikes, not its own name.`;
+  const shared = { matches, verdict, text, image, scan, tabId, toast, onOpenFontId };
+  const list = matches.slice(0, 6);
+
+  if (variant === 'b') {
+    // B: one card, the picture on top, every match in a list; the chosen one opens.
+    return (
+      <div className="iresults ivB">
+        <Block title="Fonts in this picture" info="Free fonts whose letters match the picture, closest first. Pick one to see it closer." count={plural(list.length, 'match', 'matches')} className="ireshead" bare>
+          <section className="section ires ilistb">
+            {cut && <PicStrip cut={cut} />}
+            <p className="iwhy">{say}{topKnown && <> <a className="linkbtn inl" href={topKnown.url} target="_blank" rel="noreferrer">{topKnown.licence === 'commercial' ? `Buy from ${topKnown.by}` : `Get it from ${topKnown.by}`}</a></>}</p>
+            <div className="iopts" role="radiogroup" aria-label="Matches">
+              {list.map((m, j) => <MatchOption key={m.family + j} n={j + 1} pick={j} open={j === pick} onOpen={() => setPick(j)} {...shared} />)}
+            </div>
+          </section>
+        </Block>
+        <p className="ifoot">{how}</p>
+      </div>
+    );
+  }
+
+  // A: the best (or chosen) match large, the others in a list below.
+  const others = list.map((m, j) => ({ m, j })).filter(({ j }) => j !== pick);
   return (
-    <div className="iresults">
-      <Block title="Fonts in this picture" info="Free fonts whose letters match the picture, closest first." count="1 style" className="ireshead">
-          <p className="isub">
-            {say}
-            {close && verdict !== 'unlikely' ? ' Several are almost the same: compare a, g, R and y.' : ''}
-            {topKnown && <> <a className="linkbtn inl" href={topKnown.url} target="_blank" rel="noreferrer">{topKnown.licence === 'commercial' ? `Buy from ${topKnown.by}` : `Get it from ${topKnown.by}`}</a></>}
-          </p>
+    <div className="iresults ivA">
+      <Block title={pick === 0 ? 'Best match' : 'Chosen match'} info="The free font whose letters match the picture most closely." className="ireshead" bare>
+        <MatchHero key={pick} pick={pick} cut={cut} {...shared} />
       </Block>
-      <LineCard matches={matches} verdict={verdict} text={text} cut={cut} image={image} scan={scan} tabId={tabId} toast={toast} onOpenFontId={onOpenFontId} />
-      <p className="ifoot">
-        Compared letter by letter on this computer with {INDEX_COUNT.toLocaleString()} free Google Fonts families{onPage ? ' and the fonts this page uses' : ''}. A paid font that is not on this page gets its closest free look-alikes, not its own name.
-      </p>
+      {others.length > 0 && (
+        <Block title="Other matches" info="Other free fonts close to the picture. Pick one to see it larger." count={plural(others.length, 'font')} className="iothers" bare>
+          <section className="section ilista">
+            {others.map(({ m, j }) => <MatchRowA key={m.family + j} m={m} text={text} onPick={() => setPick(j)} />)}
+          </section>
+        </Block>
+      )}
+      <TipCard className="ihow">{say} {how}</TipCard>
+    </div>
+  );
+}
+
+/** The chosen lines cut out of the picture, on their own background. */
+function PicStrip({ cut }: { cut: { url: string; bg: string } }) {
+  return (
+    <div className="ipicstrip">
+      <small>Your picture</small>
+      <span className="from" style={{ background: cut.bg }}><img src={cut.url} alt="The lines from your picture" /></span>
     </div>
   );
 }
@@ -875,12 +966,10 @@ function liveTarget(scan: PageScan | null): PageFontUsage | null {
   return [...fonts].sort((a, b) => (b.roles.heading ?? 0) - (a.roles.heading ?? 0) || b.elementCount - a.elementCount)[0] ?? null;
 }
 
-/** The text style's card: the picked match, the line compared with it, the other matches, then actions. */
-function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOpenFontId }: {
-  matches: ImageMatch[]; verdict: ReturnType<typeof imageVerdict>; text: string; cut: ReturnType<typeof cutOut> | null;
-  image: HTMLCanvasElement; scan: PageScan | null; tabId: number | null; toast: (msg: string) => void; onOpenFontId: (id: string) => void;
-}) {
-  const [pick, setPick] = useState(0);
+interface MatchProps { matches: ImageMatch[]; pick: number; verdict: ReturnType<typeof imageVerdict>; text: string; image: HTMLCanvasElement; scan: PageScan | null; tabId: number | null; toast: (msg: string) => void; onOpenFontId: (id: string) => void }
+
+/** Everything about one match: its font for drawing, what it is, trying it on the page, saving it. */
+function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: MatchProps) {
   const m = matches[pick] ?? matches[0];
   const usage = m.onPage ? scan?.fonts.find((f) => (f.displayName || f.family) === m.family) ?? null : null;
   const target = !m.onPage ? liveTarget(scan) : null;
@@ -925,38 +1014,86 @@ function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOp
       : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably paid or made for this design.'
         : pick === 0 ? 'Closest free font by its letters.' : 'Another close free font.';
   const coverage = !ready ? '' : missing.length ? ` Missing ${missing.length} of your letters (${missing.slice(0, 6).map((c) => `“${c}”`).join(' ')}).` : ' Has every letter of your text.';
+  return { m, usage, target, live, trying, tryLive, css: ready ? css : null, sample, id, save, why: why + coverage };
+}
+
+function MatchBadge({ m, usage }: { m: ImageMatch; usage: PageFontUsage | null }) {
+  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : <Lic name={m.family} />;
+}
+
+/** Try on page, then Save, Details and where to get it. */
+function MatchActions({ x, onOpenFontId, toast }: { x: ReturnType<typeof useMatch>; onOpenFontId: (id: string) => void; toast: (m: string) => void }) {
+  const { m, target, live, trying, tryLive, id, save } = x;
   return (
-    <section className="section ires match">
-      <div className="nmrow">
-        <b>{m.family}{m.bold ? ' Bold' : ''}</b>
-        {m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : <Lic name={m.family} />}
-        <span className="grow" />
-        <span className="pct" title={m.reason}>{m.score}% match</span>
-      </div>
-      <p className="iwhy">{why}{coverage}</p>
-      <Cmp cut={cut} label={likely || m.onPage ? 'Match' : 'Closest'} sample={sample} css={ready ? css : null} bold={m.bold} family={m.family} />
-      {target && tabId != null && (
-        <div className="ilive">
-          <button className={`btn sm wide${live ? ' primary' : ''}`} aria-pressed={live} onClick={tryLive} disabled={trying} title={`Shows ${m.family} on the page in place of ${target.displayName || target.family}`}>
-            <Icon icon={Target02Icon} size={16} />{trying ? 'Loading…' : live ? 'Showing on page' : 'Try on page'}
-          </button>
-          <span>{live ? `In place of ${target.displayName || target.family}. Click again to undo.` : `Shows it in place of ${target.displayName || target.family}`}</span>
-        </div>
+    <>
+      {target && (
+        <button className={`btn wide itry${live ? ' primary' : ''}`} aria-pressed={live} onClick={tryLive} disabled={trying} title={`Shows ${m.family} on the page in place of ${target.displayName || target.family}`}>
+          <Icon icon={Target02Icon} size={16} />{trying ? 'Loading…' : live ? 'Showing on page' : 'Try on page'}
+        </button>
       )}
-      {matches.length > 1 && (
-        <div className="chips" role="radiogroup" aria-label="Matches">
-          <span className="olbl">Matches</span>
-          {matches.slice(0, 6).map((x, j) => (
-            <button key={x.family + j} role="radio" aria-checked={j === pick} className={`chip pchip${j === pick ? ' on' : ''}`} onClick={() => setPick(j)}>{x.family}<em>{x.score}</em></button>
-          ))}
-        </div>
-      )}
-      <div className="racts">
+      <div className="iacts">
         <SaveFontButton fontId={id} name={m.family} onSave={save} toast={toast} />
         {!m.onPage && <button className="btn sm" onClick={async () => onOpenFontId(await ensureRecord(m.family))}>Details</button>}
         {!m.onPage && <WhereToGet name={m.family} />}
       </div>
+    </>
+  );
+}
+
+/** A: the match, large: your picture, the font drawn big, one sentence, then actions. */
+function MatchHero(p: MatchProps & { cut: ReturnType<typeof cutOut> | null }) {
+  const x = useMatch(p);
+  return (
+    <section className="section ires ihero match">
+      {p.cut && <PicStrip cut={p.cut} />}
+      <div className="ihbody">
+        <div className="nmrow">
+          <b>{x.m.family}{x.m.bold ? ' Bold' : ''}</b>
+          <MatchBadge m={x.m} usage={x.usage} />
+          <span className="grow" />
+          <span className="pct" title={x.m.reason}>{x.m.score}% match</span>
+        </div>
+        <div className="ispec isample" dir="auto" style={{ fontFamily: x.css ?? undefined, fontWeight: x.m.bold ? 700 : 400 }}>{x.sample}</div>
+        <p className="iwhy">{x.why}</p>
+      </div>
+      <MatchActions x={x} onOpenFontId={p.onOpenFontId} toast={p.toast} />
     </section>
+  );
+}
+
+/** A: another match, as a row: its name, licence and score, and your text drawn in it. */
+function MatchRowA({ m, text, onPick }: { m: ImageMatch; text: string; onPick: () => void }) {
+  const g = useGoogleFontReady(m.onPage ? null : m.family);
+  return (
+    <button className="irowa" onClick={onPick} aria-label={`See ${m.family}`}>
+      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
+      <span className="ipv" dir="auto" style={{ fontFamily: g.ready ? g.css : undefined, fontWeight: m.bold ? 700 : 400 }}>{text.trim() || m.family}</span>
+    </button>
+  );
+}
+
+/** B: a match in the list. The chosen one opens with its sentence and actions. */
+function MatchOption(p: MatchProps & { n: number; open: boolean; onOpen: () => void }) {
+  const x = useMatch(p);
+  return (
+    <div className={`iopt${p.open ? ' open match' : ''}`}>
+      <button className="iopthead" role="radio" aria-checked={p.open} onClick={p.onOpen}>
+        <span className="nmrow">
+          <span className="n">{String(p.n).padStart(2, '0')}</span>
+          <b>{x.m.family}{x.m.bold ? ' Bold' : ''}</b>
+          <MatchBadge m={x.m} usage={x.usage} />
+          <span className="grow" />
+          <span className="pct" title={x.m.reason}>{x.m.score}%</span>
+        </span>
+        <span className="ipv isample" dir="auto" style={{ fontFamily: x.css ?? undefined, fontWeight: x.m.bold ? 700 : 400 }}>{x.sample}</span>
+      </button>
+      {p.open && (
+        <div className="ioptbody">
+          <p className="iwhy">{x.why}</p>
+          <MatchActions x={x} onOpenFontId={p.onOpenFontId} toast={p.toast} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -964,40 +1101,66 @@ function LineCard({ matches, verdict, text, cut, image, scan, tabId, toast, onOp
 
 /** Fonts of the real text inside the selected area, read exactly from the page. */
 function ExactFonts({ exact, scan, tabId, onOpenFont, showEditor, onShowEditor }: { exact: Exact; scan: PageScan | null; tabId: number | null; onOpenFont: Props['onOpenFont']; showEditor: boolean; onShowEditor: () => void }) {
+  const variant = useIvar();
+  const note = (
+    <>
+      This area has real text, so its fonts are read exactly from the page. No guessing needed.
+      {exact.pictures > 0 && ` It also has ${exact.pictures === 1 ? 'a picture' : `${exact.pictures} pictures`} (images or drawings), which are matched below.`}
+    </>
+  );
   return (
-    <Block title="Fonts in this area" info="This area has real text, so its fonts are read exactly from the page." count={plural(exact.fonts.length, 'font')} className="iexact">
-        <p className="isub">
-          This area has real text, so its fonts are read exactly from the page. No guessing needed.
-          {exact.pictures > 0 && ` It also has ${exact.pictures === 1 ? 'a picture' : `${exact.pictures} pictures`} (images or drawings), which are matched below.`}
-        </p>
-      <div className="ilist">
-        {exact.fonts.map((f) => {
-          const usage = scan?.fonts.find((u) => u.key === f.key) ?? null;
-          const badge = licenseBadge(f.licenseType as LicenseType);
-          return (
-            <div key={f.key} className="match">
-              <div className="nmrow">
-                <b>{f.name}</b>
-                <span className={`lic ${badge.tone}`}><i />{badge.text}</span>
-              </div>
-              <span className="inote" style={{ overflowWrap: 'anywhere' }}>“{f.sample}”</span>
-              {usage && (
-                <div className="exacts">
-                  <button className="btn sm" onClick={() => onOpenFont(usage, fontId(usage.family, usage.source))}>Details</button>
-                  {tabId != null && <button className="btn sm" onClick={() => sendToTab(tabId, { type: 'ffp:highlight', key: f.key, label: f.name })}><Icon icon={Target02Icon} size={16} />Show on page</button>}
-                </div>
-              )}
-            </div>
-          );
-        })}
+    <>
+      <Block title="Fonts in this area" info="This area has real text, so its fonts are read exactly from the page." count={plural(exact.fonts.length, 'font')} className={`iexact iv${variant.toUpperCase()}`} bare>
+        <section className={`section ${variant === 'b' ? 'iexb' : 'iexa'}`}>
+          {exact.fonts.map((f) => <ExactRow key={f.key} f={f} usage={scan?.fonts.find((u) => u.key === f.key) ?? null} tabId={tabId} onOpenFont={onOpenFont} variant={variant} />)}
+        </section>
+      </Block>
+      <section className="section itip iexnote">
+        <Icon icon={InformationCircleIcon} size={16} />
+        <div className="itipcol">
+          <p>{note}</p>
+          {!showEditor && <button className="btn sm" onClick={onShowEditor}><Icon icon={ScanImageIcon} size={16} />Match it as a picture instead</button>}
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** One font in the area: its name and licence, the text drawn in it, and Details and Show on page. */
+function ExactRow({ f, usage, tabId, onOpenFont, variant }: { f: Exact['fonts'][number]; usage: PageFontUsage | null; tabId: number | null; onOpenFont: Props['onOpenFont']; variant: 'a' | 'b' }) {
+  const badge = licenseBadge(f.licenseType as LicenseType);
+  const pv = usePreviewFamily(usage, tabId);
+  const css = pv.ready && !pv.failed ? pv.css : undefined;
+  const show = () => tabId != null && sendToTab(tabId, { type: 'ffp:highlight', key: f.key, label: f.name });
+  const open = () => usage && onOpenFont(usage, fontId(usage.family, usage.source));
+  if (variant === 'b') {
+    return (
+      <div className="match iexrow">
+        <div className="nmrow">
+          <b>{f.name}</b>
+          <span className={`lic ${badge.tone}`}><i />{badge.text}</span>
+          <span className="grow" />
+          {usage && tabId != null && <button className="iconbtn sm tip" data-tip="Show on page" aria-label="Show on page" onClick={show}><Icon icon={Target02Icon} size={16} /></button>}
+          {usage && <button className="iconbtn sm tip" data-tip="Details" aria-label={`Details for ${f.name}`} onClick={open}><Icon icon={ArrowRight01Icon} size={16} /></button>}
+        </div>
+        <span className="ipv" dir="auto" style={{ fontFamily: css }} title={`“${f.sample}”`}>{f.sample}</span>
       </div>
-      {!showEditor && (
-        <div className="iask">
-          <span className="grow">Want to compare it as a picture instead?</span>
-          <button className="btn sm" onClick={onShowEditor}>Match it as a picture</button>
+    );
+  }
+  return (
+    <div className="match iexcard">
+      <div className="nmrow">
+        <b>{f.name}</b>
+        <span className={`lic ${badge.tone}`}><i />{badge.text}</span>
+      </div>
+      <span className="ispec" dir="auto" style={{ fontFamily: css }}>{f.sample}</span>
+      {usage && (
+        <div className="iacts">
+          <button className="btn sm" onClick={open}>Details</button>
+          {tabId != null && <button className="btn sm" onClick={show}><Icon icon={Target02Icon} size={16} />Show on page</button>}
         </div>
       )}
-    </Block>
+    </div>
   );
 }
 

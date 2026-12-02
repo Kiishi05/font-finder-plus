@@ -717,8 +717,8 @@ try {
   check('letters are shown to check and correct', (await panel.locator('.tile').count()) >= 10);
   await panel.locator('button', { hasText: 'Find the fonts' }).click();
   await panel.waitForSelector('.ires.match', { timeout: 60000 }).catch(() => {});
-  // The card shows the picked match; the other matches are its chips.
-  const found = await panel.evaluate(() => [...document.querySelectorAll('.ires.match .chip')].map((c) => c.firstChild.textContent));
+  // The best match first, then the other matches.
+  const found = await panel.evaluate(() => [...document.querySelectorAll('.iresults .nmrow b')].map((c) => c.textContent));
   check('the font in the image is among the closest matches', found.slice(0, 3).some((f) => /Fraunces/.test(f)), found.slice(0, 5).join(', '));
   await panel.waitForFunction(() => /Has every letter|Missing \d+/.test(document.querySelector('.match')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
   // The licence is the badge's tooltip.
@@ -801,12 +801,8 @@ try {
   await lineMode();
   await panel.locator('button', { hasText: 'Find the fonts' }).click();
   await panel.waitForSelector('.ires.match', { timeout: 60000 }).catch(() => {});
-  // Each of the top three matches in turn (the chips switch the card between them).
-  const picMatches = [];
-  for (let k = 0; k < 3 && k < (await panel.locator('.ires.match .chip').count()); k++) {
-    await panel.locator('.ires.match .chip').nth(k).click();
-    picMatches.push(await panel.evaluate(() => { const m = document.querySelector('.ires.match'); return m.querySelector('.nmrow b').textContent + (/On this page/.test(m.textContent) ? ' (on page)' : ''); }));
-  }
+  // The top three matches (the best match, then the others).
+  const picMatches = (await panel.evaluate(() => [...document.querySelectorAll('.iresults .nmrow')].map((r) => r.querySelector('b').textContent + (/On this page/.test(r.textContent) ? ' (on page)' : '')))).slice(0, 3);
   check('a picture in a font the page uses is matched to that font', picMatches.some((m) => /Demo.*on page/.test(m)), picMatches.join(', '));
   await useAnother();
 

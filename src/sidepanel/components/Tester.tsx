@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown01Icon, ArrowReloadHorizontalIcon, ContrastIcon, LanguageSquareIcon, MoreHorizontalIcon, PencilEdit01Icon, TextAlignCenterIcon, TextAlignLeftIcon, Tick02Icon } from '../../shared/icons';
 import { LANGUAGE_SAMPLES, languageSample } from '../lib/samples';
+import { BarSlider } from './BarSlider';
 import { Icon } from './Icon';
 
 /** "mine": the text you type. "names": each font's own name. "language": a sample sentence. */
@@ -53,20 +54,7 @@ export function Tester({ value, onChange, min = 12, max = 96, extra }: { value: 
         />
       </label>
       <SampleDropdown selected={last.current} onPick={pick} />
-      <span className="tbar-sizebox">
-        <input
-          className="tbar-size"
-          type="range"
-          aria-label="Preview size"
-          aria-valuetext={`${value.size} pixels`}
-          title={`Size: ${value.size}px`}
-          min={min}
-          max={max}
-          value={value.size}
-          onChange={(e) => set({ size: Number(e.target.value) })}
-        />
-        <output aria-hidden="true">{value.size}</output>
-      </span>
+      <BarSlider className="sm tbar-sizebar" name="Size" value={value.size} min={min} max={max} shown={value.size} label="Preview size" title={`Size: ${value.size}px`} onChange={(n) => set({ size: n })} />
       {extra}
       <MoreMenu value={value} set={set} onReset={() => { last.current = DEFAULT_TESTER.lang; onChange({ ...DEFAULT_TESTER }); }} />
     </div>
