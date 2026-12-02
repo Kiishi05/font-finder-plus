@@ -10,6 +10,7 @@ import { knownFont, licenceTypeFor } from '../../../shared/licences';
 import { CATALOGUES_CHECKED, SOURCE_NAME, allFreeFonts, freeFont, freeLicenceLabel } from '../../../shared/freecatalog';
 import { closeSpellings, wordLooksLike } from '../../lib/wordcheck';
 import type { PageScan } from '../../../shared/types';
+import { db } from '../../../shared/db';
 import { Icon } from '../../components/Icon';
 import { groupBlocks, type TextBlock } from '../../lib/blocks';
 import { findFontNames, lookupName, nameLike, namesFromContext, possibleName, type NamedFont } from '../../lib/fontnames';
@@ -113,6 +114,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const [results, setResults] = useState<(BlockResult | null)[]>([]);
   const [pick, setPick] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
+  // The collection Save all made, once it has saved.
+  const [savedTo, setSavedTo] = useState<{ id: number; name: string; n: number } | null>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -121,6 +124,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   useEffect(() => {
     let live = true;
     setResults(blocks.map(() => null));
+    setSavedTo(null);
     (async () => {
       const extra = pageScan ? await pageFontFiles(pageScan.fonts, tabId) : [];
       const out: BlockResult[] = [];
@@ -200,6 +204,10 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const chosen = (i: number) => pick[i] ?? results[i]?.matches[0]?.family ?? null;
 
   const saveAll = async () => {
+    if (savedTo) {
+      toast(`Already saved to “${savedTo.name}”`);
+      return;
+    }
     setSaving(true);
     try {
       const col = await newImageCollection();
@@ -216,7 +224,14 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         await saveWithImage(recordForName(fam), image, col);
         done.add(fam);
       }
-      toast(done.size ? `Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection` : 'Pick a font in a card first');
+      if (done.size) {
+        const name = (await db.collections.get(col))?.name ?? 'a new collection';
+        setSavedTo({ id: col, name, n: done.size });
+        toast(`Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection`);
+      } else {
+        await db.collections.delete(col);
+        toast('Pick a font in a card first');
+      }
     } finally {
       setSaving(false);
     }
@@ -230,9 +245,10 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const hiddenCount = blocks.length - shownCount;
   const total = shownCount + inPost.length + loose.length;
 
-  const saveAllBtn = (
-    <button className="btn wide" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
-      <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all to a collection'}
+  // Save all: only once every line is matched and there is something to save; then it shows where they went.
+  const saveAllBtn = pending || total === 0 ? null : (
+    <button className={`btn wide saveall${savedTo ? ' saved' : ''}`} aria-pressed={!!savedTo} onClick={saveAll} disabled={saving} title={savedTo ? `Saved to “${savedTo.name}” in your Library` : 'Save every font found to a new collection, with the picture'}>
+      <Icon icon={Bookmark02Icon} size={16} filled={!!savedTo} />{saving ? 'Saving…' : savedTo ? `Saved ${savedTo.n} ${savedTo.n === 1 ? 'font' : 'fonts'} to a collection` : 'Save all to a collection'}
     </button>
   );
   const foot = (

@@ -436,3 +436,7 @@
 /* Size: the bar slider */
 .tester.tbar .bslider.tbar-sizebar { width: 104px; flex: none; height: 34px; border-radius: 10px; font-size: 13px; }
 @media (max-width: 360px) { .tester.tbar .bslider.tbar-sizebar { width: 88px; } }
+
+/* The language drop-down: medium, in ink like the Size slider */
+.tester.tbar .ddbtn, .tester.tbar .ddbtn .ddlabel { color: var(--ink); font-weight: 500; }
+.tester.tbar .ddbtn > svg, .tester.tbar .ddbtn .chev { color: var(--ink); }
