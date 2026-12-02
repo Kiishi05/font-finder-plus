@@ -499,3 +499,7 @@
 
 /* A file that can't be opened: a calm icon in a grey box, light and dark */
 .ivw .ifail .eic { background: var(--dbox); color: var(--ddesc); border-radius: 12px; }
+
+/* Saved: stays the grey button, the bookmark fills in and the text changes */
+.ivw .btn.savebtn.saved, .ivw .btn.savebtn[aria-pressed='true'], .ivw .btn.saveall[aria-pressed='true'] { background: var(--dchip); color: var(--ink); }
+.ivw .iopt .btn.savebtn[aria-pressed='true'], .ivw .iexcard .btn.savebtn[aria-pressed='true'] { background: var(--dchip2); }

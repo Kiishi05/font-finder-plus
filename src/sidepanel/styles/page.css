@@ -151,7 +151,7 @@
 .missing > svg { flex: none; margin-top: 1px; }
 
 /* Save button (Image tab and elsewhere): saved is a filled bookmark, not green */
-.btn.savebtn.saved { background: var(--ink); color: var(--card); }
+.btn.savebtn.saved { background: var(--chip-bg, var(--field)); color: var(--ink); }
 
 /* ---- How it works ---- */
 .section.guide { gap: 14px; padding: 16px; border-radius: var(--r-card); }
@@ -440,3 +440,5 @@
 /* The language drop-down: medium, in ink like the Size slider */
 .tester.tbar .ddbtn, .tester.tbar .ddbtn .ddlabel { color: var(--ink); font-weight: 500; }
 .tester.tbar .ddbtn > svg, .tester.tbar .ddbtn .chev { color: var(--ink); }
+/* Language button and Size slider: the same height */
+.tester.tbar .ddbtn, .tester.tbar .bslider.tbar-sizebar { box-sizing: border-box; height: 36px; min-height: 36px; }
