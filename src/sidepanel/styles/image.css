@@ -462,3 +462,40 @@
 .ivw .itip p, .ivw .itipcol { flex: 1; min-width: 0; }
 .ivw .blockbody { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ivw .iblk .from, .ivw .ipicstrip .from { box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ===== Image v3, round 3 ===== */
+/* Crop like Photos: a thin frame; thick corner and edge marks sit on the frame, outside the picture */
+.ivw .istage.editing { padding: 18px; }
+.ivw .editbox.cropping { overflow: visible; border-radius: 0; }
+.ivw .editbox.cropping canvas { border-radius: 0; }
+.ivw .cropdim { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ivw .cropdim i { position: absolute; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5); transition: box-shadow 150ms ease; }
+.ivw .editbox.dragging .cropdim i { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.3); }
+.ivw .istage .cropbox { box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.95); }
+.ivw .cropbox .ch::before { border-color: #fff; filter: none; }
+.ivw .cropbox .ch.nw { left: -4px; top: -4px; } .ivw .cropbox .ch.ne { right: -4px; top: -4px; }
+.ivw .cropbox .ch.se { right: -4px; bottom: -4px; } .ivw .cropbox .ch.sw { left: -4px; bottom: -4px; }
+.ivw .cropbox .ch.n { top: -4px; } .ivw .cropbox .ch.s { bottom: -4px; }
+.ivw .cropbox .ch.e { right: -4px; } .ivw .cropbox .ch.w { left: -4px; }
+.ivw .cropbox .ch.nw::before, .ivw .cropbox .ch.ne::before, .ivw .cropbox .ch.se::before, .ivw .cropbox .ch.sw::before { width: 18px; height: 18px; }
+.ivw .cropbox .ch.n::before, .ivw .cropbox .ch.s::before { left: 2px; width: 20px; }
+.ivw .cropbox .ch.e::before, .ivw .cropbox .ch.w::before { top: 2px; height: 20px; }
+
+/* The picture strip: just the picture */
+.ivw .ipicstrip { gap: 0; }
+/* Save and Details side by side, Try on page under them */
+.ivw .iacts .itry { grid-column: 1 / -1; }
+/* The note under the results: three lines at most */
+.ivw .ihow p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Fonts in this area: each font its own white card, like the Page tab */
+.ivw .iexact.blockbody { gap: 10px; }
+.ivw .section.iexcard { gap: 16px; padding: 16px; border-radius: 16px; background: var(--card); }
+.ivw .iexcard .ispec { font-size: 28px; line-height: 34px; }
+.ivw .iexcard .btn { background: var(--dchip); }
+.ivw .section.iexnote { gap: 12px; align-items: flex-start; }
+.ivw .iexnote p { margin: 0; font: 400 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ddesc); }
+.ivw .iexnote .btn { height: 34px; border-radius: 10px; }
+
+/* A file that can't be opened: a calm icon in a grey box, light and dark */
+.ivw .ifail .eic { background: var(--dbox); color: var(--ddesc); border-radius: 12px; }

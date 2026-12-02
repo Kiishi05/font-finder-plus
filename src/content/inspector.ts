@@ -147,7 +147,7 @@ function ensureUi() {
     <div class="coach" role="status" hidden><span class="step"></span><span class="ctext"></span><button class="cx" aria-label="Hide the tips">${iconSvg(Cancel01Icon, 13)}</button></div>
     <div class="dock" role="toolbar" aria-label="Font Finder Plus" hidden>
       <span class="grip" title="Drag to move" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <button class="db" data-dock="inspect" aria-label="Inspect fonts" aria-pressed="true">${iconSvg(CursorPointer01Icon, 20)}<span class="tip">Inspect fonts<span class="k">${isMac ? 'Option+Shift+F' : 'Alt+Shift+F'}</span></span></button>
+      <button class="db" data-dock="inspect" aria-label="Inspect fonts" aria-pressed="true">${iconSvg(CursorPointer01Icon, 20)}<span class="tip">Inspect fonts<span class="k">${isMac ? 'OPTION+SHIFT+F' : 'ALT+SHIFT+F'}</span></span></button>
       <button class="db" data-dock="area" aria-label="Read a picture or an area">${iconSvg(ScanImageIcon, 20)}<span class="tip">Read a picture or an area</span></button>
       <button class="db" data-dock="fonts" aria-label="Every font on this page">${iconSvg(TextFontIcon, 20)}<span class="tip">Every font on this page</span></button>
       <button class="db" data-dock="system" aria-label="Type system">${iconSvg(RulerIcon, 20)}<span class="tip">Type system</span></button>

@@ -79,8 +79,6 @@ async function cap(page, flow, order, state, opts = {}) {
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t || 'light'), was);
   await page.waitForTimeout(200);
 }
-/** Switch the Image results design variant for review (A is the default). */
-const ivar = (page, v) => page.evaluate((x) => { if (x === 'a') delete document.documentElement.dataset.ivar; else document.documentElement.dataset.ivar = x; }, v);
 async function capOne(page, flow, order, state, opts = {}) {
   await settle(page, opts.wait ?? 400);
   const title = `${flow} · ${state}`;
@@ -1045,15 +1043,6 @@ try {
       await P.locator('.irowa').first().click().catch(() => {});
       await P.waitForTimeout(900);
       await cap(P, F, 7.1, 'Results for one font · Another match chosen');
-      // Variant B of both.
-      await ivar(P, 'b');
-      await P.locator('.iopthead').first().click().catch(() => {});
-      await P.waitForTimeout(900);
-      await cap(P, F, 7.2, 'Results for one font · Variant B');
-      await P.locator('.iopthead').nth(1).click().catch(() => {});
-      await P.waitForTimeout(900);
-      await cap(P, F, 7.3, 'Results for one font · Another match chosen · Variant B');
-      await ivar(P, 'a');
     });
     await step(F, 'Start with Recent', async () => {
       await useAnother(P);
@@ -1066,10 +1055,6 @@ try {
       await P.waitForFunction(() => document.querySelector('#allfonts') && !/Comparing letters|Matching…/.test(document.querySelector('#allfonts').textContent), null, { timeout: 180000 }).catch(() => {});
       await P.waitForTimeout(1500);
       await cap(P, F, 8, 'Results for many fonts');
-      await ivar(P, 'b');
-      await P.waitForTimeout(1200);
-      await cap(P, F, 8.1, 'Results for many fonts · Variant B');
-      await ivar(P, 'a');
       await useAnother(P);
     });
     await step(F, 'Fonts in this area', async () => {
@@ -1087,10 +1072,6 @@ try {
       await P.waitForSelector('.iexact', { timeout: 15000 });
       await P.waitForTimeout(800);
       await cap(P, F, 9, 'Fonts in this area (selected on the page)');
-      await ivar(P, 'b');
-      await P.waitForTimeout(600);
-      await cap(P, F, 9.1, 'Fonts in this area · Variant B');
-      await ivar(P, 'a');
       await useAnother(P);
     });
     await step(F, 'No text found', async () => {

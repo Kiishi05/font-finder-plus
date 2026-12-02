@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LICENSE_LABEL, allGoogleFamilies, googleFamily, googleFontsUrl, licenseBadge } from '../../../shared/catalog';
 import { Bookmark02Icon, InformationCircleIcon } from '../../../shared/icons';
-import { useIvar } from '../../lib/ivariant';
 import { Block } from '../../components/Block';
 import { SaveFontButton } from '../../components/SaveFontButton';
 import { imageVerdict, type Verdict } from '../../../shared/imagerank';
@@ -231,7 +230,6 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const hiddenCount = blocks.length - shownCount;
   const total = shownCount + inPost.length + loose.length;
 
-  const variant = useIvar();
   const saveAllBtn = (
     <button className="btn wide" onClick={saveAll} disabled={saving || pending} title="Save every font found to a new collection, with the picture">
       <Icon icon={Bookmark02Icon} size={16} />{saving ? 'Saving…' : pending ? 'Matching…' : 'Save all to a collection'}
@@ -245,29 +243,13 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   );
   const cards = (
     <>
-      {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} variant={variant} />)}
-      {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} variant={variant} />)}
+      {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
+      {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {blocks.map((b, i) => left(i) ? null : (
-        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j)).length} block={b} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => setPick({ ...pick, [i]: f })} onOpen={open} toast={toast} variant={variant} />
+        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j)).length} block={b} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => setPick({ ...pick, [i]: f })} onOpen={open} toast={toast} />
       ))}
     </>
   );
-
-  if (variant === 'b') {
-    // B: every text style as a row in one card; Save all at the end.
-    return (
-      <div className="iresults ivB" id="allfonts" hidden={hidden}>
-        <Block title="Fonts in this picture" info={`Each line of text is matched on its own, against free fonts${samePage ? ' and the fonts this page uses' : ''}.`} count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead" bare>
-          <section className="section iallb">
-            {headExtra}
-            <div className="iblks">{cards}</div>
-            {saveAllBtn}
-          </section>
-        </Block>
-        <p className="ifoot">{foot}</p>
-      </div>
-    );
-  }
 
   // A: one card per text style, like the best match; the note at the end.
   return (
@@ -367,12 +349,12 @@ const Score = ({ m, letters }: { m: ImageMatch; letters?: number }) => (
 );
 
 /** A font named in the post or the picture, with no text block of its own. */
-function NamedCard({ n, where, onOpen, image, toast, variant }: { n: NamedFont; where: 'post' | 'picture'; onOpen: () => void; image: HTMLCanvasElement; toast: (m: string) => void; variant: 'a' | 'b' }) {
+function NamedCard({ n, where, onOpen, image, toast }: { n: NamedFont; where: 'post' | 'picture'; onOpen: () => void; image: HTMLCanvasElement; toast: (m: string) => void }) {
   const rec = recordForName(n.name);
   const free = n.kind === 'google' ? null : freeFont(n.name);
   const listed = free ? SOURCE_NAME[free.s] : n.kind === 'google' ? 'Google Fonts' : n.known?.by ?? 'a foundry we know';
   return (
-    <section className={variant === 'b' ? 'iblk named' : 'section ires named'}>
+    <section className="section ires named">
       <div className="nmrow"><b>{n.name}</b><Lic name={n.name} /></div>
       <p className="iwhy">
         {n.kind !== 'unknown'
@@ -388,9 +370,9 @@ function NamedCard({ n, where, onOpen, image, toast, variant }: { n: NamedFont; 
   );
 }
 
-function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toast, variant }: {
+function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toast }: {
   i: number; block: TextBlock; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
-  picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void; variant: 'a' | 'b';
+  picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void;
 }) {
   const thumb = useMemo(() => crop(image, block.box), [image, block]);
   const m = result?.matches.find((x) => x.family === picked) ?? result?.matches[0] ?? null;
@@ -438,13 +420,12 @@ function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toa
       <Score m={m} letters={result.letters} />
     </div>
   ) : result && !m && named ? <div className="nmrow"><b>{named.name}</b><Lic name={named.name} /></div> : null;
-  const spec = <div className="ipv isample" dir="auto" style={{ fontFamily: css ?? undefined, fontWeight: m?.bold ? 700 : 400 }} title={m ? `Your text set in ${m.family}` : undefined}>{sample}</div>;
   const others = result && m && showChips ? result.matches.filter((x) => x.family !== m.family) : [];
   const acts = result && m && !pageFont ? (
     <div className="iacts">
       <SaveFontButton fontId={recordForName(subjectFamily).id} name={subjectFamily} onSave={() => saveWithImage(recordForName(subjectFamily), image)} toast={toast} />
       <button className="btn sm" onClick={() => onOpen(subjectFamily)}>Details</button>
-      <WhereToGet name={subjectFamily} />
+      {!googleFamily(subjectFamily) && <WhereToGet name={subjectFamily} />}
     </div>
   ) : null;
   const alt = aboutName && m && !m.onPage ? (
@@ -456,32 +437,10 @@ function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toa
     </div>
   ) : null;
 
-  if (variant === 'b') {
-    // B: a row: the line from the picture, the font, your text in it, then small actions.
-    return (
-      <div className="iblk blockcard" aria-label={`Text style ${i + 1}`}>
-        <span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span>
-        {head}
-        {!result && <p className="iwhy">Comparing letters…</p>}
-        {result && !m && <p className="iwhy">Too few letters could be cut out to compare.</p>}
-        {result && m && css && spec}
-        {status && <p className="iwhy">{status}</p>}
-        {others.length > 0 && (
-          <p className="ialso">
-            {aboutName ? 'Closest free:' : 'Also close:'}{' '}
-            {others.map((x, k) => <span key={x.family}>{k > 0 && ', '}<button className="linkbtn inl" onClick={() => onPick(x.family)}>{x.family} {x.score}%</button></span>)}
-          </p>
-        )}
-        {alt}
-        {acts}
-      </div>
-    );
-  }
-
   // A: a card like the best match: your picture, the font, your text in it large, then actions.
   return (
     <section className="section ires blockcard ihero" aria-label={`Text style ${i + 1}`}>
-      <div className="ipicstrip"><small>Your picture</small><span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span></div>
+      <div className="ipicstrip"><span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span></div>
       <div className="ihbody">
         {head}
         {!result && <p className="iwhy">Comparing letters…</p>}

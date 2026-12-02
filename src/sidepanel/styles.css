@@ -621,3 +621,6 @@ kbd.cap { display: inline-flex; align-items: center; justify-content: center; mi
 /* Small bar in a toolbar */
 .bslider.sm { height: 32px; padding: 0 10px; border-radius: 10px; }
 .bslider.sm .bsedge { top: 8px; bottom: 8px; }
+
+/* Keys on the keyboard are written in capitals: CTRL, CMD, SHIFT */
+kbd { text-transform: uppercase; }
