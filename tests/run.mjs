@@ -488,12 +488,10 @@ try {
   check('type styles listed and named', names.includes('h1') && names.includes('body'), names.join(', '));
   // Clean scale: this site next to a tidy scale built from the body size.
   const scaleText = await panel.locator('#sys-styles').innerText();
-  check('clean scale: explainer names the body size and the step', /tidy scale built from its body size \(\d+(\.\d)?px\)\. Each step is 1\.(2|25|333)× the one before/.test(scaleText), scaleText.slice(0, 160).replace(/\n/g, ' '));
-  check('clean scale: ratio switch marks the closest, each value shows its difference', /How much bigger each step is/.test(scaleText) && /closest/.test(scaleText) && /(\+|−)\d+(\.5)?px|same/.test(scaleText) && /Style\s+This site\s+Clean scale/.test(scaleText));
-  await panel.locator('#sys-styles .seg button', { hasText: '×1.333' }).click();
-  check('switching the ratio redoes the scale', /Each step is 1\.333×/.test(await panel.locator('#sys-styles').innerText()));
+  check('clean scale: explainer names the body size and the step', /tidy scale built from the body size \(\d+(\.\d)?px\): each step is 1\.(2|25|333)× the one before/.test(scaleText), scaleText.slice(0, 200).replace(/\n/g, ' '));
+  check('clean scale: a summary of sizes on and off the scale, each row shows its size on the scale', /on the scale/.test(scaleText) && /off it/.test(scaleText) && /×1\.(2|25|333)/.test(scaleText) && (await panel.locator('#sys-styles .cr').count()) >= 3);
   const farLook = await panel.evaluate(() => {
-    const b = document.querySelector('#sys-styles .cs.far .cv b');
+    const b = document.querySelector('#sys-styles .cr.far .cs b');
     if (!b) return 'none';
     const cs = getComputedStyle(b);
     return `${cs.fontWeight}|${cs.color}|${!!b.parentElement.querySelector('.fardot')}`;
@@ -506,7 +504,7 @@ try {
   await panel.locator('#sys-styles button', { hasText: 'Put page back' }).click();
   await page.waitForTimeout(300);
   check('Put page back undoes the clean scale', await page.evaluate(() => document.querySelectorAll('[data-ffp-type]').length === 0 && getComputedStyle(document.querySelector('h1')).fontSize === '48px'));
-  check('Use with my fonts is a button in the card below the scale', await panel.evaluate(() => { const b = document.querySelector('button.mfentry'); return !!b && b.closest('.block')?.previousElementSibling?.id === 'sys-styles' && /Use with my fonts/.test(b.textContent) && /Pick a heading and body font\. Sizes and spacing are adjusted to fit them\./.test(b.textContent); }));
+  check('Use with my fonts is a button in the card below the scale', await panel.evaluate(() => { const b = document.querySelector('button.mfentry'); return !!b && b.closest('.block')?.previousElementSibling?.id === 'sys-styles' && /Use with my fonts/.test(b.textContent) && /Pick a heading and body font\. Sizes and spacing are adjusted to fit them\./.test(b.querySelector('.inf')?.getAttribute('data-tip') ?? ''); }));
   // Ladder readability: a score, then check tiles with icons and measured values.
   check('readability flags low contrast', /Low contrast text/.test(sysText));
   const tiles = await panel.evaluate(() => [...document.querySelectorAll('#sys-health .tile:not(.sum)')].map((t) => `${t.querySelector('.st')?.getAttribute('aria-label')}|${t.querySelector('.v')?.textContent}|${t.querySelector('b')?.textContent}`));

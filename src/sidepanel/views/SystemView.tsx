@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily } from '../../shared/catalog';
 import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip } from '../../shared/figmatype';
 import {
-  Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysRefreshIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
+  Alert02Icon, InformationCircleIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysRefreshIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
   SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
-import { CLEAN_RATIOS, cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
+import { cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
 import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../../shared/types';
 import { Icon } from '../components/Icon';
 import { Block } from '../components/Block';
+import { useSvar } from '../lib/ivariant';
 import { applyToPage, undoOnPage, useAppliedOwner } from '../lib/applytype';
 import { buildFigmaPayload } from '../lib/figma';
 import { freeCssUrl, swapFaces } from '../lib/google';
@@ -65,11 +66,12 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
       {system && scan && health && (
         <>
           <ScaleCard styles={styles} scan={scan} tabId={tab.tabId} toast={toast} onAgain={rerun} loading={loading} />
-          <Block title="Try other type" info="Put your own fonts, or type from the Figma plugin, on this page." className="strybox">
+          <Block title="Try other type" info="Put your own fonts, or type from the Figma plugin, on this page to see how it looks." className="strybox">
             <button className="mfentry" onClick={onMyFonts}>
-              <span className="ic"><Icon icon={SysMagicIcon} size={16} /></span>
-              <span className="t"><b>Use with my fonts</b><span>Pick a heading and body font. Sizes and spacing are adjusted to fit them.</span></span>
-              <span className="chev"><Icon icon={ArrowRight01Icon} size={16} /></span>
+              <Icon icon={SysMagicIcon} size={16} className="ic" />
+              <span className="t"><b>Use with my fonts</b></span>
+              <span className="tip tipr inf" data-tip="Pick a heading and body font. Sizes and spacing are adjusted to fit them." aria-label="Pick a heading and body font. Sizes and spacing are adjusted to fit them."><Icon icon={InformationCircleIcon} size={14} /></span>
+              <Icon icon={ArrowRight01Icon} size={16} className="chev" />
             </button>
             <FigmaPasteRow tabId={tab.tabId} toast={toast} />
           </Block>
@@ -88,13 +90,15 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
 const FIRST = 8;
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+const RATIO_NAME: Record<string, string> = { '1.2': 'minor third', '1.25': 'major third', '1.333': 'perfect fourth' };
+
 function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: NamedStyle[]; scan: PageScan; tabId: number | null; toast: (m: string) => void; onAgain: () => Promise<void>; loading: boolean }) {
   const sorted = useMemo(() => [...styles].sort((a, b) => b.size - a.size || b.count - a.count), [styles]);
   const base = styles.find((s) => s.name === 'body')?.size ?? 16;
-  const best = useMemo(() => closestRatio(sorted.map((s) => s.size), base), [sorted, base]);
-  const [ratio, setRatio] = useState<number>(best);
-  useEffect(() => setRatio(best), [best]);
+  // The tidy scale that fits these sizes best.
+  const ratio = useMemo(() => closestRatio(sorted.map((s) => s.size), base), [sorted, base]);
   const rows = useMemo(() => cleanScale(sorted, (s) => s.size, base, ratio), [sorted, base, ratio]);
+  const off = rows.filter((r) => r.diff !== 0);
   const far = rows.filter((r) => r.far).length;
   const [all, setAll] = useState(false);
   const [copied, markCopied] = useCopied();
@@ -128,45 +132,35 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   };
 
   return (
-    <Block id="sys-styles" title="Type scale" info="The sizes this website uses, next to a tidy scale built from its body size." count={`${styles.length} ${styles.length === 1 ? 'style' : 'styles'}`}>
-      <div className="hrow">
-        <p className="sub">The sizes this website uses, next to a tidy scale built from its body size ({fmt(base)}). Each step is {ratio}× the one before.</p>
-        <button className="iconbtn sm tip sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
+    <Block id="sys-styles" title="Type scale" info="Every text size this page uses, biggest first, and the size it would be on a tidy scale." count={`${styles.length} ${styles.length === 1 ? 'size' : 'sizes'}`}>
+      <div className="tssum">
+        <div className="tsnum"><b>{rows.length - off.length}</b><span>on the scale</span></div>
+        <div className="tsnum"><b>{off.length}</b><span>off it</span></div>
+        <div className="tsnum" title={RATIO_NAME[String(ratio)] ? `A ${RATIO_NAME[String(ratio)]} scale` : undefined}><b>×{ratio}</b><span>scale</span></div>
+        <button className="iconbtn sm tip tipr sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
           <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
         </button>
       </div>
-      <div className="ratio">
-        <span className="rl" id="sys-ratio-label">How much bigger each step is</span>
-        <div className="seg" role="group" aria-labelledby="sys-ratio-label">
-          {CLEAN_RATIOS.map((r) => (
-            <button key={r} aria-pressed={ratio === r} onClick={() => setRatio(r)}>×{r}{r === best && <span className="n">closest</span>}</button>
-          ))}
-        </div>
-      </div>
-      <div className="ctbl">
-        <div className="ch" aria-hidden="true"><span>Style</span><span>This site</span><span /><span>Clean scale</span></div>
+      <div className="tsrows">
         {shown.map((r) => (
           <ScaleRow key={r.item.id} s={r.item} font={fonts.get(r.item.fontKey) ?? null} tabId={tabId} ideal={r.ideal} diff={r.diff} far={r.far} toast={toast} />
         ))}
       </div>
       {rows.length > FIRST && (
-        <div>
-          <button className="sysdisc" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `Show ${rows.length - FIRST} more`}
-            <span className="chev"><Icon icon={ArrowDown01Icon} size={14} /></span>
-          </button>
-        </div>
-      )}
-      <p className="hint">
-        <Icon icon={far ? Alert02Icon : Tick02Icon} size={16} />
-        <span>{far ? <><b>{far} {far === 1 ? 'size is' : 'sizes are'} far from this scale</b>, marked with a dot. They would change the most.</> : 'Every size is already close to this scale.'}</span>
-      </p>
-      <div className="exacts">
-        <button className="btn primary grow" onClick={copy}>
-          <Icon icon={copied === 'scale' ? Tick02Icon : Copy01Icon} size={16} />{copied === 'scale' ? 'Copied' : 'Copy this scale'}
+        <button className="btn sm morebtn" aria-expanded={all} onClick={() => setAll(!all)}>
+          <Icon icon={ArrowDown01Icon} size={14} className={all ? 'flip' : undefined} />{all ? 'Show fewer' : `${rows.length - FIRST} more`}
         </button>
-        <button className="btn" aria-pressed={trying} onClick={tryOn} disabled={tabId == null}><Icon icon={Target02Icon} size={16} />{trying ? 'Put page back' : 'Try on page'}</button>
+      )}
+      <div className="exacts">
+        <button className="btn" onClick={copy}>
+          <Icon icon={copied === 'scale' ? Tick02Icon : Copy01Icon} size={16} />{copied === 'scale' ? 'Copied' : 'Copy as CSS'}
+        </button>
+        <button className="btn keepgrey" aria-pressed={trying} onClick={tryOn} disabled={tabId == null}><Icon icon={Target02Icon} size={16} />{trying ? 'Put page back' : 'Try on page'}</button>
       </div>
+      <p className="sub foot">
+        A tidy scale built from the body size ({fmt(base)}): each step is {ratio}× the one before.{' '}
+        {far ? `${far} ${far === 1 ? 'size is' : 'sizes are'} far from it, marked with a dot.` : off.length ? 'The arrows show the closest size on it.' : ''}
+      </p>
     </Block>
   );
 }
@@ -180,13 +174,11 @@ function ScaleRow({ s, font, tabId, ideal, diff, far, toast }: { s: NamedStyle; 
     if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
   return (
-    <button className="cr" data-style={s.name} onClick={show} aria-label={`${name}: ${+s.size.toFixed(1)}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`}>
-      <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>
+    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={`${name}: ${+s.size.toFixed(1)}px${diff ? `, ${ideal}px on the scale` : ', on the scale'}${far ? ', far from it' : ''}. Show on page`}>
       <span className="cy">{+s.size.toFixed(1)}px</span>
-      <span className="ar" aria-hidden="true"><Icon icon={ArrowRight01Icon} size={14} /></span>
-      <span className={`cs${far ? ' far' : ''}`}>
-        <span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span>
-        <small>{diffText(diff)}</small>
+      <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>
+      <span className="cs" title={diffText(diff)}>
+        {diff === 0 ? <Icon icon={Tick02Icon} size={14} /> : <>{far && <i className="fardot" aria-hidden="true" />}<Icon icon={ArrowRight01Icon} size={12} /><b>{ideal}px</b></>}
       </span>
     </button>
   );
@@ -261,9 +253,9 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     const missed = result.applied.filter((a) => !a.count).length;
     return (
       <div className="figpaste" id="sys-figma-paste">
-        <div className="ht">
-          <h2>{clip.name}</h2>
-          <p className="sub">Type from Figma, on this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</p>
+        <div className="fph">
+          <b>{clip.name}</b>
+          <span>On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</span>
         </div>
         <div className="landed">
           {clip.styles.map((s, i) => {
@@ -271,28 +263,27 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
             return (
               <div key={i} className="lrow2">
                 <span className="nm"><b>{s.name}</b><small>{s.family} {s.weight} · {s.size}px</small></span>
-                <span className="where">{!a ? 'Not applied' : a.count ? `${s.role === 'body' ? 'Body text' : s.role === 'label' ? 'Labels' : s.role.toUpperCase()} · ${a.count}` : `No ${s.role === 'body' ? 'body text' : s.role} here`}</span>
+                <span className={`where${a?.count ? ' on' : ''}`}>{!a ? 'Not applied' : a.count ? `${s.role === 'body' ? 'Body text' : s.role === 'label' ? 'Labels' : s.role.toUpperCase()} · ${a.count}` : `No ${s.role === 'body' ? 'body text' : s.role} here`}</span>
                 {a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
               </div>
             );
           })}
         </div>
-        <div className="exacts">
-          <button className="btn primary grow" onClick={undo}>Put page back</button>
-        </div>
+        <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
       </div>
     );
   }
   if (mode === 'field' || mode === 'busy') {
     return (
       <div className="figpaste" id="sys-figma-paste">
-        <div className="ht">
-          <div className="hrow">
-            <h2>Paste type from Figma</h2>
-            <button className="iconbtn sm" aria-label="Close" onClick={() => setMode('idle')}><Icon icon={Cancel01Icon} size={16} /></button>
-          </div>
-          <p className="sub">In the Font Finder Plus Figma plugin, choose See it on the web. Then paste here.</p>
+        <div className="fph row">
+          <b>Paste type from Figma</b>
+          <button className="iconbtn sm" aria-label="Close" onClick={() => setMode('idle')}><Icon icon={Cancel01Icon} size={16} /></button>
         </div>
+        <ol className="fpsteps">
+          <li>In Figma, open the Font Finder Plus plugin.</li>
+          <li>Choose See it on the web, then paste here.</li>
+        </ol>
         <input
           ref={field}
           className="field"
@@ -309,9 +300,10 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   }
   return (
     <button className="mfentry small" id="sys-figma-paste" onClick={start}>
-      <span className="ic"><Icon icon={SysClipboardIcon} size={18} /></span>
-      <span className="t"><b>Paste type from Figma</b><span>Try text styles from the Figma plugin on this page.</span></span>
-      <span className="chev"><Icon icon={ArrowRight01Icon} size={16} /></span>
+      <Icon icon={SysClipboardIcon} size={16} className="ic" />
+      <span className="t"><b>Paste type from Figma</b></span>
+      <span className="tip tipr inf" data-tip="Try text styles from the Figma plugin on this page." aria-label="Try text styles from the Figma plugin on this page."><Icon icon={InformationCircleIcon} size={14} /></span>
+      <Icon icon={ArrowRight01Icon} size={16} className="chev" />
     </button>
   );
 }
@@ -359,29 +351,104 @@ function readabilityChecks(system: SystemScan, styles: NamedStyle[]): Check[] {
   return out;
 }
 
+const gradeOf = (n: number) => (n >= 90 ? 'Excellent' : n >= 75 ? 'Good' : n >= 60 ? 'Fair' : 'Needs work');
+
 function ReadabilityCard({ system, styles, health, tabId, toast }: { system: SystemScan; styles: NamedStyle[]; health: Health; tabId: number | null; toast: (m: string) => void }) {
+  const variant = useSvar();
   const checks = useMemo(() => readabilityChecks(system, styles), [system, styles]);
   const score = health.parts.find((p) => p.id === 'readability')?.score ?? health.score;
   const fails = checks.filter((c) => c.s === 'fail').length;
   const warns = checks.filter((c) => c.s === 'warn').length;
-  const passed = checks.filter((c) => c.s === 'pass').length;
-  const [sel, setSel] = useState<string>(() => (checks.find((c) => c.s === 'fail') ?? checks.find((c) => c.s === 'warn') ?? checks[0]).id);
+  const passed = checks.filter((c) => c.s === 'pass');
+  const first = checks.find((c) => c.s === 'fail') ?? checks.find((c) => c.s === 'warn') ?? null;
+  const [sel, setSel] = useState<string>(() => (first ?? checks[0]).id);
   const [on, setOn] = useState(false);
+  const [openPassed, setOpenPassed] = useState(false);
   const c = checks.find((x) => x.id === sel) ?? checks[0];
   useEffect(() => setOn(false), [sel]);
-  const show = async () => {
-    if (tabId == null || !c.show) return;
-    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: c.show, label: c.title });
+  const show = async (x: Check) => {
+    if (tabId == null || !x.show) return;
+    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: x.show, label: x.title });
     setOn(!!r?.shown);
     if (r?.shown) window.setTimeout(() => setOn(false), 6000);
     if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
-  return (
-    <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines.">
-      <div className="ht row">
-        <p className="sub">{fails || warns ? `${fails} to fix, ${warns} to check. ` : 'Everything passes. '}Tap a check to see it.</p>
-        <div className="bigscore" aria-label={`Readability score ${score} out of 100`}><b>{score}</b><span>/100</span></div>
+  const detail = (x: Check) => (
+    <div className="tdet" aria-live="polite">
+      <div className="tdtop"><StatusIcon s={x.s} /><span className="v">{x.value}</span></div>
+      <div className="tdtext">
+        <b title={x.title}>{x.title}</b>
+        <p>{x.detail}</p>
       </div>
+      {x.sample && x.s !== 'pass' && <div className="quote">“{x.sample}”</div>}
+      {x.show && <button className="btn sm keepgrey" aria-pressed={on && sel === x.id} onClick={() => show(x)}><Icon icon={Target02Icon} size={16} />{on && sel === x.id ? 'Hide outlines' : 'Show on page'}</button>}
+    </div>
+  );
+  const sumStrip = (
+    <div className="tssum three">
+      <div className="tsnum"><b>{passed.length}</b><span>passed</span></div>
+      <div className="tsnum"><b>{warns}</b><span>to check</span></div>
+      <div className="tsnum"><b>{fails}</b><span>to fix</span></div>
+    </div>
+  );
+
+  if (variant === 'b') {
+    // B: the score, then one list of checks; passed ones fold away.
+    const open = checks.filter((x) => x.s !== 'pass');
+    const R = 26, L = 2 * Math.PI * R;
+    return (
+      <>
+        <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked." className="rdb">
+          <div className="rscore">
+            <svg viewBox="0 0 64 64" className="ring" aria-hidden="true">
+              <circle cx="32" cy="32" r={R} className="rtrack" />
+              <circle cx="32" cy="32" r={R} className="rfill" strokeDasharray={`${(score / 100) * L} ${L}`} transform="rotate(-90 32 32)" />
+            </svg>
+            <span className="rnum" aria-label={`Readability score ${score} out of 100`}>{score}<span>/100</span></span>
+            <div className="rtext">
+              <b>{gradeOf(score)}</b>
+              <span>{first ? `Fix first: ${first.short}` : 'Everything passes'}</span>
+            </div>
+          </div>
+          <div className="rlist">
+            {open.map((x) => (
+              <div key={x.id} className={`ritem${sel === x.id ? ' open' : ''}`}>
+                <button className="rrow tile" aria-expanded={sel === x.id} onClick={() => setSel(sel === x.id ? '' : x.id)}>
+                  <StatusIcon s={x.s} />
+                  <span className="rt"><b>{x.short}</b><span>{x.s === 'fail' ? 'To fix' : 'To check'}</span></span>
+                  <span className="v">{x.value}</span>
+                  <Icon icon={ArrowDown01Icon} size={16} className="chev" />
+                </button>
+                {sel === x.id && detail(x)}
+              </div>
+            ))}
+            <div className={`ritem${openPassed ? ' open' : ''}`}>
+              <button className="rrow" aria-expanded={openPassed} onClick={() => setOpenPassed(!openPassed)}>
+                <StatusIcon s="pass" />
+                <span className="rt"><b>{passed.length} passed</b></span>
+                <Icon icon={ArrowDown01Icon} size={16} className="chev" />
+              </button>
+              {openPassed && (
+                <div className="rpassed">
+                  {passed.map((x) => (
+                    <button key={x.id} className="rprow tile" onClick={() => setSel(x.id)}>
+                      <StatusIcon s="pass" /><span className="rt"><b>{x.short}</b><span>{x.title}</span></span><span className="v">{x.value}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {openPassed && passed.some((x) => x.id === sel) && detail(c)}
+            </div>
+          </div>
+        </Block>
+      </>
+    );
+  }
+
+  // A: a summary strip, the checks as tiles, the chosen one's detail below.
+  return (
+    <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked." count={`${score}/100`}>
+      {sumStrip}
       <div className="tiles" id="sys-read">
         {checks.map((x) => (
           <button key={x.id} className="tile" aria-pressed={sel === x.id} onClick={() => setSel(x.id)}>
@@ -389,19 +456,8 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
             <b>{x.short}</b>
           </button>
         ))}
-        <div className="tile sum"><span className="tp"><span className="v">{passed} of {checks.length}</span></span><b>passed</b></div>
       </div>
-      <div className="tdet" aria-live="polite">
-        <div className="hrow"><StatusIcon s={c.s} /><b>{c.title}</b><span className="v">{c.value}</span></div>
-        <p>{c.detail}</p>
-        {c.sample && c.s !== 'pass' && <div className="quote">“{c.sample}”</div>}
-        {c.show && (
-          <div>
-            <button className="btn sm" aria-pressed={on} onClick={show}><Icon icon={Target02Icon} size={16} />{on ? 'Hide outlines' : 'Show on page'}</button>
-          </div>
-        )}
-      </div>
-      <p className="readnote">Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked for contrast.</p>
+      {detail(c)}
     </Block>
   );
 }
@@ -623,29 +679,33 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
   const options = [...EXPORTS.map((e) => ({ value: e.id as ExportChoice, label: e.label, hint: e.file })), { value: 'figma' as ExportChoice, label: 'Figma (Font Finder Plus plugin)', hint: 'Paste in the plugin' }];
   return (
     <Block id="sys-export" title="Use this type system" info="Copy it as code, or paste it into a design tool." count={`${styles.length} ${styles.length === 1 ? 'style' : 'styles'}`}>
-      <p className="sub">Copy it as code, or paste it into a design tool.</p>
       <Dropdown<ExportChoice> label="Export format" value={format} onChange={setFormat} options={options} />
       {format === 'figma' ? (
-        <div className="figsteps">
-          <ol>
+        <>
+          <ol className="figsteps">
             <li>Copy for Figma below.</li>
             <li>In Figma, run the Font Finder Plus plugin.</li>
             <li>Paste. You get {styles.length} text {styles.length === 1 ? 'style' : 'styles'}, and each font with its licence and closest free stand-in.</li>
           </ol>
-        </div>
+          <button className="btn wide" onClick={copy} disabled={busy || tabId == null}>
+            <Icon icon={copied === 'code' ? Tick02Icon : FigmaIcon} size={16} />{busy ? 'Preparing…' : copied === 'code' ? 'Copied' : 'Copy for Figma'}
+          </button>
+        </>
       ) : (
         <>
-          <p className="exnote">{meta!.note}</p>
-          <pre className="code" tabIndex={0} aria-label={`${meta!.label} code`}>{text}</pre>
+          <div className="codebox">
+            <div className="codehead">
+              <span>{meta!.file}</span>
+              <button className="btn sm codecopy" onClick={copy} aria-label={`Copy ${meta!.label}`}>
+                <Icon icon={copied === 'code' ? Tick02Icon : Copy01Icon} size={14} />{copied === 'code' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="code" tabIndex={0} aria-label={`${meta!.label} code`}>{text}</pre>
+          </div>
+          <button className="btn wide" onClick={download} disabled={busy}><Icon icon={Download01Icon} size={16} />Download {meta!.file}</button>
+          <p className="sub foot">{meta!.note}</p>
         </>
       )}
-      <div className="exacts">
-        <button className="btn primary grow" onClick={copy} disabled={busy || (format === 'figma' && tabId == null)}>
-          <Icon icon={copied === 'code' ? Tick02Icon : format === 'figma' ? FigmaIcon : Copy01Icon} size={16} />
-          {busy ? 'Preparing…' : copied === 'code' ? 'Copied' : format === 'figma' ? 'Copy for Figma' : 'Copy'}
-        </button>
-        <button className="btn" onClick={download} disabled={busy}><Icon icon={Download01Icon} size={16} />Download</button>
-      </div>
     </Block>
   );
 }
@@ -715,9 +775,8 @@ function Comparison({ a, b }: { a: { scan: PageScan; system: SystemScan; styles:
   };
   const readText = (n: number) => (n ? `${n} to look at` : 'All clear');
   const same = a.scan.host === b.scan.host;
-  const ha = 'This page';
   const title = b.scan.title || 'Other tab';
-  const hb = same ? (title.length > 32 ? `${title.slice(0, 31).trimEnd()}…` : title) : b.scan.host;
+  const hb = same ? (title.length > 28 ? `${title.slice(0, 27).trimEnd()}…` : title) : b.scan.host;
   const rows: [string, string, string][] = [
     ['Fonts', String(aFonts.length), String(bFonts.length)],
     ['Body text', fmt(body(a.styles)), b.system ? fmt(body(bStyles)) : 'Open System on that tab once'],
@@ -729,18 +788,16 @@ function Comparison({ a, b }: { a: { scan: PageScan; system: SystemScan; styles:
   const mark = (yes: boolean) => (yes ? <span className="yes" role="img" aria-label="Yes"><Icon icon={Tick02Icon} size={14} /></span> : <span className="no" role="img" aria-label="No">–</span>);
   return (
     <>
-      <table className="cmp">
-        <thead><tr><th /><th>{ha}</th><th>{hb}</th></tr></thead>
-        <tbody>
-          {rows.map(([k, x, y]) => <tr key={k}><td>{k}</td><td>{x}</td><td>{y}</td></tr>)}
-        </tbody>
-      </table>
-      <table className="cmp">
-        <thead><tr><th>Font</th><th>{ha}</th><th>{hb}</th></tr></thead>
-        <tbody>
-          {allFonts.map((f) => <tr key={f}><td className="fname">{f}</td><td>{mark(aFonts.includes(f))}</td><td>{mark(bFonts.includes(f))}</td></tr>)}
-        </tbody>
-      </table>
+      <div className="cmphead"><span /><b>This page</b><b title={b.scan.title}>{hb}</b></div>
+      <div className="cmprows">
+        {rows.map(([k, x, y]) => (
+          <div key={k} className="cmprow"><span className="k">{k}</span><span>{x}</span><span>{y}</span></div>
+        ))}
+      </div>
+      <div className="cmphead"><b className="k">Fonts</b><span /><span /></div>
+      <div className="cmprows">
+        {allFonts.map((f) => <div key={f} className="cmprow font"><span className="k" title={f}>{f}</span><span>{mark(aFonts.includes(f))}</span><span>{mark(bFonts.includes(f))}</span></div>)}
+      </div>
     </>
   );
 }

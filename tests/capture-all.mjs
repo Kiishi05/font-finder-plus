@@ -597,14 +597,8 @@ try {
       await cap(P, F, 1.5, 'Top · Dark');
       await setTheme(P, 'light');
     });
-    for (const [i, r] of ['×1.2', '×1.25', '×1.333'].entries()) {
-      await step(F, `Ratio ${r}`, async () => {
-        await P.locator('#sys-styles .seg button', { hasText: r }).first().click();
-        await cap(P, F, 2 + i / 10, `Ratio ${r}`);
-      });
-    }
     await step(F, 'More sizes', async () => {
-      const more = P.locator('#sys-styles button.sysdisc');
+      const more = P.locator('#sys-styles button.morebtn');
       if (!(await more.count())) return skip(F, 'Scale · All sizes', 'this page has 8 sizes or fewer, so there is no "Show more"');
       await more.click();
       await cap(P, F, 2.5, 'Scale · All sizes shown');
@@ -623,7 +617,7 @@ try {
       const info = await tiles.evaluateAll((ts) => ts.map((t) => ({ name: t.querySelector('b')?.textContent ?? '', s: t.querySelector('.st')?.getAttribute('aria-label') })));
       // A failing one first, then the rest.
       const order = [...info.keys()].sort((a, b) => (info[a].s === 'Fails' ? -1 : 0) - (info[b].s === 'Fails' ? -1 : 0));
-      for (const [k, i] of order.entries()) {
+      for (const [k, i] of order.slice(0, 2).entries()) {
         await tiles.nth(i).click();
         await P.waitForTimeout(150);
         await cap(P, F, 4 + k / 100, `Readability · ${info[i].name} (${info[i].s === 'Fails' ? 'fails' : info[i].s === 'Passes' ? 'passes' : 'check'})`);
@@ -633,6 +627,16 @@ try {
       await P.locator('#sys-health .tdet button', { hasText: 'Show on page' }).click();
       await cap(P, F, 4.5, 'Readability · Contrast shown on page', { wait: 200 });
       await P.locator('#sys-health .tdet button', { hasText: 'Hide outlines' }).click().catch(() => {});
+    });
+    await step(F, 'Readability · Variant B', async () => {
+      await P.evaluate(() => { document.documentElement.dataset.svar = 'b'; });
+      await P.waitForTimeout(300);
+      await cap(P, F, 4.6, 'Readability · Variant B');
+      await P.locator('#sys-health .rrow', { hasText: 'passed' }).click().catch(() => {});
+      await P.waitForTimeout(200);
+      await cap(P, F, 4.7, 'Readability · Variant B · Passed open');
+      await P.evaluate(() => { delete document.documentElement.dataset.svar; });
+      await P.waitForTimeout(200);
     });
     await step(F, 'Developer checks', async () => {
       await P.locator('#sys-dev button.fold').click();

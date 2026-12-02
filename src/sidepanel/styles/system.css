@@ -277,3 +277,128 @@
 :root[data-theme='dark'] .svw { --dchipdesc: #A3A3A3; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --dchipdesc: #A3A3A3; } }
 .svw .mfentry .t span, .svw .fold .sub, .svw .seg .n { color: var(--dchipdesc); }
+
+/* ===== System v3 ===== */
+.svw .seclabel h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.svw .sub.foot { font-size: 12px; }
+.svw .exacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.svw .exacts .btn { width: 100%; }
+/* Try on page stays a grey button while it is on; only its words change */
+.svw .btn.keepgrey[aria-pressed='true'] { background: var(--dchip); color: var(--ink); }
+.svw .tdet .btn.keepgrey[aria-pressed='true'] { background: var(--dchip2); }
+
+/* Summary strip: numbers side by side, hairlines between */
+.svw .tssum { display: flex; align-items: stretch; border-radius: 12px; background: var(--dbox); position: relative; }
+.svw .tsnum { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px 8px; min-width: 0; }
+.svw .tsnum + .tsnum { box-shadow: -1px 0 0 var(--line); }
+.svw .tsnum b { font: 500 20px/24px var(--ui); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.svw .tsnum span { font: 400 12px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .tssum .sysagain { position: absolute; right: -6px; top: -44px; margin: 0; }
+.svw .tssum:has(.sysagain) .tsnum:nth-child(3) { padding-right: 8px; }
+
+/* Type scale rows: size, the style in its own font, the size on the scale */
+.svw .tsrows { display: flex; flex-direction: column; }
+.svw .cr { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 4px; border-top: 1px solid var(--line); border-radius: 0; cursor: pointer; background: none; }
+.svw .cr:first-child { border-top: 0; }
+@media (hover: hover) and (pointer: fine) { .svw .cr:hover { background: none; } .svw .cr:hover .cn { color: var(--ddesc); } }
+.svw .cr:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 8px; }
+.svw .cr .cy { font: 400 13px/18px var(--mono); color: var(--ddesc); text-align: left; }
+.svw .cr .cn { font-size: 16px; line-height: 22px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .cr .cs { display: inline-flex; align-items: center; gap: 4px; color: var(--ddesc); }
+.svw .cr .cs b { font: 400 13px/18px var(--mono); color: var(--ink); }
+.svw .cr.far .cs b { font-weight: 600; }
+.svw .cr .fardot { width: 6px; height: 6px; margin-right: 2px; }
+.svw .btn.morebtn { align-self: center; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+.svw .btn.morebtn .flip { transform: rotate(180deg); }
+
+/* Try other type: rows like For developers, an info icon in place of the text */
+.svw .strybox { gap: 8px; }
+.svw .mfentry, .svw .mfentry.small { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 10px 12px; border-radius: 12px; background: var(--dchip); }
+.svw .mfentry .ic { flex: none; color: var(--ink); margin: 0; }
+.svw .mfentry .t { flex: 0 1 auto; }
+.svw .mfentry .t b { font: 500 13px/18px var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .mfentry .inf { display: inline-flex; color: var(--ddesc); margin-right: auto; }
+.svw .mfentry .chev { flex: none; color: var(--ink); margin: 0; }
+
+/* Paste type from Figma */
+.svw .figpaste { gap: 12px; padding: 12px; border-radius: 12px; background: var(--dbox); }
+.svw .fph { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.svw .fph.row { flex-direction: row; align-items: center; justify-content: space-between; }
+.svw .fph b { font: 500 13px/18px var(--ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .fph span { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .fph .iconbtn { margin: -6px -6px -6px 0; }
+.svw .fpsteps { margin: 0; padding-left: 18px; font: 400 13px/18px var(--ui); color: var(--ddesc); display: flex; flex-direction: column; gap: 4px; }
+.svw .figpaste .field { height: 40px; border-radius: 12px; background: var(--card); border: 0; box-shadow: inset 0 0 0 1px var(--line); padding: 0 12px; font: 400 13px/18px var(--ui); }
+.svw .figpaste .landed { gap: 0; }
+.svw .figpaste .lrow2 { align-items: center; padding: 10px 0; }
+.svw .figpaste .lrow2 .nm b { font: 500 13px/18px var(--ui); }
+.svw .figpaste .lrow2 .nm small { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .figpaste .where { padding: 4px 8px; border-radius: 8px; background: var(--card); font: 400 12px/14px var(--mono); color: var(--ddesc); }
+.svw .figpaste .where.on { color: var(--ink); }
+.svw .figpaste .btn { background: var(--dchip2); }
+
+/* Readability A: summary strip, tiles, detail */
+.svw .tssum.three .tsnum:nth-child(3) { padding-right: 8px; }
+.svw .tile { min-height: 72px; gap: 12px; }
+.svw .tile b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.svw .tdet { gap: 12px; }
+.svw .tdtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.svw .tdtop .v { font: 400 13px/24px var(--mono); color: var(--ddesc); white-space: nowrap; }
+.svw .tdtext { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.svw .tdtext b { font: 500 13px/18px var(--ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .tdtext p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); overflow-wrap: anywhere; }
+.svw .tdet > .btn { align-self: flex-start; }
+
+/* Readability B: score ring, one list, passed folded */
+.svw .rdb { gap: 12px; }
+.svw .rscore { display: flex; align-items: center; gap: 16px; padding: 4px 0; position: relative; }
+.svw .ring { width: 64px; height: 64px; flex: none; }
+.svw .ring circle { fill: none; stroke-width: 5; }
+.svw .ring .rtrack { stroke: var(--dchip); }
+.svw .ring .rfill { stroke: var(--ink); stroke-linecap: round; }
+.svw .rnum { position: absolute; left: 0; width: 64px; text-align: center; font: 500 20px/24px var(--ui); color: var(--ink); }
+.svw .rnum span { display: none; }
+.svw .rtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.svw .rtext b { font: 500 15px/20px var(--ui); color: var(--ink); }
+.svw .rtext span { font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.svw .rlist { display: flex; flex-direction: column; gap: 4px; }
+.svw .ritem { border-radius: 12px; }
+.svw .ritem.open { background: var(--dbox); }
+.svw .rrow, .svw .rprow { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; cursor: pointer; min-height: 0; background: none; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .svw .rrow:hover, .svw .rprow:hover { background: var(--dbox); } }
+.svw .rrow:focus-visible, .svw .rprow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.svw .rrow .rt, .svw .rprow .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.svw .rrow .rt b, .svw .rprow .rt b { font: 500 13px/18px var(--ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .rrow .rt span, .svw .rprow .rt span { font: 400 12px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .rrow .v, .svw .rprow .v { font: 400 13px/18px var(--mono); color: var(--ddesc); white-space: nowrap; }
+.svw .rrow .chev { color: var(--ddesc); transition: transform 200ms var(--ease-out); }
+.svw .rrow[aria-expanded='true'] .chev { transform: rotate(180deg); }
+.svw .ritem .tdet { background: none; padding: 0 12px 12px 46px; }
+.svw .ritem .tdet .tdtop { display: none; }
+.svw .rpassed { display: flex; flex-direction: column; padding: 0 0 4px; }
+
+/* Developer checks: tips as rows */
+.svw .dlist > div { padding: 10px 0; }
+
+/* Export: a code block with Copy in its header, then a full-width Download */
+.svw .codebox { border-radius: 16px; background: var(--dbox); overflow: hidden; }
+.svw .codehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; box-shadow: 0 1px 0 var(--line); }
+.svw .codehead > span { font: 400 12px/18px var(--mono); color: var(--ddesc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svw .codehead .btn.codecopy { height: 30px; padding: 0 10px; border-radius: 8px; background: var(--card); font-size: 12px; }
+.svw .codebox pre.code { margin: 0; border-radius: 0; background: none; max-height: 220px; }
+.svw .btn.wide { width: 100%; }
+.svw ol.figsteps { margin: 0; padding: 16px 16px 16px 32px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Compare: two columns, each fact in a row */
+.svw .cmphead, .svw .cmprow { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.svw .cmphead { padding: 0 12px; }
+.svw .cmphead b { font: 500 12px/18px var(--ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .cmprows { display: flex; flex-direction: column; border-radius: 12px; background: var(--dbox); padding: 0 12px; }
+.svw .cmprow { padding: 10px 0; border-top: 1px solid var(--line); font: 400 13px/18px var(--ui); color: var(--ink); overflow-wrap: anywhere; }
+.svw .cmprow:first-child { border-top: 0; }
+.svw .cmprow .k { color: var(--ddesc); font-size: 12px; }
+.svw .cmprow.font .k { color: var(--ink); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .cmprow .yes { color: var(--ink); } .svw .cmprow .no { color: var(--ddesc); }
+.svw .tssum .sysagain { position: static; align-self: center; margin: 0 4px; box-shadow: none; }
+.svw .cr .cs { flex-direction: row; align-items: center; justify-content: flex-end; gap: 4px; }
+.svw .cr .cs svg { flex: none; }
