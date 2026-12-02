@@ -8,7 +8,7 @@ export const css = `
 button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; padding: 0; }
 button:focus-visible { outline: 2px solid #2F6BFF; outline-offset: 2px; }
 svg { display: block; flex: none; }
-.kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12), 0 1px 0 rgba(0,0,0,0.06); font: 500 10.5px/1 "FFP Geist Mono", ui-monospace, monospace; color: #4B5059; vertical-align: middle; }
+.kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12), 0 1px 0 rgba(0,0,0,0.06); font: 500 10.5px/1 "FFP Geist Mono", ui-monospace, monospace; color: #4B5059; vertical-align: middle; text-transform: uppercase; }
 
 /* The outline around the text under the pointer */
 .hl {
