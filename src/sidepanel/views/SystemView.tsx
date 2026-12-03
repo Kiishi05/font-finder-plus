@@ -266,62 +266,57 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     toast('The page is back as it was');
   };
 
-  if (mode === 'done' && clip && result) {
-    const missed = result.applied.filter((a) => !a.count).length;
-    return (
-      <div className="figpaste" id="sys-figma-paste">
-        <div className="fph">
-          <b>{clip.name}</b>
-          <span>On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</span>
-        </div>
-        <div className="landed">
-          {clip.styles.map((s, i) => {
-            const a = s.role === 'none' ? null : result.applied.find((x) => x.name === s.name && x.role === s.role);
-            return (
-              <div key={i} className="lrow2">
-                <span className="nm"><b>{s.name}</b><small>{s.family} {s.weight} · {s.size}px</small></span>
-                <span className={`where${a?.count ? ' on' : ''}`}>{!a ? 'Not applied' : a.count ? `${s.role === 'body' ? 'Body text' : s.role === 'label' ? 'Labels' : s.role.toUpperCase()} · ${a.count}` : `No ${s.role === 'body' ? 'body text' : s.role} here`}</span>
-                {a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
-              </div>
-            );
-          })}
-        </div>
-        <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
-      </div>
-    );
-  }
-  if (mode === 'field' || mode === 'busy') {
-    return (
-      <div className="figpaste" id="sys-figma-paste">
-        <div className="fph row">
-          <b>Paste type from Figma</b>
-          <button className="iconbtn sm" aria-label="Close" onClick={() => setMode('idle')}><Icon icon={Cancel01Icon} size={16} /></button>
-        </div>
-        <ol className="fpsteps">
-          <li>In Figma, open the Font Finder Plus plugin.</li>
-          <li>Choose See it on the web, then paste here.</li>
-        </ol>
-        <input
-          ref={field}
-          className="field"
-          aria-label="Paste type from Figma"
-          placeholder={mode === 'busy' ? 'Putting it on the page…' : 'Paste here'}
-          disabled={mode === 'busy'}
-          value=""
-          onPaste={(e) => { e.preventDefault(); apply(e.clipboardData.getData('text')); }}
-          onChange={(e) => apply(e.target.value)}
-        />
-        {bad && <p className="hint"><Icon icon={Alert02Icon} size={16} /><span>That is not type from the Figma plugin. Copy it again in Figma, then paste.</span></p>}
-      </div>
-    );
-  }
+  const open = mode !== 'idle';
+  const missed = result ? result.applied.filter((a) => !a.count).length : 0;
+  // Like For developers: the grey row stays; what it opens sits below it.
   return (
-    <button className="mfentry small" id="sys-figma-paste" onClick={start}>
-      <Icon icon={SysClipboardIcon} size={16} className="ic" />
-      <span className="t"><b>Paste type from Figma</b></span>
-      <span className="tip tipr inf" data-tip="Try text styles from the Figma plugin on this page." aria-label="Try text styles from the Figma plugin on this page."><Icon icon={InformationCircleIcon} size={14} /></span>
-      <Icon icon={ArrowRight01Icon} size={16} className="chev" />
-    </button>
+    <div className="figpaste" id="sys-figma-paste">
+      <button className="mfentry small" aria-expanded={open} onClick={() => (open ? (mode === 'done' ? undo() : setMode('idle')) : start())}>
+        <Icon icon={SysClipboardIcon} size={16} className="ic" />
+        <span className="t"><b>{mode === 'done' && clip ? clip.name : 'Paste type from Figma'}</b></span>
+        {!open && <span className="tip tipr inf" data-tip="Try text styles from the Figma plugin on this page." aria-label="Try text styles from the Figma plugin on this page."><Icon icon={InformationCircleIcon} size={14} /></span>}
+        <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} className="chev" />
+      </button>
+      {(mode === 'field' || mode === 'busy') && (
+        <div className="fpbody">
+          <ol className="fpsteps">
+            <li>In Figma, open the Font Finder Plus plugin.</li>
+            <li>Choose See it on the web, then paste here.</li>
+          </ol>
+          <div className="fpfield">
+            <input
+              ref={field}
+              className="field"
+              aria-label="Paste type from Figma"
+              placeholder={mode === 'busy' ? 'Putting it on the page…' : 'Paste here'}
+              disabled={mode === 'busy'}
+              value=""
+              onPaste={(e) => { e.preventDefault(); apply(e.clipboardData.getData('text')); }}
+              onChange={(e) => apply(e.target.value)}
+            />
+            {bad && <p className="hint"><Icon icon={Alert02Icon} size={13} /><span>That is not type from the Figma plugin. Copy it again in Figma, then paste.</span></p>}
+          </div>
+        </div>
+      )}
+      {mode === 'done' && clip && result && (
+        <div className="fpbody">
+          <p className="fpnote">On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</p>
+          <div className="landed">
+            {clip.styles.map((s, i) => {
+              const a = s.role === 'none' ? null : result.applied.find((x) => x.name === s.name && x.role === s.role);
+              return (
+                <div key={i} className="lrow2">
+                  <span className="nm"><b>{s.name}</b><small>{s.family} {s.weight} · {s.size}px</small></span>
+                  <span className={`where${a?.count ? ' on' : ''}`}>{!a ? 'Not applied' : a.count ? `${s.role === 'body' ? 'Body text' : s.role === 'label' ? 'Labels' : s.role.toUpperCase()} · ${a.count}` : `No ${s.role === 'body' ? 'body text' : s.role} here`}</span>
+                  {a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
+                </div>
+              );
+            })}
+          </div>
+          <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
+        </div>
+      )}
+    </div>
   );
 }
 

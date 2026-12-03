@@ -564,7 +564,7 @@ try {
   check('compare shows the other tab', /127\.0\.0\.1|Second page/.test(cmp) && /Fonts/.test(cmp) && /Body text/.test(cmp), cmp.slice(0, 120).replace(/\n/g, ' '));
 
   // Paste type from Figma: the plugin's format, applied to the page, with undo.
-  await panel.locator('button#sys-figma-paste').click();
+  await panel.locator('#sys-figma-paste > button.mfentry').click();
   await panel.waitForSelector('#sys-figma-paste input', { timeout: 5000 }).catch(() => {});
   const figType = '{"ffp":"figma-type","v":1,"name":"Northwind type","styles":[{"name":"Display","role":"h1","family":"Fraunces","weight":600,"size":64,"lineHeight":68,"letterSpacing":-0.02},{"name":"Body","role":"body","family":"Inter","weight":400,"size":18,"lineHeight":28,"letterSpacing":0},{"name":"Spare","role":"none","family":"Inter","weight":400,"size":12,"lineHeight":16,"letterSpacing":0}]}';
   if (await panel.locator('#sys-figma-paste input').count()) await panel.locator('#sys-figma-paste input').fill(figType);

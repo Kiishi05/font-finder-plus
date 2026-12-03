@@ -666,7 +666,7 @@ try {
       await P.locator('#sys-compare button.fold').click();
     });
     await step(F, 'Paste type from Figma', async () => {
-      await P.locator('button#sys-figma-paste').click();
+      await P.locator('#sys-figma-paste > button.mfentry').click();
       await P.waitForSelector('#sys-figma-paste input', { timeout: 5000 });
       await cap(P, F, 8, 'Paste type from Figma · Empty paste field');
       await P.locator('#sys-figma-paste input').fill('hello');

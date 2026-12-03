@@ -551,3 +551,37 @@
 .svw .secnav button:not([aria-current='true']) { color: var(--dchipdesc); }
 .svw .cpill:has(.scorepill) { color: var(--ink); }
 .svw .cpill:has(.scorepill.ok), .svw .cpill:has(.scorepill.warn), .svw .cpill:has(.scorepill.bad) { color: var(--ink); }
+
+/* ===== System v4, round 2 ===== */
+/* Health parts: the grey row stays; what it opens sits below it with no box (like Each family) */
+.svw .syspart, .svw .syspart.open { background: none; border-radius: 0; }
+.svw .sysparts .part { background: var(--dchip); }
+@media (hover: hover) and (pointer: fine) { .svw .sysparts .part:hover { background: var(--hover); } }
+.svw .finds { gap: 12px; padding: 12px 12px 8px; }
+/* Icon and text start on the same line */
+.svw .find { align-items: flex-start; gap: 10px; }
+.svw .find .st, .svw .dlist .st { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 18px; flex: none; }
+.svw .find > span, .svw .dlist p { font: 400 13px/18px var(--ui); }
+
+/* Paste type from Figma: the grey row stays; the steps, field and results sit below it */
+.svw .figpaste, .svw .figpaste:has(.fpbody) { display: flex; flex-direction: column; gap: 0; padding: 0; border-radius: 0; background: none; }
+.svw .fpbody { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 4px; }
+.svw .fpbody .fpsteps { margin: 0; }
+.svw .fpfield { display: flex; flex-direction: column; gap: 10px; }
+.svw .fpfield .hint { margin: 0; display: flex; align-items: flex-start; gap: 6px; font: 400 11px/15px var(--ui); color: var(--ddesc); }
+.svw .fpfield .hint svg { width: 13px; height: 13px; flex: none; margin-top: 1px; color: var(--st-no); }
+.svw .fpnote { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.svw .fpbody .landed .lrow2 { padding: 6px 0; border: 0; }
+.svw .fpbody .btn { background: var(--dchip); }
+.svw .mfentry .chev { margin-left: auto; }
+
+/* ===== System v4, round 3 (spacing) ===== */
+/* Status icon in a box, 2px down so it lines up with the first line of text */
+.svw .find .st, .svw .dlist .st { height: 18px; padding-top: 2px; box-sizing: border-box; align-items: flex-start; }
+.svw .find .st svg, .svw .dlist .st svg { width: 14px; height: 14px; }
+/* The opened list: 4px more between rows, 8px more above and below */
+.svw .finds { gap: 16px; padding: 20px 12px 16px; }
+/* Paste type from Figma: 4px more between the steps, 8px more between the field and the error */
+.svw .fpbody .fpsteps { gap: 8px; }
+.svw .fpfield { gap: 18px; }
+.svw .find .st, .svw .dlist .st { height: 20px; padding-top: 4px; }
