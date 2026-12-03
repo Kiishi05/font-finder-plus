@@ -596,3 +596,9 @@
 .svw .sysagain.tip:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
 /* Paste type from Figma: the field and the button are as wide as the rows above */
 .svw .fpbody .fpfield, .svw .fpbody > .btn { margin: 0 -12px; }
+/* Type scale rows are not buttons: no hover, no pointer */
+.svw .ctbl .cr { cursor: default; }
+@media (hover: hover) and (pointer: fine) { .svw .ctbl .cr:hover { background: var(--dbox); } }
+/* Light mode: green and amber dark enough to read on the grey boxes (AA); dark mode keeps your colours */
+:root:not([data-theme='dark']) .svw { --st-ok: #2A722A; --st-warn: #985A00; --st-no: #C62828; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; } }

@@ -100,7 +100,6 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
 // ------------------------------------------------------------- clean scale
 
 const FIRST = 8;
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 const RATIO_NAME: Record<string, string> = { '1.2': 'minor third', '1.25': 'major third', '1.333': 'perfect fourth' };
 
@@ -138,11 +137,7 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
     if (!r?.ok) toast('No answer. Reload the page');
     else toast(`Showing the ×${ratio} scale`);
   };
-  const again = () => {
-    const svg = spinRef.current?.querySelector('svg');
-    if (svg && !reduced()) svg.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 500, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    onAgain();
-  };
+  const again = () => onAgain();
 
   return (
     <Block id="sys-styles" title="Type scale" info="Every text size this page uses, biggest first, and the size it would be on a tidy scale." count={`${styles.length} ${styles.length === 1 ? 'size' : 'sizes'}`}>
@@ -181,23 +176,18 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   );
 }
 
-function ScaleRow({ s, font, tabId, ideal, diff, far, toast }: { s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast: (m: string) => void }) {
+/** One size: the style, then "48 → 51px"; a size already on the scale shows a tick. Not clickable: only Try on page changes the page. */
+function ScaleRow({ s, font, tabId, ideal, diff, far }: { s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast?: (m: string) => void }) {
   const preview = usePreviewFamily(font ?? { family: s.family, kind: 'local', files: [] }, tabId);
   const name = prettyStyleName(s.name);
   const size = +s.size.toFixed(1);
-  const show = async () => {
-    if (tabId == null) return;
-    const r = await sendToTab<{ shown: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: `style:${s.id}`, label: name });
-    if (r && !r.shown && !r.cleared) toast('Not visible on the page');
-  };
-  // The style, then "48 → 51px"; a size already on the scale shows a tick.
   return (
-    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={`${name}: ${size}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`}>
+    <div className={`cr${far ? ' far' : ''}`} data-style={s.name} aria-label={`${name}: ${size}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}`}>
       <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>
       <span className="cs" title={diffText(diff)}>
         {diff === 0 ? <><span className="cy">{size}px</span><Icon icon={Tick02Icon} size={14} /></> : <><span className="cy">{size}</span><Icon icon={ArrowRight01Icon} size={12} /><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span></>}
       </span>
-    </button>
+    </div>
   );
 }
 
