@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily } from '../../shared/catalog';
 import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip } from '../../shared/figmatype';
 import {
-  Alert02Icon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysRefreshIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
+  Alert02Icon, ArrowReloadHorizontalIcon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
   SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
@@ -153,7 +153,7 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
           ))}
         </div>
         <button className="iconbtn sm tip tipr sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
-          <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
+          <span ref={spinRef} className="spin"><Icon icon={ArrowReloadHorizontalIcon} size={16} /></span>
         </button>
       </div>
       <div className="ctbl vb">

@@ -115,7 +115,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const [pick, setPick] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   // The collection Save all made, once it has saved.
-  const [savedTo, setSavedTo] = useState<{ id: number; name: string; n: number } | null>(null);
+  const [savedTo, setSavedTo] = useState<{ id: number; name: string; n: number; fresh: string[] } | null>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -204,29 +204,49 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const chosen = (i: number) => pick[i] ?? results[i]?.matches[0]?.family ?? null;
 
   const saveAll = async () => {
+    // Saved already: a second tap undoes it (the new fonts and the new collection go away).
     if (savedTo) {
-      toast(`Already saved to “${savedTo.name}”`);
+      setSaving(true);
+      try {
+        for (const fid of savedTo.fresh) {
+          const row = await db.savedFonts.where('fontId').equals(fid).first();
+          if (row?.id != null) await db.savedFonts.delete(row.id);
+        }
+        for (const row of await db.savedFonts.where('collectionIds').equals(savedTo.id).toArray()) {
+          await db.savedFonts.update(row.id!, { collectionIds: row.collectionIds.filter((c) => c !== savedTo.id) });
+        }
+        await db.collections.delete(savedTo.id);
+        toast(`Removed “${savedTo.name}”`);
+        setSavedTo(null);
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     setSaving(true);
     try {
       const col = await newImageCollection();
       const done = new Set<string>();
+      const fresh: string[] = [];
+      const keep = async (name: string) => {
+        const rec = recordForName(name);
+        if (!(await db.savedFonts.where('fontId').equals(rec.id).first())) fresh.push(rec.id);
+        await saveWithImage(rec, image, col);
+        done.add(name);
+      };
       for (const n of names) {
         if (done.has(n.name)) continue;
-        await saveWithImage(recordForName(n.name), image, col);
-        done.add(n.name);
+        await keep(n.name);
       }
       for (let i = 0; i < blocks.length; i++) {
         const r = results[i];
         const fam = chosen(i);
         if (!fam || !r || r.verdict === 'unlikely' || r.matches.find((m) => m.family === fam)?.onPage || done.has(fam)) continue;
-        await saveWithImage(recordForName(fam), image, col);
-        done.add(fam);
+        await keep(fam);
       }
       if (done.size) {
         const name = (await db.collections.get(col))?.name ?? 'a new collection';
-        setSavedTo({ id: col, name, n: done.size });
+        setSavedTo({ id: col, name, n: done.size, fresh });
         toast(`Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection`);
       } else {
         await db.collections.delete(col);
@@ -247,7 +267,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
 
   // Save all: only once every line is matched and there is something to save; then it shows where they went.
   const saveAllBtn = pending || total === 0 ? null : (
-    <button className={`btn wide saveall${savedTo ? ' saved' : ''}`} aria-pressed={!!savedTo} onClick={saveAll} disabled={saving} title={savedTo ? `Saved to “${savedTo.name}” in your Library` : 'Save every font found to a new collection, with the picture'}>
+    <button className={`btn wide saveall${savedTo ? ' saved' : ''}`} aria-pressed={!!savedTo} onClick={saveAll} disabled={saving} title={savedTo ? `Saved to “${savedTo.name}”. Tap again to remove it` : 'Save every font found to a new collection, with the picture'}>
       <Icon icon={Bookmark02Icon} size={16} filled={!!savedTo} />{saving ? 'Saving…' : savedTo ? `Saved ${savedTo.n} ${savedTo.n === 1 ? 'font' : 'fonts'} to a collection` : 'Save all to a collection'}
     </button>
   );

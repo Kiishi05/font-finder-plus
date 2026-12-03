@@ -442,3 +442,6 @@
 .tester.tbar .ddbtn > svg, .tester.tbar .ddbtn .chev { color: var(--ink); }
 /* Language button and Size slider: the same height */
 .tester.tbar .ddbtn, .tester.tbar .bslider.tbar-sizebar { box-sizing: border-box; height: 36px; min-height: 36px; }
+/* The language button and the Size bar: same height, same grey, so they read as a pair */
+.tester.tbar .ddbtn { background: var(--bs-bg); }
+@media (hover: hover) and (pointer: fine) { .tester.tbar .ddbtn:hover { background: var(--bs-fill); } }

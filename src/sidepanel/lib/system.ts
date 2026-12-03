@@ -29,9 +29,13 @@ export function nameStyles(styles: TextStyle[]): NamedStyle[] {
   const used = new Map<string, number>();
   const out = list.map((s) => {
     const tag = top(s.tags) ?? '';
-    const role = top(s.roles) as Role | null;
+    // A style is only named after a kind of text (Link, Button, H2…) when nearly all of it is that kind,
+    // so Show on page never outlines plain text under a "Link" name.
+    const share = (m: Record<string, number>, k: string | null) => (k ? (m[k] ?? 0) / Math.max(1, s.count) : 0);
+    const roleTop = top(s.roles) as Role | null;
+    const role = share(s.roles, roleTop) >= 0.75 ? roleTop : null;
     let name: string;
-    if (/^h[1-6]$/.test(tag)) name = tag;
+    if (/^h[1-6]$/.test(tag) && share(s.tags, tag) >= 0.75) name = tag;
     else if (s === body) name = 'body';
     else if (role === 'button') name = 'button';
     else if (role === 'code') name = 'code';
