@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily } from '../../shared/catalog';
 import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip } from '../../shared/figmatype';
 import {
-  Alert02Icon, InformationCircleIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysRefreshIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
+  Alert02Icon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysRefreshIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
   SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
@@ -10,7 +10,7 @@ import { CLEAN_RATIOS, cleanScale, closestRatio, diffText } from '../../shared/t
 import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../../shared/types';
 import { Icon } from '../components/Icon';
 import { Block } from '../components/Block';
-import { useSvar } from '../lib/ivariant';
+import { SectionNav } from './details/SectionNav';
 import { applyToPage, undoOnPage, useAppliedOwner } from '../lib/applytype';
 import { buildFigmaPayload } from '../lib/figma';
 import { freeCssUrl, swapFaces } from '../lib/google';
@@ -40,6 +40,16 @@ function useCopied() {
   return [copied, mark] as const;
 }
 
+const SYS_SECTIONS: [string, string][] = [
+  ['sys-styles', 'Type scale'],
+  ['sys-try', 'Try other type'],
+  ['sys-health', 'Readability'],
+  ['sys-dev', 'Developer'],
+  ['sys-parts', 'Health'],
+  ['sys-export', 'Export'],
+  ['sys-compare', 'Compare'],
+];
+
 export function SystemView({ tab, toast, onMyFonts }: Props) {
   const ready = !!tab.ping;
   const { scan } = usePageScan(tab.tabId, ready, tab.ping?.url, tab.fontsVersion);
@@ -65,8 +75,9 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
       {error && <div className="notice neutral"><Icon icon={Alert02Icon} size={15} />{error}</div>}
       {system && scan && health && (
         <>
+          <SectionNav items={SYS_SECTIONS} />
           <ScaleCard styles={styles} scan={scan} tabId={tab.tabId} toast={toast} onAgain={rerun} loading={loading} />
-          <Block title="Try other type" info="Put your own fonts, or type from the Figma plugin, on this page to see how it looks." className="strybox">
+          <Block id="sys-try" title="Try other type" info="Put your own fonts, or type from the Figma plugin, on this page to see how it looks." className="strybox">
             <button className="mfentry" onClick={onMyFonts}>
               <Icon icon={SysMagicIcon} size={16} className="ic" />
               <span className="t"><b>Use with my fonts</b></span>
@@ -99,7 +110,6 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   const best = useMemo(() => closestRatio(sorted.map((s) => s.size), base), [sorted, base]);
   const [ratio, setRatio] = useState<number>(best);
   useEffect(() => setRatio(best), [best]);
-  const variant = useSvar();
   const rows = useMemo(() => cleanScale(sorted, (s) => s.size, base, ratio), [sorted, base, ratio]);
   const off = rows.filter((r) => r.diff !== 0);
   const far = rows.filter((r) => r.far).length;
@@ -146,16 +156,15 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
           <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
         </button>
       </div>
-      <div className={`ctbl v${variant}`}>
-        {variant === 'a' && <div className="ch" aria-hidden="true"><span>Style</span><span>This site</span><span /><span>Clean scale</span></div>}
-        {variant === 'b' && <div className="ch legend" aria-hidden="true"><span>Style</span><span>This site → clean scale</span></div>}
+      <div className="ctbl vb">
+        <div className="ch legend" aria-hidden="true"><span>Style</span><span>This site → clean scale</span></div>
         {shown.map((r) => (
-          <ScaleRow key={r.item.id} variant={variant} s={r.item} font={fonts.get(r.item.fontKey) ?? null} tabId={tabId} ideal={r.ideal} diff={r.diff} far={r.far} toast={toast} />
+          <ScaleRow key={r.item.id} s={r.item} font={fonts.get(r.item.fontKey) ?? null} tabId={tabId} ideal={r.ideal} diff={r.diff} far={r.far} toast={toast} />
         ))}
       </div>
       {rows.length > FIRST && (
-        <button className="btn sm morebtn" aria-expanded={all} onClick={() => setAll(!all)}>
-          <Icon icon={ArrowDown01Icon} size={14} className={all ? 'flip' : undefined} />{all ? 'Show fewer' : `${rows.length - FIRST} more`}
+        <button className="btn wide dshowall morebtn" aria-expanded={all} onClick={() => setAll(!all)}>
+          <Icon icon={ArrowDown01Icon} size={16} className={all ? 'flip' : undefined} />{all ? 'Show fewer' : `Show all ${rows.length} sizes`}
         </button>
       )}
       <div className="exacts">
@@ -172,7 +181,7 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   );
 }
 
-function ScaleRow({ variant, s, font, tabId, ideal, diff, far, toast }: { variant: 'a' | 'b' | 'c'; s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast: (m: string) => void }) {
+function ScaleRow({ s, font, tabId, ideal, diff, far, toast }: { s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast: (m: string) => void }) {
   const preview = usePreviewFamily(font ?? { family: s.family, kind: 'local', files: [] }, tabId);
   const name = prettyStyleName(s.name);
   const size = +s.size.toFixed(1);
@@ -181,40 +190,12 @@ function ScaleRow({ variant, s, font, tabId, ideal, diff, far, toast }: { varian
     const r = await sendToTab<{ shown: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: `style:${s.id}`, label: name });
     if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
-  const label = `${name}: ${size}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`;
-  const nameEl = <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>;
-  if (variant === 'c') {
-    // C: the style on top; under it, this site and the clean scale written out.
-    return (
-      <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
-        {nameEl}
-        <span className="cpair">
-          <span><small>This site</small><b>{size}px</b></span>
-          <span className="cs"><small>Clean scale</small><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span><em>{diffText(diff)}</em></span>
-        </span>
-      </button>
-    );
-  }
-  if (variant === 'b') {
-    // B: one line: the style, then "48 → 51px"; the same size shows a tick.
-    return (
-      <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
-        {nameEl}
-        <span className="cs" title={diffText(diff)}>
-          {diff === 0 ? <><span className="cy">{size}px</span><Icon icon={Tick02Icon} size={14} /></> : <><span className="cy">{size}</span><Icon icon={ArrowRight01Icon} size={12} /><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span></>}
-        </span>
-      </button>
-    );
-  }
-  // A: as in v2: style, this site, arrow, clean scale with the difference under it.
+  // The style, then "48 → 51px"; a size already on the scale shows a tick.
   return (
-    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
-      {nameEl}
-      <span className="cy">{size}px</span>
-      <span className="ar" aria-hidden="true"><Icon icon={ArrowRight01Icon} size={14} /></span>
-      <span className="cs">
-        <span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span>
-        <small>{diffText(diff)}</small>
+    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={`${name}: ${size}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`}>
+      <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>
+      <span className="cs" title={diffText(diff)}>
+        {diff === 0 ? <><span className="cy">{size}px</span><Icon icon={Tick02Icon} size={14} /></> : <><span className="cy">{size}</span><Icon icon={ArrowRight01Icon} size={12} /><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span></>}
       </span>
     </button>
   );
@@ -485,15 +466,14 @@ function DevCard({ system, scan }: { system: SystemScan; scan: PageScan }) {
             ))}
           </div>
           {tips.length > TIPS && (
-            <button className="btn sm morebtn" aria-expanded={allTips} onClick={() => setAllTips(!allTips)}>
-              <Icon icon={ArrowDown01Icon} size={14} className={allTips ? 'flip' : undefined} />{allTips ? 'Show fewer' : `${tips.length - TIPS} more`}
+            <button className="btn wide dshowall" aria-expanded={allTips} onClick={() => setAllTips(!allTips)}>
+              <Icon icon={ArrowDown01Icon} size={16} className={allTips ? 'flip' : undefined} />{allTips ? 'Show fewer' : `Show all ${tips.length} tips`}
             </button>
           )}
           {(d.families.length > 0 || system.dev.preloads.length > 0) && (
             <div className="famsbox">
-              <button className="btn wide fold famhead" aria-expanded={fams} onClick={() => setFams(!fams)}>
-                <span className="t"><span className="h">Each family</span><span className="sub">{d.families.length} {d.families.length === 1 ? 'family' : 'families'}: files loaded, weights and font-display</span></span>
-                <Icon icon={fams ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+              <button className="btn wide devbtn famhead" aria-expanded={fams} onClick={() => setFams(!fams)}>
+                <Icon icon={SourceCodeIcon} size={16} /><span className="grow">Each family · {d.families.length} {d.families.length === 1 ? 'family' : 'families'}</span><Icon icon={fams ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
               </button>
               {fams && (
                 <div className="fams">

@@ -597,15 +597,6 @@ try {
       await cap(P, F, 1.5, 'Top · Dark');
       await setTheme(P, 'light');
     });
-    await step(F, 'Type scale · Variants', async () => {
-      for (const [k, v] of ['b', 'c'].entries()) {
-        await P.evaluate((x) => { document.documentElement.dataset.svar = x; }, v);
-        await P.waitForTimeout(300);
-        await cap(P, F, 1.6 + k / 10, `Type scale · Variant ${v.toUpperCase()}`);
-      }
-      await P.evaluate(() => { delete document.documentElement.dataset.svar; });
-      await P.waitForTimeout(200);
-    });
     await step(F, 'Health part open', async () => {
       await P.locator('#sys-parts button.part').first().click().catch(() => {});
       await P.waitForTimeout(200);

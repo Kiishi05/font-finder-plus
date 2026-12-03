@@ -489,7 +489,7 @@ try {
   // Clean scale: this site next to a tidy scale built from the body size.
   const scaleText = await panel.locator('#sys-styles').innerText();
   check('clean scale: explainer names the body size and the step', /tidy scale built from the body size \(\d+(\.\d)?px\): each step is 1\.(2|25|333)× the one before/.test(scaleText), scaleText.slice(0, 200).replace(/\n/g, ' '));
-  check('clean scale: ratio chips mark the closest, each row shows this site and the clean scale', /closest/.test(scaleText) && /Style\s+This site\s+Clean scale/.test(scaleText) && (await panel.locator('#sys-styles .cr').count()) >= 3);
+  check('clean scale: ratio chips mark the closest, each row shows this site and the clean scale', /closest/.test(scaleText) && /This site → clean scale/.test(scaleText) && (await panel.locator('#sys-styles .cr').count()) >= 3);
   await panel.locator('#sys-styles .seg button', { hasText: '×1.333' }).click();
   check('switching the ratio redoes the scale', /each step is 1\.333×/.test(await panel.locator('#sys-styles').innerText()));
   const farLook = await panel.evaluate(() => {
