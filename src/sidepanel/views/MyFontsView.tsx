@@ -5,6 +5,7 @@ import { ArrowLeft01Icon, ArrowRight01Icon, Copy01Icon, Download01Icon, FigmaIco
 import { sendToTab, type ApplyTypeFace } from '../../shared/messages';
 import type { AdaptKey, TypeMetrics } from '../../shared/typeadapt';
 import { Icon } from '../components/Icon';
+import { Block } from '../components/Block';
 import { applyToPage, undoOnPage } from '../lib/applytype';
 import { copyToClipboard, usePageScan, useSystemScan, type TabState } from '../lib/hooks';
 import { libraryFonts, localFonts, localFontsReady, measurePicked, nameFont, pageFontFor, searchFonts, type PickedFont } from '../lib/myfonts';
@@ -120,7 +121,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
 
   if (!ready || !system) {
     return (
-      <div className="mfv">
+      <div className="mfv mfw">
         <SubTop step={step} onBack={back} />
         <section className="section"><p className="sub">{ready ? 'Reading the page\'s text styles…' : 'Click the Font Finder Plus icon on a page first.'}</p></section>
       </div>
@@ -128,10 +129,10 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
   }
 
   return (
-    <div className="mfv">
+    <div className="mfv mfw">
       <SubTop step={step} onBack={back} />
       {step === 1 && (
-        <section className="section" id="mf-pick">
+        <Block id="mf-pick" title="Pick your fonts" info="Choose a heading and a body font from your Library, Google Fonts or this computer. A mono font is optional." count={`${[fonts.heading, fonts.body, fonts.mono].filter(Boolean).length} of 3`}>
           <p className="sub">Tap a slot to choose from your Library, Google Fonts or this computer.</p>
           <div className="slots">
             {(['heading', 'body', 'mono'] as Slot[]).map((slot) => (
@@ -146,11 +147,11 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
               {fonts.heading && fonts.body ? 'See your styles' : 'Pick a heading and body font'}<Icon icon={ArrowRight01Icon} size={16} />
             </button>
           </div>
-        </section>
+        </Block>
       )}
       {step === 2 && (
         <>
-          <section className="section mfchosen">
+          <Block title="Your fonts" info="The fonts your styles use. Change one to try another." className="mfchosen">
             {(['heading', 'body', 'mono'] as Slot[]).filter((s) => s !== 'mono' || fonts.mono).map((slot) => (
               <div key={slot} className="chosen">
                 <span className="aa" style={{ fontFamily: cssOf.get(fonts[slot]!.id) }} aria-hidden="true">Aa</span>
@@ -158,18 +159,15 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
                 <button className="btn sm" aria-label={`Change ${SLOT_LABEL[slot].toLowerCase()}`} onClick={() => { setPicking(slot); go(1); }}>Change</button>
               </div>
             ))}
-          </section>
-          <section className="section">
+          </Block>
+          <Block title="See it on this page" info="Shows your fonts and sizes on the website in this tab. Turn it off to put the page back.">
             <div className="pvrow">
-              <span className="t"><b id="mf-onpage-label">See it on this page</b><span>Shows your fonts and sizes on the website in this tab. Turn it off to put the page back.</span></span>
+              <span className="t"><b id="mf-onpage-label">{onPage ? 'Showing on this page' : 'Show my fonts on this page'}</b><span>Turn it off to put the page back.</span></span>
               <button className="switch" role="switch" aria-checked={onPage} aria-labelledby="mf-onpage-label" onClick={togglePage} />
             </div>
-          </section>
-          <section className="section" id="mf-styles">
-            <div className="ht">
-              <h2>{rows.length} {rows.length === 1 ? 'style' : 'styles'} in your fonts</h2>
-              <p className="sub">Each value is worked out from the fonts' real proportions. Tap Edit to change one.</p>
-            </div>
+          </Block>
+          <Block id="mf-styles" title="Your styles" info="Each value is worked out from the fonts' real proportions. Tap Edit to change one." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
+            <p className="sub">Each value is worked out from the fonts' real proportions. Tap Edit to change one.</p>
             <div className="mfrows">
               {rows.map((r) => (
                 <StyleRow
@@ -186,7 +184,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
             <div className="acts">
               <button className="btn primary wide" onClick={() => go(3)}>Export these styles<Icon icon={ArrowRight01Icon} size={16} /></button>
             </div>
-          </section>
+          </Block>
         </>
       )}
       {step === 3 && scan && (
@@ -416,7 +414,7 @@ function ExportStep({ rows, names, setNames, format, setFormat, site, toast }: {
   };
   const first = rows[0];
   return (
-    <section className="section" id="mf-export">
+    <Block id="mf-export" title="Export" info="Copy your styles as CSS or Tailwind, or paste them into the Font Finder Plus Figma plugin." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
       <div className="lab">
         <span id="mf-names">Style names</span>
         <div className="seg" role="group" aria-labelledby="mf-names">
@@ -439,20 +437,21 @@ function ExportStep({ rows, names, setNames, format, setFormat, site, toast }: {
               <div key={r.s.id}><span>{names === 'simple' ? r.name : r.s.name}</span><em>{r.font.name} {r.weight} · {fPx(r.size)} / {fLh(r.lh)}</em></div>
             ))}
           </div>
-          <p className="sub">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Font Finder Plus plugin and paste.</p>
-          <div className="acts">
-            <button className="btn primary wide" onClick={copy}><Icon icon={copied ? Tick02Icon : FigmaIcon} size={16} />{copied ? 'Copied' : 'Copy for Figma'}</button>
-          </div>
+          <button className="btn wide" onClick={copy}><Icon icon={copied ? Tick02Icon : FigmaIcon} size={16} />{copied ? 'Copied' : 'Copy for Figma'}</button>
+          <p className="sub foot">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Font Finder Plus plugin and paste.</p>
         </>
       ) : (
         <>
-          <pre className="code" tabIndex={0} aria-label={`${format === 'css' ? 'CSS' : 'Tailwind'} code`}>{code}</pre>
-          <div className="acts row2">
-            <button className="btn primary grow" onClick={copy}><Icon icon={copied ? Tick02Icon : Copy01Icon} size={16} />{copied ? 'Copied' : `Copy ${format === 'css' ? 'CSS' : 'Tailwind'}`}</button>
-            <button className="btn" onClick={download}><Icon icon={Download01Icon} size={16} />Download</button>
+          <div className="codebox">
+            <div className="codehead">
+              <span>{format === 'css' ? 'my-type.css' : 'my-theme.css'}</span>
+              <button className="btn sm codecopy" onClick={copy} aria-label={`Copy ${format === 'css' ? 'CSS' : 'Tailwind'}`}><Icon icon={copied ? Tick02Icon : Copy01Icon} size={14} />{copied ? 'Copied' : 'Copy'}</button>
+            </div>
+            <pre className="code" tabIndex={0} aria-label={`${format === 'css' ? 'CSS' : 'Tailwind'} code`}>{code}</pre>
           </div>
+          <button className="btn wide" onClick={download}><Icon icon={Download01Icon} size={16} />Download {format === 'css' ? 'my-type.css' : 'my-theme.css'}</button>
         </>
       )}
-    </section>
+    </Block>
   );
 }

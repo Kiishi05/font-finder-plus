@@ -585,7 +585,7 @@ try {
   check('the example font link is gone', !/Try with Instrument Serif/.test(await panel.locator('body').innerText()));
   await panel.locator('.slot', { hasText: 'Heading font' }).click();
   const search = panel.locator('.picker .search input');
-  check('a slot opens a font search (44px field, no stroke)', await search.evaluate((i) => { const l = i.closest('.search'); const cs = getComputedStyle(l); return l.getBoundingClientRect().height === 44 && cs.borderTopWidth === '0px'; }).catch(() => false));
+  check('a slot opens a font search (40px field, no stroke)', await search.evaluate((i) => { const l = i.closest('.search'); const cs = getComputedStyle(l); return l.getBoundingClientRect().height === 40 && cs.borderTopWidth === '0px'; }).catch(() => false));
   await search.fill('Instrument Serif');
   await panel.locator('.fitem', { hasText: 'Instrument Serif' }).first().click();
   await panel.waitForSelector('.slotwrap .picker', { timeout: 5000 });
