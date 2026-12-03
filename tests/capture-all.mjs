@@ -597,6 +597,21 @@ try {
       await cap(P, F, 1.5, 'Top · Dark');
       await setTheme(P, 'light');
     });
+    await step(F, 'Type scale · Variants', async () => {
+      for (const [k, v] of ['b', 'c'].entries()) {
+        await P.evaluate((x) => { document.documentElement.dataset.svar = x; }, v);
+        await P.waitForTimeout(300);
+        await cap(P, F, 1.6 + k / 10, `Type scale · Variant ${v.toUpperCase()}`);
+      }
+      await P.evaluate(() => { delete document.documentElement.dataset.svar; });
+      await P.waitForTimeout(200);
+    });
+    await step(F, 'Health part open', async () => {
+      await P.locator('#sys-parts button.part').first().click().catch(() => {});
+      await P.waitForTimeout(200);
+      await cap(P, F, 5.9, 'Type system health · A part open');
+      await P.locator('#sys-parts button.part').first().click().catch(() => {});
+    });
     await step(F, 'More sizes', async () => {
       const more = P.locator('#sys-styles button.morebtn');
       if (!(await more.count())) return skip(F, 'Scale · All sizes', 'this page has 8 sizes or fewer, so there is no "Show more"');
@@ -628,23 +643,13 @@ try {
       await cap(P, F, 4.5, 'Readability · Contrast shown on page', { wait: 200 });
       await P.locator('#sys-health .tdet button', { hasText: 'Hide outlines' }).click().catch(() => {});
     });
-    await step(F, 'Readability · Variant B', async () => {
-      await P.evaluate(() => { document.documentElement.dataset.svar = 'b'; });
-      await P.waitForTimeout(300);
-      await cap(P, F, 4.6, 'Readability · Variant B');
-      await P.locator('#sys-health .rrow', { hasText: 'passed' }).click().catch(() => {});
-      await P.waitForTimeout(200);
-      await cap(P, F, 4.7, 'Readability · Variant B · Passed open');
-      await P.evaluate(() => { delete document.documentElement.dataset.svar; });
-      await P.waitForTimeout(200);
-    });
     await step(F, 'Developer checks', async () => {
-      await P.locator('#sys-dev button.fold').click();
+      await P.locator('#sys-dev button.fold:not(.famhead)').click();
       await cap(P, F, 5, 'Developer checks · Open');
       await P.locator('#sys-dev button.famhead').click().catch(() => {});
       await P.locator('#sys-parts button.part', { hasText: 'Readability' }).click().catch(() => {});
       await cap(P, F, 5.5, 'Developer checks · Each family and a health part open');
-      await P.locator('#sys-dev button.fold').click();
+      await P.locator('#sys-dev button.fold:not(.famhead)').click();
     });
     await step(F, 'Export', async () => {
       await P.locator('#sys-export .sysdd > button').click();

@@ -489,9 +489,11 @@ try {
   // Clean scale: this site next to a tidy scale built from the body size.
   const scaleText = await panel.locator('#sys-styles').innerText();
   check('clean scale: explainer names the body size and the step', /tidy scale built from the body size \(\d+(\.\d)?px\): each step is 1\.(2|25|333)× the one before/.test(scaleText), scaleText.slice(0, 200).replace(/\n/g, ' '));
-  check('clean scale: a summary of sizes on and off the scale, each row shows its size on the scale', /on the scale/.test(scaleText) && /off it/.test(scaleText) && /×1\.(2|25|333)/.test(scaleText) && (await panel.locator('#sys-styles .cr').count()) >= 3);
+  check('clean scale: ratio chips mark the closest, each row shows this site and the clean scale', /closest/.test(scaleText) && /Style\s+This site\s+Clean scale/.test(scaleText) && (await panel.locator('#sys-styles .cr').count()) >= 3);
+  await panel.locator('#sys-styles .seg button', { hasText: '×1.333' }).click();
+  check('switching the ratio redoes the scale', /each step is 1\.333×/.test(await panel.locator('#sys-styles').innerText()));
   const farLook = await panel.evaluate(() => {
-    const b = document.querySelector('#sys-styles .cr.far .cs b');
+    const b = document.querySelector('#sys-styles .cr.far .cv b');
     if (!b) return 'none';
     const cs = getComputedStyle(b);
     return `${cs.fontWeight}|${cs.color}|${!!b.parentElement.querySelector('.fardot')}`;
@@ -517,7 +519,7 @@ try {
   check('choosing a tile shows its detail', /Body text/.test(await panel.locator('#sys-health .tdet').innerText()));
   // Developer checks are folded.
   check('developer checks start folded', !(await panel.locator('#sys-dev .stat').count()));
-  await panel.locator('#sys-dev button.fold').click();
+  await panel.locator('#sys-dev button.fold:not(.famhead)').click();
   const filesStat = await panel.evaluate(() => [...document.querySelectorAll('#sys-dev .stat')].find((st) => st.querySelector('span')?.textContent === 'Files')?.querySelector('b')?.textContent ?? '');
   check('developer section counts font files', /^[1-9]\d*$/.test(filesStat), `Files ${filesStat}`);
   const exported = async () => panel.locator('#sys-export pre.code').innerText();

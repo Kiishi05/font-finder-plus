@@ -402,3 +402,100 @@
 .svw .tssum .sysagain { position: static; align-self: center; margin: 0 4px; box-shadow: none; }
 .svw .cr .cs { flex-direction: row; align-items: center; justify-content: flex-end; gap: 4px; }
 .svw .cr .cs svg { flex: none; }
+
+/* ===== System v3, round 2 ===== */
+.svw { --dicon: #EBEBEB; --st-ok: #2F7A2F; --st-warn: #9A5B00; --st-no: #B3261E; }
+:root[data-theme='dark'] .svw { --dicon: #313131; --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --dicon: #313131; --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; } }
+
+/* Ratio chips at the top, the refresh button beside them */
+.svw .ratio { flex-direction: row; align-items: center; gap: 8px; }
+.svw .ratio .seg { flex: 1; min-width: 0; flex-wrap: nowrap; }
+.svw .ratio .seg button { height: 40px; border-radius: 12px; white-space: nowrap; }
+.svw .ratio .sysagain { flex: none; margin: 0 -4px 0 0; }
+
+/* Type scale rows: grey boxes, no lines (three versions) */
+.svw .ctbl { display: flex; flex-direction: column; gap: 4px; }
+.svw .ctbl .cr { border-top: 0; border-radius: 12px; background: var(--dbox); padding: 12px; min-height: 0; }
+.svw .ctbl .cr:first-child { border-top: 0; }
+@media (hover: hover) and (pointer: fine) { .svw .ctbl .cr:hover { background: var(--dicon); } .svw .ctbl .cr:hover .cn { color: var(--ink); } }
+.svw .ctbl .cn { font-size: 15px; line-height: 20px; }
+.svw .ctbl .ch { padding: 0 12px 4px; font: 400 12px/18px var(--ui); color: var(--ddesc); }
+/* A: style · this site · arrow · clean scale */
+.svw .ctbl.va .ch, .svw .ctbl.va .cr { display: grid; grid-template-columns: minmax(0, 1fr) 56px 14px 76px; gap: 10px; align-items: start; }
+.svw .ctbl.va .ch span:nth-child(2), .svw .ctbl.va .ch span:nth-child(4) { text-align: right; white-space: nowrap; }
+.svw .ctbl.va .cy { font: 400 13px/20px var(--mono); color: var(--ddesc); text-align: right; }
+.svw .ctbl.va .ar { display: inline-flex; margin-top: 3px; color: var(--ddesc); }
+.svw .ctbl.va .cs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.svw .ctbl.va .cs small { font: 400 11px/14px var(--mono); color: var(--ddesc); }
+/* B: style · "48 → 51px" */
+.svw .ctbl.vb .ch { display: flex; justify-content: space-between; }
+.svw .ctbl.vb .cr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.svw .ctbl.vb .cn { flex: 1; min-width: 0; }
+.svw .ctbl.vb .cs { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; color: var(--ddesc); flex: none; }
+.svw .ctbl.vb .cy { font: 400 13px/18px var(--mono); color: var(--ddesc); }
+/* C: style on top, the two sizes written out under it */
+.svw .ctbl.vc .cr { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.svw .ctbl.vc .cpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.svw .ctbl.vc .cpair > span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--card); }
+.svw .ctbl.vc .cpair small { font: 400 11px/14px var(--ui); color: var(--ddesc); }
+.svw .ctbl.vc .cpair b { font: 400 13px/18px var(--mono); color: var(--ink); }
+.svw .ctbl.vc .cpair .cs { flex-direction: column; justify-content: flex-start; }
+.svw .ctbl.vc .cpair .cs em { font: 400 11px/14px var(--mono); font-style: normal; color: var(--ddesc); }
+.svw .ctbl .cv { display: inline-flex; align-items: center; gap: 6px; }
+.svw .ctbl .cv b { font: 400 13px/20px var(--mono); color: var(--ink); }
+.svw .ctbl .cr.far .cv b { font-weight: 600; }
+
+/* Semantic colours: success, warning, danger */
+.svw .scorepill { font: inherit; }
+.svw .cpill:has(.scorepill.ok) { color: var(--st-ok); }
+.svw .cpill:has(.scorepill.warn) { color: var(--st-warn); }
+.svw .cpill:has(.scorepill.bad) { color: var(--st-no); }
+.svw .tsnum.ok b { color: var(--st-ok); } .svw .tsnum.warn b { color: var(--st-warn); } .svw .tsnum.bad b { color: var(--st-no); }
+.svw .st.warn { color: var(--st-warn); }
+
+/* Readability: grey icon boxes and quote on the grey boxes */
+.svw .tile .st, .svw .tdet .st { background: var(--dicon); }
+.svw .tdet .quote { background: var(--dicon); color: var(--ddesc); }
+
+/* Type system health: ring in its colour, parts as grey rows that open */
+.svw .rscore { display: flex; align-items: center; gap: 16px; position: relative; }
+.svw .rscore .ring { width: 64px; height: 64px; flex: none; }
+.svw .rscore .ring circle { fill: none; stroke-width: 5; }
+.svw .rscore .rtrack { stroke: var(--dicon); }
+.svw .rscore .rfill { stroke-linecap: round; stroke: var(--ink); }
+.svw .rscore.ok .rfill { stroke: var(--st-ok); } .svw .rscore.warn .rfill { stroke: var(--st-warn); } .svw .rscore.bad .rfill { stroke: var(--st-no); }
+.svw .rscore .rnum { position: absolute; left: 0; width: 64px; text-align: center; font: 500 20px/24px var(--ui); color: var(--ink); }
+.svw .rscore .rtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.svw .rscore .rtext b { font: 500 15px/20px var(--ui); color: var(--ink); }
+.svw .rscore .rtext span { font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.svw .sysparts { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.svw .syspart { border-radius: 12px; background: var(--dchip); }
+.svw .sysparts .part { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 72px 28px 16px; align-items: center; gap: 10px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer; }
+.svw .sysparts .part:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.svw .sysparts .part .lbl { font: 500 13px/18px var(--ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .sysparts .part .n { font: 400 13px/18px var(--mono); color: var(--ink); text-align: right; }
+.svw .sysparts .bar { height: 6px; border-radius: 100px; background: var(--dicon); overflow: hidden; }
+.svw .sysparts .bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.svw .sysparts .bar i.ok { background: var(--st-ok); } .svw .sysparts .bar i.warn { background: var(--st-warn); } .svw .sysparts .bar i.bad { background: var(--st-no); }
+.svw .finds { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.svw .find { display: flex; align-items: flex-start; gap: 10px; padding: 0; border: 0; font: 400 13px/18px var(--ui); color: var(--ink); }
+.svw .find .st { background: var(--card); width: 22px; height: 22px; }
+
+/* Developer checks: tips and families as grey rows, no lines */
+.svw .dlist { gap: 4px; }
+.svw .dlist > div, .svw .dlist > div:first-child { padding: 10px 12px; border: 0; border-radius: 12px; background: var(--dbox); align-items: flex-start; }
+.svw .dlist .st { background: var(--dicon); margin-top: -2px; }
+.svw .famsbox { background: none; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 4px; }
+.svw .fams { margin: 0; padding: 0; background: none; gap: 4px; }
+.svw .fam, .svw .fam:first-child { padding: 10px 12px; border: 0; border-radius: 12px; background: var(--dbox); }
+.svw .fam b { font: 500 13px/18px var(--ui); }
+.svw .fam .r { font: 400 12px/18px var(--mono); color: var(--ddesc); }
+.svw .fam .d { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+
+/* Paste type from Figma: a grey field, the error right under it, deeper grey tags */
+.svw .figpaste .field { background: var(--dchip); box-shadow: none; color: var(--ink); }
+.svw .figpaste .field::placeholder { color: var(--ddesc); }
+.svw .figpaste .field + .hint { margin-top: -6px; gap: 6px; font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.svw .figpaste .field + .hint svg { width: 14px; height: 14px; margin-top: 1px; color: var(--st-no); }
+.svw .figpaste .where { padding: 6px 10px; border-radius: 8px; background: var(--dicon); }

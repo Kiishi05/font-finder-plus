@@ -6,7 +6,7 @@ import {
   SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
-import { cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
+import { CLEAN_RATIOS, cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
 import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../../shared/types';
 import { Icon } from '../components/Icon';
 import { Block } from '../components/Block';
@@ -76,7 +76,8 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
             <FigmaPasteRow tabId={tab.tabId} toast={toast} />
           </Block>
           <ReadabilityCard system={system} styles={styles} health={health} tabId={tab.tabId} toast={toast} />
-          <DevCard system={system} scan={scan} health={health} />
+          <DevCard system={system} scan={scan} />
+          <HealthCard health={health} />
           <ExportCard styles={styles} scan={scan} system={system} tabId={tab.tabId} toast={toast} />
           <CompareCard tabId={tab.tabId} scan={scan} system={system} styles={styles} />
         </>
@@ -95,8 +96,10 @@ const RATIO_NAME: Record<string, string> = { '1.2': 'minor third', '1.25': 'majo
 function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: NamedStyle[]; scan: PageScan; tabId: number | null; toast: (m: string) => void; onAgain: () => Promise<void>; loading: boolean }) {
   const sorted = useMemo(() => [...styles].sort((a, b) => b.size - a.size || b.count - a.count), [styles]);
   const base = styles.find((s) => s.name === 'body')?.size ?? 16;
-  // The tidy scale that fits these sizes best.
-  const ratio = useMemo(() => closestRatio(sorted.map((s) => s.size), base), [sorted, base]);
+  const best = useMemo(() => closestRatio(sorted.map((s) => s.size), base), [sorted, base]);
+  const [ratio, setRatio] = useState<number>(best);
+  useEffect(() => setRatio(best), [best]);
+  const variant = useSvar();
   const rows = useMemo(() => cleanScale(sorted, (s) => s.size, base, ratio), [sorted, base, ratio]);
   const off = rows.filter((r) => r.diff !== 0);
   const far = rows.filter((r) => r.far).length;
@@ -133,17 +136,21 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
 
   return (
     <Block id="sys-styles" title="Type scale" info="Every text size this page uses, biggest first, and the size it would be on a tidy scale." count={`${styles.length} ${styles.length === 1 ? 'size' : 'sizes'}`}>
-      <div className="tssum">
-        <div className="tsnum"><b>{rows.length - off.length}</b><span>on the scale</span></div>
-        <div className="tsnum"><b>{off.length}</b><span>off it</span></div>
-        <div className="tsnum" title={RATIO_NAME[String(ratio)] ? `A ${RATIO_NAME[String(ratio)]} scale` : undefined}><b>×{ratio}</b><span>scale</span></div>
+      <div className="ratio">
+        <div className="seg" role="group" aria-label="How much bigger each step is">
+          {CLEAN_RATIOS.map((r) => (
+            <button key={r} aria-pressed={ratio === r} onClick={() => setRatio(r)} title={RATIO_NAME[String(r)] ? `A ${RATIO_NAME[String(r)]} scale` : undefined}>×{r}{r === best && <span className="n">closest</span>}</button>
+          ))}
+        </div>
         <button className="iconbtn sm tip tipr sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
           <span ref={spinRef} className="spin"><Icon icon={SysRefreshIcon} size={16} /></span>
         </button>
       </div>
-      <div className="tsrows">
+      <div className={`ctbl v${variant}`}>
+        {variant === 'a' && <div className="ch" aria-hidden="true"><span>Style</span><span>This site</span><span /><span>Clean scale</span></div>}
+        {variant === 'b' && <div className="ch legend" aria-hidden="true"><span>Style</span><span>This site → clean scale</span></div>}
         {shown.map((r) => (
-          <ScaleRow key={r.item.id} s={r.item} font={fonts.get(r.item.fontKey) ?? null} tabId={tabId} ideal={r.ideal} diff={r.diff} far={r.far} toast={toast} />
+          <ScaleRow key={r.item.id} variant={variant} s={r.item} font={fonts.get(r.item.fontKey) ?? null} tabId={tabId} ideal={r.ideal} diff={r.diff} far={r.far} toast={toast} />
         ))}
       </div>
       {rows.length > FIRST && (
@@ -165,20 +172,49 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   );
 }
 
-function ScaleRow({ s, font, tabId, ideal, diff, far, toast }: { s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast: (m: string) => void }) {
+function ScaleRow({ variant, s, font, tabId, ideal, diff, far, toast }: { variant: 'a' | 'b' | 'c'; s: NamedStyle; font: PageFontUsage | null; tabId: number | null; ideal: number; diff: number; far: boolean; toast: (m: string) => void }) {
   const preview = usePreviewFamily(font ?? { family: s.family, kind: 'local', files: [] }, tabId);
   const name = prettyStyleName(s.name);
+  const size = +s.size.toFixed(1);
   const show = async () => {
     if (tabId == null) return;
     const r = await sendToTab<{ shown: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: `style:${s.id}`, label: name });
     if (r && !r.shown && !r.cleared) toast('Not visible on the page');
   };
+  const label = `${name}: ${size}px on this site, ${ideal}px on the clean scale${far ? ', far from the scale' : ''}. Show on page`;
+  const nameEl = <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>;
+  if (variant === 'c') {
+    // C: the style on top; under it, this site and the clean scale written out.
+    return (
+      <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
+        {nameEl}
+        <span className="cpair">
+          <span><small>This site</small><b>{size}px</b></span>
+          <span className="cs"><small>Clean scale</small><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span><em>{diffText(diff)}</em></span>
+        </span>
+      </button>
+    );
+  }
+  if (variant === 'b') {
+    // B: one line: the style, then "48 → 51px"; the same size shows a tick.
+    return (
+      <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
+        {nameEl}
+        <span className="cs" title={diffText(diff)}>
+          {diff === 0 ? <><span className="cy">{size}px</span><Icon icon={Tick02Icon} size={14} /></> : <><span className="cy">{size}</span><Icon icon={ArrowRight01Icon} size={12} /><span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span></>}
+        </span>
+      </button>
+    );
+  }
+  // A: as in v2: style, this site, arrow, clean scale with the difference under it.
   return (
-    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={`${name}: ${+s.size.toFixed(1)}px${diff ? `, ${ideal}px on the scale` : ', on the scale'}${far ? ', far from it' : ''}. Show on page`}>
-      <span className="cy">{+s.size.toFixed(1)}px</span>
-      <span className="cn" style={{ fontFamily: preview.css, fontWeight: Number(s.weight) || 400, fontStyle: s.style }} title={`${s.displayName} ${s.weight}`}>{name}</span>
-      <span className="cs" title={diffText(diff)}>
-        {diff === 0 ? <Icon icon={Tick02Icon} size={14} /> : <>{far && <i className="fardot" aria-hidden="true" />}<Icon icon={ArrowRight01Icon} size={12} /><b>{ideal}px</b></>}
+    <button className={`cr${far ? ' far' : ''}`} data-style={s.name} onClick={show} aria-label={label}>
+      {nameEl}
+      <span className="cy">{size}px</span>
+      <span className="ar" aria-hidden="true"><Icon icon={ArrowRight01Icon} size={14} /></span>
+      <span className="cs">
+        <span className="cv">{far && <i className="fardot" aria-hidden="true" />}<b>{ideal}px</b></span>
+        <small>{diffText(diff)}</small>
       </span>
     </button>
   );
@@ -351,10 +387,12 @@ function readabilityChecks(system: SystemScan, styles: NamedStyle[]): Check[] {
   return out;
 }
 
-const gradeOf = (n: number) => (n >= 90 ? 'Excellent' : n >= 75 ? 'Good' : n >= 60 ? 'Fair' : 'Needs work');
+/** Good is 75 or more, Fair 60 to 74, Needs work under 60: success, warning and danger. */
+const toneOf = (n: number) => (n >= 75 ? 'ok' : n >= 60 ? 'warn' : 'bad');
+const ScorePill = ({ n }: { n: number }) => <span className={`scorepill ${toneOf(n)}`}>{n}/100</span>;
+
 
 function ReadabilityCard({ system, styles, health, tabId, toast }: { system: SystemScan; styles: NamedStyle[]; health: Health; tabId: number | null; toast: (m: string) => void }) {
-  const variant = useSvar();
   const checks = useMemo(() => readabilityChecks(system, styles), [system, styles]);
   const score = health.parts.find((p) => p.id === 'readability')?.score ?? health.score;
   const fails = checks.filter((c) => c.s === 'fail').length;
@@ -363,7 +401,6 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
   const first = checks.find((c) => c.s === 'fail') ?? checks.find((c) => c.s === 'warn') ?? null;
   const [sel, setSel] = useState<string>(() => (first ?? checks[0]).id);
   const [on, setOn] = useState(false);
-  const [openPassed, setOpenPassed] = useState(false);
   const c = checks.find((x) => x.id === sel) ?? checks[0];
   useEffect(() => setOn(false), [sel]);
   const show = async (x: Check) => {
@@ -386,68 +423,15 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
   );
   const sumStrip = (
     <div className="tssum three">
-      <div className="tsnum"><b>{passed.length}</b><span>passed</span></div>
-      <div className="tsnum"><b>{warns}</b><span>to check</span></div>
-      <div className="tsnum"><b>{fails}</b><span>to fix</span></div>
+      <div className={`tsnum${passed.length ? ' ok' : ''}`}><b>{passed.length}</b><span>passed</span></div>
+      <div className={`tsnum${warns ? ' warn' : ''}`}><b>{warns}</b><span>to check</span></div>
+      <div className={`tsnum${fails ? ' bad' : ''}`}><b>{fails}</b><span>to fix</span></div>
     </div>
   );
 
-  if (variant === 'b') {
-    // B: the score, then one list of checks; passed ones fold away.
-    const open = checks.filter((x) => x.s !== 'pass');
-    const R = 26, L = 2 * Math.PI * R;
-    return (
-      <>
-        <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked." className="rdb">
-          <div className="rscore">
-            <svg viewBox="0 0 64 64" className="ring" aria-hidden="true">
-              <circle cx="32" cy="32" r={R} className="rtrack" />
-              <circle cx="32" cy="32" r={R} className="rfill" strokeDasharray={`${(score / 100) * L} ${L}`} transform="rotate(-90 32 32)" />
-            </svg>
-            <span className="rnum" aria-label={`Readability score ${score} out of 100`}>{score}<span>/100</span></span>
-            <div className="rtext">
-              <b>{gradeOf(score)}</b>
-              <span>{first ? `Fix first: ${first.short}` : 'Everything passes'}</span>
-            </div>
-          </div>
-          <div className="rlist">
-            {open.map((x) => (
-              <div key={x.id} className={`ritem${sel === x.id ? ' open' : ''}`}>
-                <button className="rrow tile" aria-expanded={sel === x.id} onClick={() => setSel(sel === x.id ? '' : x.id)}>
-                  <StatusIcon s={x.s} />
-                  <span className="rt"><b>{x.short}</b><span>{x.s === 'fail' ? 'To fix' : 'To check'}</span></span>
-                  <span className="v">{x.value}</span>
-                  <Icon icon={ArrowDown01Icon} size={16} className="chev" />
-                </button>
-                {sel === x.id && detail(x)}
-              </div>
-            ))}
-            <div className={`ritem${openPassed ? ' open' : ''}`}>
-              <button className="rrow" aria-expanded={openPassed} onClick={() => setOpenPassed(!openPassed)}>
-                <StatusIcon s="pass" />
-                <span className="rt"><b>{passed.length} passed</b></span>
-                <Icon icon={ArrowDown01Icon} size={16} className="chev" />
-              </button>
-              {openPassed && (
-                <div className="rpassed">
-                  {passed.map((x) => (
-                    <button key={x.id} className="rprow tile" onClick={() => setSel(x.id)}>
-                      <StatusIcon s="pass" /><span className="rt"><b>{x.short}</b><span>{x.title}</span></span><span className="v">{x.value}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {openPassed && passed.some((x) => x.id === sel) && detail(c)}
-            </div>
-          </div>
-        </Block>
-      </>
-    );
-  }
-
   // A: a summary strip, the checks as tiles, the chosen one's detail below.
   return (
-    <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked." count={`${score}/100`}>
+    <Block id="sys-health" title="Readability" info="Checked against WCAG 2.1 AA contrast and common reading guidelines. Text on images or gradients is not checked." count={<ScorePill n={score} />}>
       {sumStrip}
       <div className="tiles" id="sys-read">
         {checks.map((x) => (
@@ -464,20 +448,23 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
 
 // ------------------------------------------------------------- developer checks
 
-const PART_TONE = (n: number) => (n >= 85 ? 'good' : n >= 65 ? 'warn' : 'bad');
+const TIPS = 3;
 
-function DevCard({ system, scan, health }: { system: SystemScan; scan: PageScan; health: Health }) {
+function DevCard({ system, scan }: { system: SystemScan; scan: PageScan }) {
   const d = useMemo(() => devSummary(system.dev, scan), [system, scan]);
   const [open, setOpen] = useState(false);
   const [fams, setFams] = useState(false);
-  const [part, setPart] = useState<string | null>(null);
+  const [allTips, setAllTips] = useState(false);
   const kb = Math.round(d.knownBytes / 1024);
   const formats = Object.entries(d.formats);
-  const tips = d.tips.filter((t) => t.level !== 'ok').length;
+  // Things to look at first, then what is already fine.
+  const tips = [...d.tips].sort((x, y) => (x.level === 'ok' ? 1 : 0) - (y.level === 'ok' ? 1 : 0));
+  const toDo = tips.filter((t) => t.level !== 'ok').length;
   const size = d.files ? (kb ? `${kb} KB${d.unknownSizes ? '+' : ''}` : 'Size hidden') : null;
-  const summary = [`${d.files} ${d.files === 1 ? 'file' : 'files'}`, size, `${tips} ${tips === 1 ? 'tip' : 'tips'}`, `health ${health.score}/100`].filter(Boolean).join(' · ');
+  const summary = [`${d.files} ${d.files === 1 ? 'file' : 'files'}`, size, `${toDo} ${toDo === 1 ? 'tip' : 'tips'}`].filter(Boolean).join(' · ');
+  const shownTips = allTips ? tips : tips.slice(0, TIPS);
   return (
-    <Block id="sys-dev" title="Developer checks" info="Font files, sizes, loading tips and the type system's health." count={`${health.score}/100`}>
+    <Block id="sys-dev" title="Developer checks" info="The font files this page loads, how big they are, and tips for loading them faster.">
       <button className="btn wide fold" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="t"><span className="h">For developers</span><span className="sub">{summary}</span></span>
         <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
@@ -493,15 +480,20 @@ function DevCard({ system, scan, health }: { system: SystemScan; scan: PageScan;
           </div>
           {d.unknownSizes > 0 && <p className="sub">{d.unknownSizes} {d.unknownSizes === 1 ? 'file comes' : 'files come'} from a server that hides download sizes, so the total is a minimum.</p>}
           <div className="dlist">
-            {d.tips.map((t, i) => (
-              <div key={i}><StatusIcon s={t.level === 'ok' ? 'pass' : 'warn'} /><p>{t.text}</p></div>
+            {shownTips.map((t, i) => (
+              <div key={i} className="dtip"><StatusIcon s={t.level === 'ok' ? 'pass' : 'warn'} /><p>{t.text}</p></div>
             ))}
           </div>
+          {tips.length > TIPS && (
+            <button className="btn sm morebtn" aria-expanded={allTips} onClick={() => setAllTips(!allTips)}>
+              <Icon icon={ArrowDown01Icon} size={14} className={allTips ? 'flip' : undefined} />{allTips ? 'Show fewer' : `${tips.length - TIPS} more`}
+            </button>
+          )}
           {(d.families.length > 0 || system.dev.preloads.length > 0) && (
             <div className="famsbox">
-              <button className="famhead" aria-expanded={fams} onClick={() => setFams(!fams)}>
-                <span>Each family</span><span className="count">{d.families.length}</span><span className="grow" />
-                <span className="chev"><Icon icon={ArrowDown01Icon} size={14} /></span>
+              <button className="btn wide fold famhead" aria-expanded={fams} onClick={() => setFams(!fams)}>
+                <span className="t"><span className="h">Each family</span><span className="sub">{d.families.length} {d.families.length === 1 ? 'family' : 'families'}: files loaded, weights and font-display</span></span>
+                <Icon icon={fams ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
               </button>
               {fams && (
                 <div className="fams">
@@ -525,34 +517,54 @@ function DevCard({ system, scan, health }: { system: SystemScan; scan: PageScan;
               )}
             </div>
           )}
-          <div className="syshealth" id="sys-parts">
-            <div className="hh"><h3>Type system health</h3><span className="n">{health.score}/100 · {health.grade}</span></div>
-            <p className="sub">Fonts, sizes, weights, loading and readability, from what this page uses.</p>
-            <div className="sysparts">
-              {health.parts.map((p) => (
-                <div key={p.id} className="syspart">
-                  <button className="part" aria-expanded={part === p.id} onClick={() => setPart(part === p.id ? null : p.id)}>
-                    <span className="lbl">{p.label}</span>
-                    <span className="bar" aria-hidden="true"><i className={PART_TONE(p.score)} style={{ width: `${p.score}%` }} /></span>
-                    <span className="n">{p.score}</span>
-                    <span className="chev"><Icon icon={ArrowDown01Icon} size={14} /></span>
-                  </button>
-                  {part === p.id && (
-                    <div className="finds">
-                      {p.findings.map((f, i) => (
-                        <div key={i} className="find">
-                          <StatusIcon s={f.level === 'ok' ? 'pass' : f.level === 'bad' ? 'fail' : 'warn'} />
-                          <span>{f.text}{f.fix && <span className="muted"> {f.fix}</span>}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       )}
+    </Block>
+  );
+}
+
+/** Type system health: a score ring in its colour, then each part as a row that opens. */
+function HealthCard({ health }: { health: Health }) {
+  const [part, setPart] = useState<string | null>(null);
+  const R = 26, L = 2 * Math.PI * R;
+  const weakest = [...health.parts].sort((a, b) => a.score - b.score)[0];
+  const tone = toneOf(health.score);
+  return (
+    <Block id="sys-parts" title="Type system health" info="Fonts, sizes, weights, loading and readability, scored from what this page uses." count={<ScorePill n={health.score} />}>
+      <div className={`rscore ${tone}`}>
+        <svg viewBox="0 0 64 64" className="ring" aria-hidden="true">
+          <circle cx="32" cy="32" r={R} className="rtrack" />
+          <circle cx="32" cy="32" r={R} className="rfill" strokeDasharray={`${(health.score / 100) * L} ${L}`} transform="rotate(-90 32 32)" />
+        </svg>
+        <span className="rnum">{health.score}</span>
+        <div className="rtext">
+          <b>{health.score}/100 · {health.grade}</b>
+          <span>{weakest && weakest.score < 85 ? `Weakest: ${weakest.label}` : 'Every part is in good shape'}</span>
+        </div>
+      </div>
+      <div className="sysparts">
+        {health.parts.map((p) => (
+          <div key={p.id} className={`syspart${part === p.id ? ' open' : ''}`}>
+            <button className="part" aria-expanded={part === p.id} onClick={() => setPart(part === p.id ? null : p.id)}>
+              <span className="lbl">{p.label}</span>
+              <span className="bar" aria-hidden="true"><i className={toneOf(p.score)} style={{ width: `${p.score}%` }} /></span>
+              <span className="n">{p.score}</span>
+              <Icon icon={part === p.id ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+            </button>
+            {part === p.id && (
+              <div className="finds">
+                {p.findings.map((f, i) => (
+                  <div key={i} className="find">
+                    <StatusIcon s={f.level === 'ok' ? 'pass' : f.level === 'bad' ? 'fail' : 'warn'} />
+                    <span>{f.text}{f.fix && <span className="muted"> {f.fix}</span>}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="sub foot">Scored from the fonts, sizes, weights, loading and readability this page uses.</p>
     </Block>
   );
 }
@@ -737,7 +749,6 @@ function CompareCard({ tabId, scan, system, styles }: { tabId: number | null; sc
   return (
     <Block id="sys-compare" title="Compare" info="See this page's type next to another site open in a tab." className="syscompare">
       <button className="btn wide fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon icon={SysArrowReloadIcon} size={16} />
         <span className="t"><span className="h">Compare with another tab</span><span className="sub">See this page's type next to another site.</span></span>
         <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
       </button>
@@ -745,13 +756,6 @@ function CompareCard({ tabId, scan, system, styles }: { tabId: number | null; sc
         <p className="sub">Open another site in a new tab and click the Font Finder Plus icon there (or switch to it with the panel open). It then appears here to compare with this page.</p>
       ) : (
         <>
-          <Dropdown
-            label="Tab to compare with"
-            prefix="With"
-            value={pick}
-            onChange={setPick}
-            options={others.map((o) => ({ value: String(o.tabId), label: o.saved.scan.host === scan.host ? `${o.title}`.slice(0, 60) : o.saved.scan.host, hint: o.saved.scan.host === scan.host ? undefined : o.title.slice(0, 40) }))}
-          />
           {other && <Comparison a={{ scan, system, styles }} b={other.saved} />}
         </>
       ))}
