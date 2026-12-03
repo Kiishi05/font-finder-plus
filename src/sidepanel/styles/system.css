@@ -589,3 +589,8 @@
 .svw .fpfield { gap: 8px; }
 .svw .fpfield .hint { font-size: 12px; line-height: 16px; }
 .svw .fpfield .hint svg { width: 14px; height: 14px; margin-top: 1px; }
+/* Section tabs stay inside the panel: they scroll sideways on their own, the page never does */
+.svw .secnav { margin: 0; padding: 4px 0 8px; max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+/* The refresh button's tooltip opens to the left, inside the panel */
+.svw .sysagain.tip::after { left: auto; right: 0; transform: translate(0, 2px); }
+.svw .sysagain.tip:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
