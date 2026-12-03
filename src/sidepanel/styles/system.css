@@ -594,3 +594,5 @@
 /* The refresh button's tooltip opens to the left, inside the panel */
 .svw .sysagain.tip::after { left: auto; right: 0; transform: translate(0, 2px); }
 .svw .sysagain.tip:is(:hover, :focus-visible)::after { transform: translate(0, 0); }
+/* Paste type from Figma: the field and the button are as wide as the rows above */
+.svw .fpbody .fpfield, .svw .fpbody > .btn { margin: 0 -12px; }
