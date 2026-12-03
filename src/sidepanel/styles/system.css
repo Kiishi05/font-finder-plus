@@ -496,8 +496,6 @@
 /* Paste type from Figma: a grey field, the error right under it, deeper grey tags */
 .svw .figpaste .field { background: var(--dchip); box-shadow: none; color: var(--ink); }
 .svw .figpaste .field::placeholder { color: var(--ddesc); }
-.svw .figpaste .field + .hint { margin-top: -6px; gap: 6px; font: 400 12px/16px var(--ui); color: var(--ddesc); }
-.svw .figpaste .field + .hint svg { width: 14px; height: 14px; margin-top: 1px; color: var(--st-no); }
 .svw .figpaste .where { padding: 6px 10px; border-radius: 8px; background: var(--dicon); }
 
 /* ===== System v4 ===== */
@@ -538,8 +536,6 @@
 /* Paste type from Figma: the field as in Details (grey on the card), the error smaller */
 .svw .figpaste { padding: 0; background: none; border-radius: 0; }
 .svw .figpaste .field { height: 40px; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); }
-.svw .figpaste .field + .hint { font-size: 10px; line-height: 14px; }
-.svw .figpaste .field + .hint svg { width: 12px; height: 12px; }
 .svw .figpaste .landed .lrow2 { padding: 8px 0; }
 .svw .figpaste .where { background: var(--dchip); }
 /* Your colours on text only where it is large; the small score tag gets a coloured dot */
@@ -585,3 +581,11 @@
 .svw .fpbody .fpsteps { gap: 8px; }
 .svw .fpfield { gap: 18px; }
 .svw .find .st, .svw .dlist .st { height: 20px; padding-top: 4px; }
+/* Error under the paste field: 4px closer, text and icon 2px bigger */
+.svw .fpfield { gap: 14px; }
+.svw .fpfield .hint { font-size: 13px; line-height: 18px; gap: 6px; }
+.svw .fpfield .hint svg { width: 15px; height: 15px; margin-top: 1.5px; }
+/* What was on screen was 10px text, 12px icon, 12px gap: now +2px, +2px, -4px */
+.svw .fpfield { gap: 8px; }
+.svw .fpfield .hint { font-size: 12px; line-height: 16px; }
+.svw .fpfield .hint svg { width: 14px; height: 14px; margin-top: 1px; }
