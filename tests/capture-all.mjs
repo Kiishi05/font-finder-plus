@@ -689,25 +689,33 @@ try {
       await tab(P, 'System');
       await P.waitForSelector('#sys-styles', { timeout: 20000 });
       await P.locator('button.mfentry', { hasText: 'Use with my fonts' }).click();
-      await P.waitForSelector('#mf-pick', { timeout: 10000 });
+      await P.waitForSelector('.mfv', { timeout: 10000 });
+      if (await P.locator('.mfv .estate').count()) await cap(P, F, 0.5, 'Reading this page');
+      await P.waitForSelector('#mf-pick .slot', { timeout: 20000 });
+      await P.waitForTimeout(400);
       await cap(P, F, 1, 'Step 1 · Pick your fonts (empty)');
     });
-    await step(F, 'Font search', async () => {
+    const setVar = (k, v) => P.evaluate(([kk, vv]) => { if (vv) document.documentElement.setAttribute(`data-${kk}`, vv); else document.documentElement.removeAttribute(`data-${kk}`); }, [k, v]);
+    await step(F, 'Font cards', async () => {
       await P.locator('.slot', { hasText: 'Heading font' }).click();
-      await P.waitForSelector('.picker .search input');
+      await P.waitForSelector('.picker .fcard2', { timeout: 5000 });
       await P.waitForTimeout(1500);
-      await cap(P, F, 2, 'Step 1 · Font search open');
-      await P.locator('.localask').scrollIntoViewIfNeeded().catch(() => {});
-      if (await P.locator('.localask').count()) await cap(P, F, 3, 'Step 1 · Include fonts on this computer');
-      else skip(F, 'Include fonts on this computer', 'this browser has no Local Font Access, so the row is not shown');
+      await cap(P, F, 2, 'Step 1 · Font cards (Variant A)');
+      await setVar('mpick', 'b');
+      await P.waitForTimeout(1200);
+      await cap(P, F, 2.2, 'Step 1 · Font list with sources (Variant B)');
+      await setVar('mpick', null);
+      await P.waitForTimeout(300);
+      await P.locator('.picker button', { hasText: 'Find another font' }).click();
       await P.locator('.picker .search input').fill('Instrument');
       await P.waitForTimeout(1500);
-      await cap(P, F, 2.5, 'Step 1 · Search typed');
+      await cap(P, F, 2.5, 'Step 1 · Find another font (Variant A)');
     });
     await step(F, 'Fonts picked', async () => {
       await P.locator('.picker .search input').fill('Instrument Serif');
       await P.locator('.fitem', { hasText: 'Instrument Serif' }).first().click();
       await P.waitForSelector('.slotwrap .picker', { timeout: 5000 });
+      await P.locator('.picker button', { hasText: 'Find another font' }).click();
       await P.locator('.picker .search input').fill('Work Sans');
       await P.waitForFunction(() => [...document.querySelectorAll('.fitem .fn')].some((e) => /^Work Sans/.test(e.textContent) && /ffp-name/.test(e.style.fontFamily)), null, { timeout: 15000 }).catch(() => {});
       await P.locator('.fitem', { hasText: /^Work Sans/ }).first().click();
@@ -719,10 +727,21 @@ try {
       await P.waitForSelector('#mf-styles .mfrow', { timeout: 15000 });
       await P.waitForFunction(() => /Bigger|Smaller|Same x-height/.test(document.querySelector('#mf-styles')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
       await P.waitForTimeout(800);
-      await cap(P, F, 5, 'Step 2 · Your styles');
-      await setTheme(P, 'dark');
-      await cap(P, F, 5.5, 'Step 2 · Dark');
-      await setTheme(P, 'light');
+      await cap(P, F, 5, 'Step 2 · Your styles (Variant A)');
+      await P.locator('#mf-styles button.dshowall').click().catch(() => {});
+      await P.waitForTimeout(300);
+      await cap(P, F, 5.1, 'Step 2 · All styles shown (Variant A)');
+      await P.locator('#mf-styles button.dshowall').click().catch(() => {});
+      await setVar('mstyle', 'b');
+      await P.waitForTimeout(400);
+      await P.locator('#mf-styles .rowb .rhead').first().click().catch(() => {});
+      await P.waitForTimeout(300);
+      await cap(P, F, 5.2, 'Step 2 · Your styles, one line each (Variant B)');
+      await setVar('mstyle', 'c');
+      await P.waitForTimeout(400);
+      await cap(P, F, 5.3, 'Step 2 · Your styles, sample and chips (Variant C)');
+      await setVar('mstyle', null);
+      await P.waitForTimeout(300);
     });
     await step(F, 'Edit', async () => {
       await P.locator('.mfrow[data-style="h1"] button', { hasText: 'Edit' }).click();

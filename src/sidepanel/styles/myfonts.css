@@ -178,3 +178,75 @@
 .mfw .figlist { padding: 4px 16px; border-radius: 16px; background: var(--dbox); }
 .mfw .figlist > div { border-top: 0; padding: 10px 0; font: 500 13px/18px var(--ui); }
 .mfw .figlist em { color: var(--ddesc); }
+
+/* ===== Use with my fonts v2, round 2 ===== */
+/* Top bar like Details and Share: grey back button, the step centred */
+.mfw .mftop.shtop { margin: -12px -12px 0; padding: 12px 12px 8px; }
+.mfw .mftop h1.crumb { justify-content: center; text-align: center; font: 400 13px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .mftop h1.crumb span { color: var(--ddesc); }
+.mfw .mftop h1.crumb .sl { margin: 0 4px; }
+.mfw .mftop h1.crumb b { color: var(--ink); font-weight: 500; }
+
+/* "Change" as a grey chip, like Step 2 */
+.mfw .slot .go.chipbtn { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--dicon); color: var(--ink); font: 500 13px/18px var(--ui); }
+:root[data-theme='dark'] .mfw .slot .go.chipbtn { background: var(--dchip2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .mfw .slot .go.chipbtn { background: var(--dchip2); } }
+
+/* Two buttons side by side are always the same width */
+.mfw .seg button { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Picker A: font cards, a plus in front, dots for the weights */
+.mfw .picka { gap: 8px; }
+.mfw .fcards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mfw .fcards .grp { display: block; padding: 8px 4px 4px; font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.mfw .fcard2 { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 12px; background: var(--dbox); cursor: pointer; color: var(--ink); min-width: 0; }
+@media (hover: hover) and (pointer: fine) { .mfw .fcard2:hover { background: var(--dchip); } }
+.mfw .fcard2:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mfw .fcard2[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.mfw .fcard2 .plus { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--dicon); color: var(--ink); }
+.mfw .fcard2[aria-pressed='true'] .plus { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.mfw .fcard2 .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mfw .fcard2 .fn { font-size: 18px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .fcard2 .fn.none { font: 500 13px/18px var(--ui); }
+.mfw .fcard2 small { display: flex; align-items: center; gap: 8px; font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.mfw .dots { display: inline-flex; gap: 3px; }
+.mfw .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); opacity: 0.55; }
+.mfw .pickacts { display: flex; flex-direction: column; gap: 8px; }
+.mfw .localcard { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--line); cursor: pointer; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .mfw .localcard:hover { background: var(--dbox); } }
+.mfw .localcard:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mfw .localcard .t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mfw .localcard b { font: 500 13px/18px var(--ui); }
+.mfw .localcard small { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+
+/* Picker B: where the fonts come from as chips, then a plain list */
+.mfw .pickb { gap: 8px; }
+.mfw .pickb .srcs button { height: 32px; font-size: 12px; padding: 0 8px; }
+
+/* Your styles B: one line each, opens in place */
+.mfw .mfrow.rowb { padding: 0; gap: 0; }
+.mfw .rowb .rhead { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; cursor: pointer; border-radius: 16px; }
+.mfw .rowb .rhead:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.mfw .rowb .rhead .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.mfw .rowb .rhead .nm b { font: 500 13px/18px var(--ui); }
+.mfw .rowb .rhead .nm small { font: 400 12px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .rowb .sz { font: 400 13px/18px var(--mono); color: var(--ddesc); white-space: nowrap; }
+.mfw .rowb .sz b { color: var(--ink); font-weight: 600; }
+.mfw .rowb .rbody { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+.mfw .rowb .rbtns { display: flex; }
+/* Your styles C: the sample first, the changes as chips */
+.mfw .cchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mfw .cchip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--dicon); font: 400 12px/16px var(--mono); color: var(--ddesc); }
+:root[data-theme='dark'] .mfw .cchip { background: var(--dchip2); }
+.mfw .cchip em { font: 400 12px/16px var(--ui); font-style: normal; color: var(--ddesc); }
+.mfw .cchip.on { color: var(--ink); }
+.mfw .cchip b { font-weight: 600; }
+
+/* Show all styles */
+.mfw .btn.dshowall { width: 100%; }
+.mfw .btn.dshowall svg.flip { transform: rotate(180deg); }
+
+/* The reading and open-a-page states sit in the panel like the Page tab's */
+.mfw .estate { margin-top: 8px; }
+.mfw .rowb .rbtns .btn { height: 34px; border-radius: 10px; background: var(--dicon); }
+:root[data-theme='dark'] .mfw .rowb .rbtns .btn { background: var(--dchip2); }

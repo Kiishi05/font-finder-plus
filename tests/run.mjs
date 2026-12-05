@@ -584,12 +584,15 @@ try {
   check('Use with my fonts is a sub-page: back button and the step as its title', /Step 1 of 3\s*·\s*Pick your fonts/.test(top1) && (await panel.locator('.mftop .backbtn').count()) === 1 && !(await panel.locator('.topbar').count()), top1);
   check('the example font link is gone', !/Try with Instrument Serif/.test(await panel.locator('body').innerText()));
   await panel.locator('.slot', { hasText: 'Heading font' }).click();
+  check('the font picker shows cards with a plus and their weights', (await panel.locator('.picker .fcard2 .plus').count()) >= 4);
+  await panel.locator('.picker button', { hasText: 'Find another font' }).click();
   const search = panel.locator('.picker .search input');
   check('a slot opens a font search (40px field, no stroke)', await search.evaluate((i) => { const l = i.closest('.search'); const cs = getComputedStyle(l); return l.getBoundingClientRect().height === 40 && cs.borderTopWidth === '0px'; }).catch(() => false));
   await search.fill('Instrument Serif');
   await panel.locator('.fitem', { hasText: 'Instrument Serif' }).first().click();
   await panel.waitForSelector('.slotwrap .picker', { timeout: 5000 });
   check('after the heading font, the body font list opens by itself', /Body font/.test(await panel.locator('.slotwrap:has(.picker)').innerText()));
+  await panel.locator('.picker button', { hasText: 'Find another font' }).click();
   await panel.locator('.picker .search input').fill('Work Sans');
   await panel.waitForFunction(() => [...document.querySelectorAll('.fitem .fn')].some((e) => /^Work Sans/.test(e.textContent) && /ffp-name/.test(e.style.fontFamily)), null, { timeout: 15000 }).catch(() => {});
   const ownFont = await panel.locator('.fitem', { hasText: /^Work Sans/ }).first().locator('.fn').evaluate((e) => e.style.fontFamily);
