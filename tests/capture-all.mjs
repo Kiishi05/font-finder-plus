@@ -690,8 +690,11 @@ try {
       await P.waitForSelector('#sys-styles', { timeout: 20000 });
       await P.locator('button.mfentry', { hasText: 'Use with my fonts' }).click();
       await P.waitForSelector('.mfv', { timeout: 10000 });
-      if (await P.locator('.mfv .estate').count()) await cap(P, F, 0.5, 'Reading this page');
       await P.waitForSelector('#mf-pick .slot', { timeout: 20000 });
+      await P.evaluate(() => document.documentElement.setAttribute('data-mfread', 'b'));
+      await P.waitForTimeout(300);
+      await cap(P, F, 0.5, 'Reading this page');
+      await P.evaluate(() => document.documentElement.removeAttribute('data-mfread'));
       await P.waitForTimeout(400);
       await cap(P, F, 1, 'Step 1 · Pick your fonts (empty)');
     });
@@ -700,16 +703,11 @@ try {
       await P.locator('.slot', { hasText: 'Heading font' }).click();
       await P.waitForSelector('.picker .fcard2', { timeout: 5000 });
       await P.waitForTimeout(1500);
-      await cap(P, F, 2, 'Step 1 · Font cards (Variant A)');
-      await setVar('mpick', 'b');
-      await P.waitForTimeout(1200);
-      await cap(P, F, 2.2, 'Step 1 · Font list with sources (Variant B)');
-      await setVar('mpick', null);
-      await P.waitForTimeout(300);
+      await cap(P, F, 2, 'Step 1 · Font cards');
       await P.locator('.picker button', { hasText: 'Find another font' }).click();
       await P.locator('.picker .search input').fill('Instrument');
       await P.waitForTimeout(1500);
-      await cap(P, F, 2.5, 'Step 1 · Find another font (Variant A)');
+      await cap(P, F, 2.5, 'Step 1 · Find another font');
     });
     await step(F, 'Fonts picked', async () => {
       await P.locator('.picker .search input').fill('Instrument Serif');
@@ -727,23 +725,14 @@ try {
       await P.waitForSelector('#mf-styles .mfrow', { timeout: 15000 });
       await P.waitForFunction(() => /Bigger|Smaller|Same x-height/.test(document.querySelector('#mf-styles')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
       await P.waitForTimeout(800);
-      await cap(P, F, 5, 'Step 2 · Your styles (Variant A)');
+      await cap(P, F, 5, 'Step 2 · Your styles');
       await P.locator('#mf-styles button.dshowall').click().catch(() => {});
-      await P.waitForTimeout(300);
-      await cap(P, F, 5.1, 'Step 2 · All styles shown (Variant A)');
-      await P.locator('#mf-styles button.dshowall').click().catch(() => {});
-      await setVar('mstyle', 'b');
-      await P.waitForTimeout(400);
       await P.locator('#mf-styles .rowb .rhead').first().click().catch(() => {});
       await P.waitForTimeout(300);
-      await cap(P, F, 5.2, 'Step 2 · Your styles, one line each (Variant B)');
-      await setVar('mstyle', 'c');
-      await P.waitForTimeout(400);
-      await cap(P, F, 5.3, 'Step 2 · Your styles, sample and chips (Variant C)');
-      await setVar('mstyle', null);
-      await P.waitForTimeout(300);
+      await cap(P, F, 5.1, 'Step 2 · All styles shown, one open');
     });
     await step(F, 'Edit', async () => {
+      if (!(await P.locator('.mfrow[data-style="h1"] .editbtn').count())) await P.locator('.mfrow[data-style="h1"] .rhead').click();
       await P.locator('.mfrow[data-style="h1"] button', { hasText: 'Edit' }).click();
       await P.locator('.mfrow[data-style="h1"] input').first().fill('60');
       await P.waitForTimeout(300);
@@ -762,8 +751,12 @@ try {
       for (const [k, fmt] of ['CSS', 'Tailwind', 'Figma'].entries()) {
         await P.locator('#mf-export .seg button', { hasText: fmt }).first().click();
         await P.waitForTimeout(250);
-        await cap(P, F, 8 + k / 10, `Step 3 · Export as ${fmt}`);
+        await cap(P, F, 8 + k / 10, `Step 3 · Export as ${fmt}${fmt === 'Figma' ? ' (Variant A)' : ''}`);
       }
+      await setVar('mfig', 'b');
+      await P.waitForTimeout(600);
+      await cap(P, F, 8.25, 'Step 3 · Export as Figma (Variant B)');
+      await setVar('mfig', null);
       await P.locator('#mf-export .seg button', { hasText: 'CSS' }).first().click();
       await P.locator('#mf-export .seg button', { hasText: "The site's" }).click();
       await cap(P, F, 9, "Step 3 · Names switched to the site's");

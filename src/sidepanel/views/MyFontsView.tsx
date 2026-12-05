@@ -44,7 +44,6 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
   const [onPage, setOnPage] = useState(false);
   const [names, setNames] = useState<NameStyle>('simple');
   const [format, setFormat] = useState<MyFormat>('css');
-  const styleVar = useVariant('mstyle');
   const [allStyles, setAllStyles] = useState(false);
 
   // The site's fonts, measured the way the page draws them.
@@ -128,7 +127,8 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
     setPicking(slot === 'heading' && !next.body ? 'body' : null);
   };
 
-  if (!ready || !system) {
+  const readingPreview = useVariant('mfread') === 'b';
+  if (!ready || !system || readingPreview) {
     return (
       <div className="mfv mfw">
         <SubTop step={step} onBack={back} />
@@ -157,7 +157,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
           </div>
           <div className="acts">
             <button className="btn primary wide" disabled={!fonts.heading || !fonts.body} onClick={() => go(2)}>
-              {fonts.heading && fonts.body ? 'See your styles' : 'Pick a heading and body font'}<Icon icon={ArrowRight01Icon} size={16} />
+              {fonts.heading && fonts.body ? 'See your styles' : 'Pick a heading and body font'}
             </button>
           </div>
         </Block>
@@ -181,11 +181,10 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
           </Block>
           <Block id="mf-styles" title="Your styles" info="Each value is worked out from the fonts' real proportions. Tap Edit to change one." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
             <p className="sub">Each value is worked out from the fonts' real proportions. Tap Edit to change one.</p>
-            <div className={`mfrows v${styleVar}`}>
+            <div className="mfrows">
               {(allStyles ? rows : rows.slice(0, FIRST_STYLES)).map((r) => (
                 <StyleRow
                   key={r.s.id}
-                  variant={styleVar}
                   r={r}
                   css={cssOf.get(r.font.id)}
                   fonts={fonts}
@@ -201,13 +200,13 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
               </button>
             )}
             <div className="acts">
-              <button className="btn primary wide" onClick={() => go(3)}>Export these styles<Icon icon={ArrowRight01Icon} size={16} /></button>
+              <button className="btn primary wide" onClick={() => go(3)}>Export these styles</button>
             </div>
           </Block>
         </>
       )}
       {step === 3 && scan && (
-        <ExportStep rows={rows} names={names} setNames={setNames} format={format} setFormat={setFormat} site={{ host: scan.host, url: scan.url, title: scan.title }} toast={toast} />
+        <ExportStep cssOf={cssOf} rows={rows} names={names} setNames={setNames} format={format} setFormat={setFormat} site={{ host: scan.host, url: scan.url, title: scan.title }} toast={toast} />
       )}
     </div>
   );
@@ -248,11 +247,9 @@ const FROM_LABEL = { library: 'Your Library', google: 'Google Fonts', local: 'Th
 const FIRST_CARDS = 8;
 
 function Picker({ slot, current, onPick, onClose }: { slot: Slot; current: PickedFont | null; onPick: (f: PickedFont | null) => void; onClose: () => void }) {
-  const variant = useVariant('mpick');
   const [q, setQ] = useState('');
   const [finding, setFinding] = useState(false);
   const [more, setMore] = useState(false);
-  const [from, setFrom] = useState<'all' | 'library' | 'google' | 'local'>('all');
   const [library, setLibrary] = useState<PickedFont[]>([]);
   const [local, setLocal] = useState<PickedFont[]>([]);
   const [localAsked, setLocalAsked] = useState(localFontsReady());
@@ -279,27 +276,6 @@ function Picker({ slot, current, onPick, onClose }: { slot: Slot; current: Picke
       <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a font name" aria-label={`Find a font for the ${SLOT_LABEL[slot].toLowerCase()}`} autoComplete="off" spellCheck={false} />
     </label>
   );
-
-  if (variant === 'b') {
-    // B: chips for where the fonts come from, then a plain list.
-    const list = results.filter((r) => from === 'all' || r.from === from);
-    return (
-      <div className="picker pickb" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-        <div className="seg srcs" role="group" aria-label="Where the fonts come from">
-          {(['all', 'library', 'google'] as const).map((k) => (
-            <button key={k} aria-pressed={from === k} onClick={() => setFrom(k)}>{k === 'all' ? 'Suggested' : k === 'library' ? 'Library' : 'Google'}</button>
-          ))}
-          {canLocal && <button aria-pressed={from === 'local'} onClick={() => { setFrom('local'); if (!localAsked) askLocal(); }}>Computer</button>}
-        </div>
-        {searchBox}
-        <ul className="flist" aria-label="Fonts">
-          {none && <li><button className="fitem" onClick={() => onPick(null)}><span className="fn none">No mono font</span><small>Labels and code use your body font</small></button></li>}
-          {list.map(({ font }) => <li key={font.id}><FontItem font={font} on={current?.id === font.id} onPick={() => onPick(font)} /></li>)}
-          {!list.length && <li className="nores">{from === 'local' && !local.length ? 'Allow Chrome to share the fonts on this computer to see them here.' : q ? `No fonts match “${q}”.` : 'No fonts here yet.'}</li>}
-        </ul>
-      </div>
-    );
-  }
 
   // A: font cards with a plus; dots show the weights. Search hides behind "Find another font".
   const shown = finding || more ? results : results.slice(0, FIRST_CARDS);
@@ -378,36 +354,6 @@ function useFontCss(font: PickedFont) {
   return { css, ref };
 }
 
-function FontItem({ font, on, onPick }: { font: PickedFont; on: boolean; onPick: () => void }) {
-  const [css, setCss] = useState<string | undefined>(font.from === 'local' ? `"${font.name}"` : undefined);
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (font.from === 'local') return;
-    // Load the name's letters only when the row scrolls into view.
-    const el = ref.current;
-    if (!el) return;
-    let off = false;
-    const io = new IntersectionObserver((e) => {
-      if (!e[0]?.isIntersecting) return;
-      io.disconnect();
-      if (font.catalogFamily) nameFont(font.catalogFamily).then((c) => !off && c && setCss(c));
-      else measurePicked(font, null).then(({ css: c }) => !off && setCss(c));
-    });
-    io.observe(el);
-    return () => {
-      off = true;
-      io.disconnect();
-    };
-  }, [font]);
-  const w = font.weights === 'any' ? 'All weights' : font.weights.length === 1 ? '1 weight' : `${font.weights.length} weights`;
-  return (
-    <button ref={ref} className="fitem" aria-pressed={on} onClick={onPick}>
-      <span className="fn" style={{ fontFamily: css }}>{font.name}</span>
-      <small>{w}{font.from === 'google' || font.catalogFamily ? ' · Free' : ''}</small>
-      {on && <span className="tick" aria-label="Chosen"><Icon icon={Tick02Icon} size={16} /></span>}
-    </button>
-  );
-}
 
 // ------------------------------------------------------------- step 2: one style
 
@@ -418,95 +364,55 @@ const KEYS: { k: AdaptKey; label: string; f: (n: number) => string; unit: string
   { k: 'weight', label: 'Weight', f: String, unit: '', step: 100 },
 ];
 
-function StyleRow({ variant, r, css, fonts, onSlot, onEdit, onReset }: { variant: 'a' | 'b' | 'c'; r: MyRow; css?: string; fonts: Fonts; onSlot: (s: Slot) => void; onEdit: (k: AdaptKey, v: number) => void; onReset: () => void }) {
+function StyleRow({ r, css, fonts, onSlot, onEdit, onReset }: { r: MyRow; css?: string; fonts: Fonts; onSlot: (s: Slot) => void; onEdit: (k: AdaptKey, v: number) => void; onReset: () => void }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const val = (k: AdaptKey) => (k === 'size' ? r.size : k === 'lh' ? r.lh : k === 'ls' ? r.ls : r.weight);
   const from = (k: AdaptKey) => (k === 'size' ? r.from.size : k === 'lh' ? r.from.lh : k === 'ls' ? r.from.ls : r.from.weight);
   const slotOptions = (['heading', 'body', 'mono'] as Slot[]).filter((s) => s !== 'mono' || fonts.mono);
   const edited = Object.keys(r.edited).length > 0;
-  const editBlock = editing && (
-    <div className="edit">
-      <div className="seg" role="group" aria-label={`Font for ${r.name}`}>
-        {slotOptions.map((s) => (
-          <button key={s} aria-pressed={r.slot === s} onClick={() => onSlot(s)}>{SLOT_LABEL[s].replace(' font', '')}</button>
-        ))}
-      </div>
-      <div className="fields">
-        {KEYS.map(({ k, label, unit, step }) => (
-          <NumField key={k} label={`${label}${unit ? ` (${unit})` : ''}`} value={val(k)} step={step} onChange={(v) => onEdit(k, v)} />
-        ))}
-      </div>
-      {edited && <button className="linkbtn" onClick={onReset}><Icon icon={SysUndoIcon} size={16} />Use our values</button>}
-    </div>
-  );
-  const editBtn = <button className="btn sm" aria-expanded={editing} onClick={() => setEditing(!editing)}><Icon icon={editing ? Tick02Icon : SysEditIcon} size={16} />{editing ? 'Done' : 'Edit'}</button>;
-  const sample = <div className="smp" dir="auto" style={{ fontFamily: css, fontSize: Math.min(r.size, 26), fontWeight: r.weight, letterSpacing: `${r.ls}em`, lineHeight: 1.2, textTransform: r.caps ? 'uppercase' : undefined }}>{r.s.sample || r.name}</div>;
   const changes = KEYS.map(({ k, label, f }) => ({ k, label, a: f(from(k)), b: f(val(k)), mine: r.edited[k] != null, why: r.edited[k] != null ? `You set this. Ours was ${f(r.auto[k])}.` : r.auto.why[k] }));
-
-  if (variant === 'b') {
-    // B: one line each: name, sample, the size change; tap to see every change and edit.
-    const size = changes[0];
-    return (
-      <div className={`mfrow rowb${open ? ' open' : ''}`} data-style={r.s.name}>
-        <button className="rhead" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="nm"><b>{r.name}</b><small>{r.font.name}</small></span>
-          <span className="sz">{size.a !== size.b ? <><s>{size.a}</s> → <b>{size.b}</b></> : size.b}</span>
-          <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
-        </button>
-        {open && (
-          <div className="rbody">
-            {sample}
-            <div className="chgs">
-              {changes.map((c) => (
-                <div key={c.k} className={`chg${c.a !== c.b ? '' : ' same'}`}>
-                  <span className="l">{c.label}</span>
-                  <span className="v">{c.a !== c.b ? <><s>{c.a}</s><span className="arr" aria-label="to">→</span><b>{c.b}</b></> : <>Same · {c.b}</>}</span>
-                </div>
-              ))}
-            </div>
-            <div className="rbtns">{editBtn}</div>
-            {editBlock}
-          </div>
-        )}
-      </div>
-    );
-  }
-  if (variant === 'c') {
-    // C: the sample first, the changes as small chips, Edit beside the name.
-    return (
-      <div className="mfrow rowc" data-style={r.s.name}>
-        <div className="top">
-          <span className="nm"><b>{r.name}</b><small>{r.font.name} · {SLOT_LABEL[r.slot].replace(' font', '').toLowerCase()} font</small></span>
-          {editBtn}
-        </div>
-        {sample}
-        <div className="cchips">
-          {changes.map((c) => (
-            <span key={c.k} className={`cchip${c.a !== c.b ? ' on' : ''}`} title={c.why}><em>{c.label}</em>{c.a !== c.b ? <>{c.a} → <b>{c.b}</b></> : c.b}</span>
-          ))}
-        </div>
-        {editBlock}
-      </div>
-    );
-  }
+  const size = changes[0];
+  // The size change on top; tap to open the sample, every change and Edit.
   return (
-    <div className="mfrow" data-style={r.s.name}>
-      <div className="top">
+    <div className={`mfrow rowb${open ? ' open' : ''}`} data-style={r.s.name}>
+      <button className="rhead" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="nm"><b>{r.name}</b><small>{r.font.name} · {SLOT_LABEL[r.slot].replace(' font', '').toLowerCase()} font</small></span>
-        {editBtn}
-      </div>
-      {sample}
-      <div className="chgs">
-        {changes.map((c) => (
-          <div key={c.k} className={`chg${c.a !== c.b ? '' : ' same'}`}>
-            <span className="l">{c.label}</span>
-            <span className="v">{c.a !== c.b ? <><s>{c.a}</s><span className="arr" aria-label="to">→</span><b>{c.b}</b></> : <>Same · {c.b}</>}</span>
-            {(c.a !== c.b || c.mine) && <span className="why">{c.why}</span>}
+        <span className="sz">{size.a !== size.b ? <><s>{size.a}</s> → <b>{size.b}</b></> : size.b}</span>
+        <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+      </button>
+      {open && (
+        <div className="rbody">
+          <div className="smp" dir="auto" style={{ fontFamily: css, fontSize: Math.min(r.size, 26), fontWeight: r.weight, letterSpacing: `${r.ls}em`, lineHeight: 1.2, textTransform: r.caps ? 'uppercase' : undefined }}>{r.s.sample || r.name}</div>
+          <div className="chgs">
+            {changes.map((c) => (
+              <div key={c.k} className={`chg${c.a !== c.b ? '' : ' same'}`}>
+                <span className="l">{c.label}</span>
+                <span className="v">{c.a !== c.b ? <><s>{c.a}</s><span className="arr" aria-label="to">→</span><b>{c.b}</b></> : <>Same · {c.b}</>}</span>
+                {(c.a !== c.b || c.mine) && <span className="why">{c.why}</span>}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {editBlock}
+          {editing && (
+            <div className="edit">
+              <div className="seg" role="group" aria-label={`Font for ${r.name}`}>
+                {slotOptions.map((s) => (
+                  <button key={s} aria-pressed={r.slot === s} onClick={() => onSlot(s)}>{SLOT_LABEL[s].replace(' font', '')}</button>
+                ))}
+              </div>
+              <div className="fields">
+                {KEYS.map(({ k, label, unit, step }) => (
+                  <NumField key={k} label={`${label}${unit ? ` (${unit})` : ''}`} value={val(k)} step={step} onChange={(v) => onEdit(k, v)} />
+                ))}
+              </div>
+              {edited && <button className="linkbtn" onClick={onReset}><Icon icon={SysUndoIcon} size={16} />Use our values</button>}
+            </div>
+          )}
+          <button className={`btn wide editbtn${editing ? ' primary' : ''}`} aria-expanded={editing} onClick={() => setEditing(!editing)}>
+            <Icon icon={editing ? Tick02Icon : SysEditIcon} size={16} />{editing ? 'Done' : 'Edit'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -538,7 +444,8 @@ function NumField({ label, value, step, onChange }: { label: string; value: numb
 
 // ------------------------------------------------------------- step 3: export
 
-function ExportStep({ rows, names, setNames, format, setFormat, site, toast }: { rows: MyRow[]; names: NameStyle; setNames: (n: NameStyle) => void; format: MyFormat; setFormat: (f: MyFormat) => void; site: { host: string; url: string; title: string }; toast: (m: string) => void }) {
+function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toast }: { cssOf: Map<string, string>; rows: MyRow[]; names: NameStyle; setNames: (n: NameStyle) => void; format: MyFormat; setFormat: (f: MyFormat) => void; site: { host: string; url: string; title: string }; toast: (m: string) => void }) {
+  const figVar = useVariant('mfig');
   const [copied, setCopied] = useState(false);
   const code = useMemo(() => (format === 'figma' ? '' : exportMine(format, rows, names, site.host)), [format, rows, names, site.host]);
   const copy = async () => {
@@ -579,11 +486,28 @@ function ExportStep({ rows, names, setNames, format, setFormat, site, toast }: {
       </div>
       {format === 'figma' ? (
         <>
-          <div className="figlist">
-            {rows.map((r) => (
-              <div key={r.s.id}><span>{names === 'simple' ? r.name : r.s.name}</span><em>{r.font.name} {r.weight} · {fPx(r.size)} / {fLh(r.lh)}</em></div>
-            ))}
-          </div>
+          {figVar === 'b' ? (
+            // B: each style drawn in its own font, the numbers under it.
+            <div className="figprev">
+              {rows.map((r) => (
+                <div key={r.s.id} className="fp">
+                  <span className="fpname" style={{ fontFamily: cssOf.get(r.font.id), fontWeight: r.weight, fontSize: Math.min(r.size, 24), letterSpacing: `${r.ls}em`, textTransform: r.caps ? 'uppercase' : undefined }}>{names === 'simple' ? r.name : r.s.name}</span>
+                  <small>{r.font.name} {r.weight} · {fPx(r.size)} / {fLh(r.lh)}</small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            // A: a row per style: an Aa in its font, the name, the numbers.
+            <div className="figrows">
+              {rows.map((r) => (
+                <div key={r.s.id} className="fr">
+                  <span className="aa" style={{ fontFamily: cssOf.get(r.font.id), fontWeight: r.weight }} aria-hidden="true">Aa</span>
+                  <span className="t"><b>{names === 'simple' ? r.name : r.s.name}</b><small>{r.font.name} {r.weight}</small></span>
+                  <span className="n">{fPx(r.size)} / {fLh(r.lh)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <button className="btn wide" onClick={copy}><Icon icon={copied ? Tick02Icon : FigmaIcon} size={16} />{copied ? 'Copied' : 'Copy for Figma'}</button>
           <p className="sub foot">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Font Finder Plus plugin and paste.</p>
         </>

@@ -250,3 +250,28 @@
 .mfw .estate { margin-top: 8px; }
 .mfw .rowb .rbtns .btn { height: 34px; border-radius: 10px; background: var(--dicon); }
 :root[data-theme='dark'] .mfw .rowb .rbtns .btn { background: var(--dchip2); }
+
+/* ===== Use with my fonts, round 3 ===== */
+/* A style opens below its top line; Edit and Done sit at the bottom, full width, 16px below the last thing */
+.mfw .rowb .rbody { gap: 12px; }
+.mfw .rowb .rbody .btn.editbtn { margin-top: 4px; height: 40px; border-radius: 12px; background: var(--dicon); }
+:root[data-theme='dark'] .mfw .rowb .rbody .btn.editbtn { background: var(--dchip2); }
+.mfw .rowb .rbody .btn.editbtn.primary { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.mfw .rowb .edit { background: var(--card); }
+
+/* Figma export A: a row per style with an Aa in its font */
+.mfw .figrows { display: flex; flex-direction: column; gap: 4px; }
+.mfw .figrows .fr { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--dbox); min-width: 0; }
+.mfw .figrows .aa { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--dicon); font-size: 16px; line-height: 1; color: var(--ink); }
+:root[data-theme='dark'] .mfw .figrows .aa { background: var(--dchip2); }
+.mfw .figrows .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mfw .figrows .t b { font: 500 13px/18px var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .figrows .t small { font: 400 12px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .figrows .n { flex: none; font: 400 12px/18px var(--mono); color: var(--ddesc); }
+/* Figma export B: each style drawn in its own font */
+.mfw .figprev { display: flex; flex-direction: column; gap: 4px; }
+.mfw .figprev .fp { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--dbox); min-width: 0; }
+.mfw .figprev .fpname { color: var(--ink); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfw .figprev small { font: 400 12px/18px var(--mono); color: var(--ddesc); }
+/* Done is the main button in both themes */
+.mfw .rowb .rbody .btn.editbtn.primary, :root[data-theme='dark'] .mfw .rowb .rbody .btn.editbtn.primary { background: var(--chip-on-bg); color: var(--chip-on-ink); }

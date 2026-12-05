@@ -602,11 +602,14 @@ try {
   await panel.waitForSelector('#mf-styles .mfrow', { timeout: 15000 });
   await panel.waitForFunction(() => /Bigger|Smaller|Same x-height/.test(document.querySelector('#mf-styles')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => {});
   const top2 = await panel.locator('.mftop').innerText();
+  // Styles start folded: open the first to read its changes.
+  await panel.locator('#mf-styles .rowb .rhead').first().click();
   const stylesText = await panel.locator('#mf-styles').innerText();
   check('Step 2 of 3 · Your styles', /Step 2 of 3\s*·\s*Your styles/.test(top2), top2);
   check('each style shows from → to with a plain reason, from the fonts\' measurements', /→/.test(stylesText) && /(Bigger|Smaller): (Instrument Serif|Work Sans) has a (smaller|bigger) (x-height|cap height)/.test(stylesText), stylesText.slice(0, 300).replace(/\n/g, ' | '));
   check('heading and body fonts stay at the top with Change buttons', await panel.evaluate(() => { const c = document.querySelector('.mfchosen'); return !!c && /Instrument Serif/.test(c.textContent) && /Work Sans/.test(c.textContent) && c.querySelectorAll('button').length === 2; }));
   check('no big sample block: samples are capped at a modest size', await panel.evaluate(() => [...document.querySelectorAll('#mf-styles .smp')].every((s) => parseFloat(getComputedStyle(s).fontSize) <= 26)));
+  if (!(await panel.locator('.mfrow[data-style="h1"] .editbtn').count())) await panel.locator('.mfrow[data-style="h1"] .rhead').click();
   await panel.locator('.mfrow[data-style="h1"] button', { hasText: 'Edit' }).click();
   await panel.locator('.mfrow[data-style="h1"] input').first().fill('60');
   await panel.waitForTimeout(200);
