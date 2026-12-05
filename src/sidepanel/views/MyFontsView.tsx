@@ -445,7 +445,6 @@ function NumField({ label, value, step, onChange }: { label: string; value: numb
 // ------------------------------------------------------------- step 3: export
 
 function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toast }: { cssOf: Map<string, string>; rows: MyRow[]; names: NameStyle; setNames: (n: NameStyle) => void; format: MyFormat; setFormat: (f: MyFormat) => void; site: { host: string; url: string; title: string }; toast: (m: string) => void }) {
-  const figVar = useVariant('mfig');
   const [copied, setCopied] = useState(false);
   const code = useMemo(() => (format === 'figma' ? '' : exportMine(format, rows, names, site.host)), [format, rows, names, site.host]);
   const copy = async () => {
@@ -486,17 +485,6 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
       </div>
       {format === 'figma' ? (
         <>
-          {figVar === 'b' ? (
-            // B: each style drawn in its own font, the numbers under it.
-            <div className="figprev">
-              {rows.map((r) => (
-                <div key={r.s.id} className="fp">
-                  <span className="fpname" style={{ fontFamily: cssOf.get(r.font.id), fontWeight: r.weight, fontSize: Math.min(r.size, 24), letterSpacing: `${r.ls}em`, textTransform: r.caps ? 'uppercase' : undefined }}>{names === 'simple' ? r.name : r.s.name}</span>
-                  <small>{r.font.name} {r.weight} · {fPx(r.size)} / {fLh(r.lh)}</small>
-                </div>
-              ))}
-            </div>
-          ) : (
             // A: a row per style: an Aa in its font, the name, the numbers.
             <div className="figrows">
               {rows.map((r) => (
@@ -507,7 +495,6 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
                 </div>
               ))}
             </div>
-          )}
           <button className="btn wide" onClick={copy}><Icon icon={copied ? Tick02Icon : FigmaIcon} size={16} />{copied ? 'Copied' : 'Copy for Figma'}</button>
           <p className="sub foot">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Font Finder Plus plugin and paste.</p>
         </>

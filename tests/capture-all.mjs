@@ -751,12 +751,9 @@ try {
       for (const [k, fmt] of ['CSS', 'Tailwind', 'Figma'].entries()) {
         await P.locator('#mf-export .seg button', { hasText: fmt }).first().click();
         await P.waitForTimeout(250);
-        await cap(P, F, 8 + k / 10, `Step 3 · Export as ${fmt}${fmt === 'Figma' ? ' (Variant A)' : ''}`);
+        await cap(P, F, 8 + k / 10, `Step 3 · Export as ${fmt}`);
       }
-      await setVar('mfig', 'b');
-      await P.waitForTimeout(600);
-      await cap(P, F, 8.25, 'Step 3 · Export as Figma (Variant B)');
-      await setVar('mfig', null);
+
       await P.locator('#mf-export .seg button', { hasText: 'CSS' }).first().click();
       await P.locator('#mf-export .seg button', { hasText: "The site's" }).click();
       await cap(P, F, 9, "Step 3 · Names switched to the site's");

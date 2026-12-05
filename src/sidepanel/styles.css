@@ -627,3 +627,7 @@ kbd { text-transform: uppercase; }
 /* Info tooltips next to a section label wrap instead of running past the panel edge */
 .slabinfo.tip::after { white-space: normal; width: max-content; max-width: 220px; }
 .slabinfo.tip::after { box-sizing: border-box; max-width: 200px; }
+
+/* Dark mode: the off track of a switch stays visible on grey boxes */
+:root[data-theme='dark'] .switch:not([aria-checked='true']) { background: #3A3A3A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .switch:not([aria-checked='true']) { background: #3A3A3A; } }
