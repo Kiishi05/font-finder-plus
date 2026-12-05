@@ -235,7 +235,7 @@ try {
       await cap(P, 'Library', 8, 'Empty library');
     });
     await step('Library', "Fonts I've seen · Off", async () => {
-      await P.locator('.libtile', { hasText: "Fonts I've seen" }).click();
+      await P.locator('.lbmore .mfentry', { hasText: "Fonts I've seen" }).click();
       await P.waitForSelector('#seen-off', { timeout: 5000 });
       await cap(P, 'Library', 10.8, "Fonts I've seen · Off");
       await P.locator('#seen-off button', { hasText: 'Turn on' }).click();
@@ -244,7 +244,7 @@ try {
       await back(P);
     });
     await step('Library', 'Boards · Empty', async () => {
-      await P.locator('.libtile', { hasText: 'Boards' }).click();
+      await P.locator('.lbmore .mfentry', { hasText: 'Boards' }).click();
       await P.waitForTimeout(500);
       await cap(P, 'Library', 11.1, 'Boards · Empty');
       await back(P);
@@ -629,6 +629,12 @@ try {
         await cap(P, F, 4 + k / 100, `Readability · ${info[i].name} (${info[i].s === 'Fails' ? 'fails' : info[i].s === 'Passes' ? 'passes' : 'check'})`);
       }
       void n;
+      for (const [v, label] of [['a', 'Colours A: the first colours'], ['b', 'Colours B: lighter']]) {
+        await P.evaluate((x) => document.documentElement.setAttribute('data-stcol', x), v);
+        await P.waitForTimeout(150);
+        await cap(P, F, 4.02 + (v === 'b' ? 0.001 : 0), `Readability · ${label}`);
+      }
+      await P.evaluate(() => document.documentElement.removeAttribute('data-stcol'));
       await P.locator('#sys-health .tile', { hasText: 'Contrast' }).click();
       await P.locator('#sys-health .tdet button', { hasText: 'Show on page' }).click();
       await cap(P, F, 4.5, 'Readability · Contrast shown on page', { wait: 200 });
@@ -796,10 +802,19 @@ try {
       await setTheme(P, 'dark');
       await cap(P, F, 1.05, 'Saved fonts · Grid · Dark');
       await setTheme(P, 'light');
-      await P.locator('.viewtoggle button[aria-label="Wide list"]').click();
+      await P.evaluate(() => document.documentElement.setAttribute('data-libcols', 'b'));
+      await P.waitForTimeout(200);
+      await cap(P, F, 1.02, 'Saved fonts · Collections B (rows)');
+      await P.evaluate(() => document.documentElement.removeAttribute('data-libcols'));
+      await P.waitForTimeout(200);
+      await P.locator('button[aria-label="Preview options"]').click();
+      await P.locator('.lmenu button', { hasText: 'Wide list' }).click();
+      await P.locator('button[aria-label="Preview options"]').click();
       await P.waitForSelector('.lrow');
       await cap(P, F, 1.1, 'Saved fonts · List');
-      await P.locator('.viewtoggle button[aria-label="Grid"]').click();
+      await P.locator('button[aria-label="Preview options"]').click();
+      await P.locator('.lmenu button', { hasText: /^Grid/ }).click();
+      await P.locator('button[aria-label="Preview options"]').click();
     });
     await step(F, 'Search', async () => {
       await P.fill('#lib-search', 'fra');
@@ -814,7 +829,7 @@ try {
       await P.locator('button[aria-label="Filters"]').click();
       await P.waitForSelector('.libfilters');
       await cap(P, F, 3, 'Filters open');
-      await P.locator('button[aria-label="Close filters"]').click();
+      await P.locator('button[aria-label="Filters"]').click();
     });
     await step(F, 'Preview options', async () => {
       await P.locator('button[aria-label="Preview options"]').click();
@@ -825,12 +840,14 @@ try {
       await P.locator('.colrow button', { hasText: 'Editorial' }).click();
       await P.waitForTimeout(500);
       await cap(P, F, 4, 'A collection selected');
-      await P.locator('.colbar button[aria-label="Collection options"]').click();
-      await cap(P, F, 4.5, 'Collection options menu');
-      await P.locator('.colbar button[aria-label="Collection options"]').click();
+      await P.evaluate(() => document.documentElement.setAttribute('data-libcols', 'b'));
+      await P.waitForTimeout(200);
+      await cap(P, F, 4.05, 'A collection selected · Collections B (rows)');
+      await P.evaluate(() => document.documentElement.removeAttribute('data-libcols'));
+      await P.waitForTimeout(200);
     });
     await step(F, 'Add fonts', async () => {
-      await P.locator('.colbar button', { hasText: 'Add fonts' }).click();
+      await P.locator('.lbfonts .lbacts button', { hasText: 'Add fonts' }).click();
       await P.waitForSelector('.chips.addpills');
       await P.locator('.chips.addpills .chip', { hasText: 'Lobster' }).first().click().catch(() => {});
       await cap(P, F, 7, 'Add fonts to a collection');
@@ -867,7 +884,7 @@ try {
         await vp.close();
       }
       await P.bringToFront();
-      await P.locator('.libtile', { hasText: "Fonts I've seen" }).click();
+      await P.locator('.lbmore .mfentry', { hasText: "Fonts I've seen" }).click();
       await P.waitForSelector('.seenrow', { timeout: 10000 });
       await cap(P, F, 10, "Fonts I've seen · List");
       await P.fill('#seen-search', 'serif');
@@ -881,7 +898,7 @@ try {
       await back(P);
     });
     await step(F, 'Boards', async () => {
-      await P.locator('.libtile', { hasText: 'Boards' }).click();
+      await P.locator('.lbmore .mfentry', { hasText: 'Boards' }).click();
       await P.locator('button', { hasText: 'New board' }).first().click();
       await P.waitForSelector('input[aria-label="Board name"]');
       await cap(P, F, 11.2, 'New board');

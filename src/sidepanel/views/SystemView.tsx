@@ -117,7 +117,6 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
   const owner = useAppliedOwner(tabId);
   const trying = owner === 'scale';
   const fonts = useMemo(() => new Map(scan.fonts.map((f) => [f.key, f])), [scan]);
-  const spinRef = useRef<HTMLSpanElement>(null);
   const shown = all ? rows : rows.slice(0, FIRST);
   const fmt = (n: number) => `${+n.toFixed(1)}px`;
 
@@ -148,7 +147,7 @@ function ScaleCard({ styles, scan, tabId, toast, onAgain, loading }: { styles: N
           ))}
         </div>
         <button className="iconbtn sm tip tipr sysagain" aria-label="Check the page again" data-tip="Check the page again" onClick={again} disabled={loading}>
-          <span ref={spinRef} className="spin"><Icon icon={ArrowReloadHorizontalIcon} size={16} /></span>
+          <Icon icon={ArrowReloadHorizontalIcon} size={16} />
         </button>
       </div>
       <div className="ctbl vb">

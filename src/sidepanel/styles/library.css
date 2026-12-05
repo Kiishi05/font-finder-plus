@@ -232,3 +232,125 @@
 /* Size: the bar slider */
 .libtester .bslider.lsizebar { width: 104px; flex: none; }
 @media (max-width: 340px) { .libtester .bslider.lsizebar { width: 84px; } }
+
+/* ===== Library v2: the Page, Details, Image and System look ===== */
+.lbw { --dbox: #F9F9F9; --dchip: #F2F2F2; --dicon: #EBEBEB; --ddesc: #737373; --dchipdesc: #666666; }
+:root[data-theme='dark'] .lbw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dicon: #313131; --ddesc: #A3A3A3; --dchipdesc: #A3A3A3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lbw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dicon: #313131; --ddesc: #A3A3A3; --dchipdesc: #A3A3A3; } }
+.lbw .block { display: flex; flex-direction: column; gap: 10px; }
+.lbw .section { padding: 16px; border-radius: 16px; gap: 16px; background: var(--card); box-shadow: none; }
+.lbw .seclabel h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* Buttons: 40 tall, radius 12, grey; the main one in ink; pairs share the width */
+.lbw .btn { height: 40px; padding: 8px 12px; gap: 6px; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; justify-content: center; }
+.lbw .btn.primary { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .btn.wide { width: 100%; }
+.lbw .btn:disabled { opacity: 1; color: var(--faint); }
+.lbw .btn.primary:disabled { background: var(--dchip); color: var(--faint); }
+@media (hover: hover) and (pointer: fine) { .lbw .btn:not(.primary):not(.dangerfill):not(:disabled):hover { background: var(--hover); filter: brightness(0.97); } }
+.lbw .lbacts { display: flex; gap: 8px; }
+.lbw .lbacts .btn { flex: 1 1 0; min-width: 0; }
+
+/* Grey fields and square icon buttons, all 40 tall */
+.lbw .lbfield { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; background: var(--dchip); color: var(--ddesc); cursor: text; }
+.lbw .lbfield:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.lbw .lbfield > svg { flex: none; }
+.lbw .lbfield input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .lbfield input::placeholder { color: var(--ddesc); }
+.lbw .lbfield .cc { flex: none; font: 400 12px/16px var(--ui); color: var(--ddesc); font-variant-numeric: tabular-nums; }
+.lbw .lbfield .cc.over { color: var(--red-text); }
+.lbw .lbicon { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .lbw .lbicon:hover { background: var(--hover); filter: brightness(0.97); } }
+.lbw .lbicon.on, .lbw .lbicon[aria-expanded='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .lbicon .dotbadge { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Top card: search, then filters below it */
+.lbw .lbtop { padding: 12px; gap: 16px; }
+.lbw .lbsearchrow { display: flex; align-items: center; gap: 8px; }
+.lbw .libfilters { display: flex; flex-direction: column; gap: 16px; padding: 4px 4px 0; animation: fadein 200ms var(--ease-out); }
+.lbw .libfilters .fgroup { gap: 8px; }
+.lbw .libfilters .fgroup > span { font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.lbw .chips { gap: 6px; }
+.lbw .chip { height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--dchip); color: var(--ink); font: 500 13px/18px var(--ui); letter-spacing: -0.01em; box-shadow: none; }
+.lbw .chip[aria-pressed='true'], .lbw .chip.on { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .activef { display: flex; flex-wrap: wrap; gap: 6px; }
+.lbw .activef .chip svg { margin-left: 2px; }
+.lbw .activef .chip.clr { background: transparent; color: var(--ddesc); }
+
+/* Collections A: chips that wrap */
+.lbw .lbcols .colrow { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.lbw .lbcols .colrow .chip { background: var(--dchip); color: var(--ink); gap: 6px; }
+.lbw .lbcols .colrow .chip[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .lbcols .colrow .chip .n { color: var(--dchipdesc); font: 400 12px/16px var(--ui); }
+.lbw .lbcols .colrow .chip[aria-pressed='true'] .n { color: var(--chip-on-ink); opacity: 0.7; }
+.lbw .lbcols .colrow .chip .sw { width: 8px; height: 8px; border-radius: 3px; }
+.lbw .lbcols .colrow .chip.newcol { background: transparent; box-shadow: inset 0 0 0 1px var(--dchip); }
+@media (hover: hover) and (pointer: fine) { .lbw .lbcols .colrow .chip:not([aria-pressed='true']):hover { background: var(--hover); filter: brightness(0.97); } }
+
+/* Collections B: grey rows */
+.lbw .lbcolrows { display: flex; flex-direction: column; gap: 8px; }
+.lbw .lbcol { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--dchip); color: var(--ink); text-align: left; font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+@media (hover: hover) and (pointer: fine) { .lbw .lbcol:not([aria-pressed='true']):hover { background: var(--hover); filter: brightness(0.97); } }
+.lbw .lbcol[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .lbcol .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.lbw .lbcol .sw.all { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.lbw .lbcol .cn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbw .lbcol .n { flex: none; font: 400 12px/16px var(--ui); color: var(--dchipdesc); font-variant-numeric: tabular-nums; }
+.lbw .lbcol[aria-pressed='true'] .n { color: var(--chip-on-ink); opacity: 0.7; }
+.lbw .lbcol.newcol { background: transparent; box-shadow: inset 0 0 0 1px var(--dchip); }
+
+/* Saved fonts: the preview row, then the fonts */
+.lbw .libtester { gap: 8px; padding: 0; border-radius: 0; background: none; }
+.lbw .libtester .bslider.lsizebar { height: 40px; border-radius: 12px; }
+.lbw .lbfonts .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.lbw .lbfonts .list { display: flex; flex-direction: column; gap: 8px; }
+.lbw .lcard { padding: 8px; gap: 8px; border-radius: 12px; background: var(--dbox); }
+.lbw .lcard .spec { height: 88px; border-radius: 8px; background: var(--card); }
+.lbw .lcard .meta { padding: 0 4px 4px; gap: 2px; }
+.lbw .lcard .nm b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .lcard .sm2 { gap: 4px; font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.lbw .lcard .sm2 > span + span::before { content: '·'; margin-right: 4px; }
+.lbw .lic { color: var(--ddesc); gap: 0; }
+.lbw .lic i { display: none; }
+.lbw .lcard .more, .lbw .lrow .more { width: 28px; height: 28px; border-radius: 8px; background: var(--dchip); color: var(--ink); }
+.lbw .lrow { padding: 12px; gap: 8px; border-radius: 12px; background: var(--dbox); }
+.lbw .lrow .nm b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .lrow .nm .s { font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.lbw .lrow .nm .lic { font: 400 12px/16px var(--ui); }
+.lbw .lrow .moreanchor { margin: -4px -4px -4px 0; }
+.lbw .lbnone { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 4px; text-align: center; }
+.lbw .lbnone h3 { margin: 0; font: 500 14px/20px var(--ui); color: var(--ink); }
+.lbw .lbnone p { margin: 0 0 8px; font: 400 13px/18px var(--ui); color: var(--ddesc); max-width: 280px; }
+.lbw .eic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dchip); color: var(--ink); flex: none; }
+
+/* More in your library: grey rows */
+.lbw .lbmore { gap: 8px; }
+.lbw .lbmore .mfentry { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 10px 12px; border-radius: 12px; background: var(--dchip); }
+@media (hover: hover) and (pointer: fine) { .lbw .lbmore .mfentry:hover { background: var(--hover); filter: brightness(0.97); } }
+.lbw .lbmore .mfentry .ic, .lbw .lbmore .mfentry .chev { margin: 0; color: var(--ink); align-self: center; }
+.lbw .lbmore .mfentry .t b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .lbmore .mfentry .cnt { flex: none; font: 400 12px/16px var(--ui); color: var(--dchipdesc); }
+
+/* Empty library */
+.lbw .lbempty { gap: 16px; }
+.lbw .lbempty .et { display: flex; flex-direction: column; gap: 4px; }
+.lbw .lbempty h2 { margin: 0; font: 500 15px/20px var(--ui); color: var(--ink); }
+.lbw .lbempty p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.lbw .lbsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lbw .lbsteps li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--dchip); font: 400 13px/18px var(--ui); color: var(--ink); }
+.lbw .lbsteps .n { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; border-radius: 6px; background: var(--dicon); font: 500 11px/1 var(--ui); }
+
+/* Collection editor */
+.lbw .lbsubtop { margin: -12px -12px 0; padding: 12px 12px 8px; }
+.lbw .fld { display: block; }
+.lbw .lswatches button { width: 32px; height: 32px; border-radius: 10px; }
+.lbw .addpills .chip.fpill { height: 36px; background: var(--dchip); color: var(--ink); }
+.lbw .addpills .chip.fpill[aria-pressed='true'] { background: var(--chip-on-bg); color: var(--chip-on-ink); }
+.lbw .addpills .chip.fpill[aria-pressed='true'] svg { color: var(--chip-on-ink); }
+.lbw .lbdel { color: var(--red-text); }
+.lbw .lbdel svg { color: var(--red-text); }
+.lbw .lbconfirm { gap: 12px; }
+.lbw .lbconfirm p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ink); }
+.lbw .btn.dangerfill { background: var(--red-text); color: #fff; }
+.lbw .lcard .spec, .lbw .lcard .spec span { overflow-wrap: normal; word-break: normal; }
+.lbw .lcard .spec span { line-height: 1.15; }

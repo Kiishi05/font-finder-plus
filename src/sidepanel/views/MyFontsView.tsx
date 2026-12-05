@@ -277,7 +277,7 @@ function Picker({ slot, current, onPick, onClose }: { slot: Slot; current: Picke
     </label>
   );
 
-  // A: font cards with a plus; dots show the weights. Search hides behind "Find another font".
+  // Font cards with a plus. Search hides behind "Find another font".
   const shown = finding || more ? results : results.slice(0, FIRST_CARDS);
   let last: string | null = null;
   return (
@@ -322,7 +322,6 @@ function FontCard({ font, on, onPick }: { font: PickedFont; on: boolean; onPick:
       <span className="t">
         <span className="fn" style={{ fontFamily: css.css }}>{font.name}</span>
         <small>
-          {n ? <span className="dots" aria-hidden="true">{Array.from({ length: Math.min(n, 9) }, (_, i) => <i key={i} />)}</span> : null}
           {font.weights === 'any' ? 'Variable · all weights' : n === 1 ? '1 weight' : `${n} weights`}{font.from === 'google' || font.catalogFamily ? ' · Free' : ''}
         </small>
       </span>
@@ -485,7 +484,6 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
       </div>
       {format === 'figma' ? (
         <>
-            // A: a row per style: an Aa in its font, the name, the numbers.
             <div className="figrows">
               {rows.map((r) => (
                 <div key={r.s.id} className="fr">
