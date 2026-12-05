@@ -471,7 +471,7 @@
 
 /* ---- Polish: the top bar and tabs stick as one clean band ---- */
 .dview .subtop.shtop { padding: 12px 12px 8px; }
-.secnav { top: var(--subtop-h); margin: -10px -12px 0; padding: 0 12px 12px; }
+.secnav { top: var(--subtop-h); margin: -10px -12px 0; padding: 10px 12px 12px; }
 .dview [id^='sec-'] { scroll-margin-top: calc(var(--subtop-h) + 56px); }
 /* Variable: 8px more between the axis rows */
 .dvar .axes { gap: 14px; }

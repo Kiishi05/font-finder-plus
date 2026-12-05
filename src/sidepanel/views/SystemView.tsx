@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily } from '../../shared/catalog';
 import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip } from '../../shared/figmatype';
 import {
-  Alert02Icon, ArrowReloadHorizontalIcon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, SysTextFontIcon, Target02Icon, Tick02Icon,
+  Alert02Icon, ArrowReloadHorizontalIcon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, Target02Icon, Tick02Icon,
   SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
-import { sendToTab, type ApplyTypeReply } from '../../shared/messages';
+import { sendToExtension, sendToTab, type ApplyTypeReply } from '../../shared/messages';
+import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
+import { FILE_ACCESS_HINT } from '../../shared/pageaccess';
+import { Cap, EmptyState, Steps } from '../components/EmptyState';
 import { CLEAN_RATIOS, cleanScale, closestRatio, diffText } from '../../shared/typeadapt';
 import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../../shared/types';
 import { Icon } from '../components/Icon';
@@ -57,17 +60,7 @@ export function SystemView({ tab, toast, onMyFonts }: Props) {
   const styles = useMemo(() => (system ? nameStyles(system.styles) : []), [system]);
   const health = useMemo(() => (system && scan ? healthCheck({ scan, styles, issues: system.issues, dev: devSummary(system.dev, scan), scale: detectScale(styles) }) : null), [scan, styles, system]);
 
-  if (!ready) {
-    return (
-      <section className="empty">
-        <span className="eic"><Icon icon={SysTextFontIcon} size={22} /></span>
-        <div className="et">
-          <h2>Check a page's type system</h2>
-          <p>Click the Font Finder Plus icon on a page. This tab then shows its text sizes next to a clean scale, readability checks and exports for CSS, Tailwind and Figma.</p>
-        </div>
-      </section>
-    );
-  }
+  if (!ready) return <SystemNotRead tab={tab} />;
 
   return (
     <div className="sys svw">
@@ -767,5 +760,75 @@ function Comparison({ a, b }: { a: { scan: PageScan; system: SystemScan; styles:
         {allFonts.map((f) => <div key={f} className="cmprow font"><span className="k" title={f}>{f}</span><span>{mark(aFonts.includes(f))}</span><span>{mark(bFonts.includes(f))}</span></div>)}
       </div>
     </>
+  );
+}
+
+const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+
+/** Before a page is read: the same states as the Page tab, worded for the type system. */
+function SystemNotRead({ tab }: { tab: TabState }) {
+  const [canInject, setCanInject] = useState<boolean | null>(null);
+  useEffect(() => {
+    const on = () => hasAllSitesAccess().then(setCanInject);
+    on();
+    chrome.permissions.onAdded.addListener(on);
+    chrome.permissions.onRemoved.addListener(on);
+    return () => {
+      (chrome.permissions.onAdded as unknown as chrome.events.Event<() => void>).removeListener(on);
+      (chrome.permissions.onRemoved as unknown as chrome.events.Event<() => void>).removeListener(on);
+    };
+  }, []);
+  const what = <Steps items={['Every text size next to a clean scale', 'Readability checks you can show on the page', 'The type system as CSS, Tailwind or Figma']} />;
+  if (tab.injectError) {
+    if (tab.injectError.includes(FILE_ACCESS_HINT)) {
+      return (
+        <EmptyState
+          drawing="file"
+          title="Allow access to files"
+          actions={<button className="btn" onClick={() => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` })}>Open extension settings</button>}
+          listTitle="How to turn it on"
+          list={<Steps items={['Click Open extension settings', <>Turn on “{FILE_ACCESS_HINT}”</>, 'Come back and reload this page']} />}
+        >
+          <p>This page is a file on your computer.<br />Turn on file access to read its type.</p>
+        </EmptyState>
+      );
+    }
+    const blocked = /does not let|blocks every extension/i.test(tab.injectError);
+    return (
+      <EmptyState title={blocked ? "Can't read Chrome pages" : "Can't read this page"} listTitle="What this tab shows" list={what}>
+        <p>{blocked ? <>Chrome blocks extensions on its own pages.<br />Open a website to check its type.</> : tab.injectError}</p>
+      </EmptyState>
+    );
+  }
+  if (canInject) {
+    return (
+      <EmptyState title="Reading this page" busy>
+        <p>Measuring every text size on this page.<br />This takes a few seconds.</p>
+      </EmptyState>
+    );
+  }
+  return (
+    <EmptyState
+      drawing="hover"
+      title="No page read yet"
+      listTitle="What this tab shows"
+      list={what}
+      actions={
+        <button
+          className="btn"
+          onClick={async () => {
+            if (!(await requestAllSitesAccess())) return;
+            if (tab.tabId != null) await sendToExtension({ type: 'ffp:inject', tabId: tab.tabId, startInspecting: true });
+            tab.refresh();
+          }}
+        >
+          Read every site I open
+        </button>
+      }
+    >
+      <p className="presskeys">
+        Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website to check its type here.
+      </p>
+    </EmptyState>
   );
 }

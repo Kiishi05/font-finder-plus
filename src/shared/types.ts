@@ -98,6 +98,9 @@ export interface PageScan {
 
 /** What the hover tooltip shows for one element. */
 export interface ElementFontInfo {
+  /** For showing the size in rem and em. */
+  rootSize?: number;
+  parentSize?: number;
   family: string;
   displayName: string;
   catalogFamily: string | null;

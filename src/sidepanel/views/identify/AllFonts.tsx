@@ -241,7 +241,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
       for (let i = 0; i < blocks.length; i++) {
         const r = results[i];
         const fam = chosen(i);
-        if (!fam || !r || r.verdict === 'unlikely' || r.matches.find((m) => m.family === fam)?.onPage || done.has(fam)) continue;
+        if (!fam || !r || r.matches.find((m) => m.family === fam)?.onPage || done.has(fam)) continue;
         await keep(fam);
       }
       if (done.size) {
@@ -250,7 +250,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         toast(`Saved ${done.size} ${done.size === 1 ? 'font' : 'fonts'} to a new collection`);
       } else {
         await db.collections.delete(col);
-        toast('Pick a font in a card first');
+        toast('These fonts are all on the page already, so there is nothing new to save');
       }
     } finally {
       setSaving(false);

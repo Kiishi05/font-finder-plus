@@ -631,3 +631,9 @@ kbd { text-transform: uppercase; }
 /* Dark mode: the off track of a switch stays visible on grey boxes */
 :root[data-theme='dark'] .switch:not([aria-checked='true']) { background: #3A3A3A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .switch:not([aria-checked='true']) { background: #3A3A3A; } }
+
+/* Tooltips: 1px larger text, slightly darker, rounder, wraps up to 240 wide */
+.tip::after { font-size: 12.5px; line-height: 18px; border-radius: 12px; padding: 10px 12px; max-width: 240px; }
+:root:not([data-theme='dark']) .tip::after { background: #0A0A0A; color: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tip::after { background: #F2F2F2; color: #0A0A0A; } }
+.slabinfo.tip::after { max-width: 240px; }

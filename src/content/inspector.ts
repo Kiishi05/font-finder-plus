@@ -108,6 +108,25 @@ function followTheme() {
   apply();
 }
 
+/** Settings → Units: the size on the card in px, rem, em or pt. */
+let sizeUnit = 'px';
+function followUnit() {
+  chrome.storage.local.get('sizeUnit').then((r) => { if (typeof r.sizeUnit === 'string') sizeUnit = r.sizeUnit; }).catch(() => {});
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area === 'local' && c.sizeUnit) { sizeUnit = String(c.sizeUnit.newValue ?? 'px'); renderRows(); }
+  });
+}
+function sizeValue(i: ElementFontInfo): string {
+  const px = i.fontSize;
+  if (sizeUnit === 'rem') return `${round(px / (i.rootSize || 16), 3)}rem`;
+  if (sizeUnit === 'em') return `${round(px / (i.parentSize || i.rootSize || 16), 3)}em`;
+  if (sizeUnit === 'pt') return `${round(px * 0.75, 2)}pt`;
+  return `${round(px, 2)}px`;
+}
+function sizeLabel(i: ElementFontInfo): string {
+  return sizeUnit === 'px' ? sizeValue(i) : `${sizeValue(i)} · ${round(i.fontSize, 2)}px`;
+}
+
 function ensureUi() {
   if (root) return;
   host = document.createElement('div');
@@ -158,6 +177,7 @@ function ensureUi() {
     </div>
     <div class="flag" hidden></div>`;
   followTheme();
+  followUnit();
   document.documentElement.appendChild(host);
 
   $('.pin').addEventListener('click', (e) => {
@@ -513,6 +533,8 @@ function infoFor(el: Element): Current {
   const rendered = resolveRendered(familyOf(el, cs), cs.fontWeight, cs.fontStyle, text);
   const facts = fontFacts(rendered);
   const size = parseFloat(cs.fontSize);
+  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const parentSize = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).fontSize) || rootSize : rootSize;
   const m = measureMetrics(familyCss(rendered), cs.fontWeight, cs.fontStyle, size);
   const info: ElementFontInfo = {
     family: rendered.family,
@@ -529,6 +551,8 @@ function infoFor(el: Element): Current {
     weight: cs.fontWeight,
     style: cs.fontStyle,
     fontSize: size,
+    rootSize,
+    parentSize,
     lineHeight: cs.lineHeight,
     letterSpacing: cs.letterSpacing,
     color: cs.color,
@@ -655,7 +679,7 @@ function renderRows() {
   const italic = i.style !== 'normal' ? ` ${i.style[0].toUpperCase()}${i.style.slice(1)}` : '';
   const rows: { key: string; label: string; value: string; copy: string; swatch?: string }[] = [
     { key: 'weight', label: 'Weight', value: `${weightLabel(i.weight)}${italic}`, copy: i.weight },
-    { key: 'size', label: 'Size', value: `${round(i.fontSize, 2)}px`, copy: `${round(i.fontSize, 2)}px` },
+    { key: 'size', label: 'Size', value: sizeLabel(i), copy: sizeValue(i) },
     { key: 'line', label: 'Line height', value: lineHeightLabel(i.lineHeight, i.fontSize), copy: i.lineHeight },
     { key: 'track', label: 'Spacing', value: i.letterSpacing === 'normal' ? 'Normal' : i.letterSpacing, copy: i.letterSpacing },
     { key: 'color', label: 'Colour', value: rgbToHex(i.color), copy: rgbToHex(i.color).split(' ')[0], swatch: i.color },

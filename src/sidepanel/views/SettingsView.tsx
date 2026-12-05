@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CATALOG_COUNT, CATALOG_DATE } from '../../shared/catalog';
 import { db } from '../../shared/db';
-import { Alert02Icon, ArrowLeft01Icon, ArrowUpRight01Icon, Clock01Icon, Delete02Icon, Download01Icon, Tick02Icon, Upload01Icon, ViewIcon, ViewOffIcon } from '../../shared/icons';
+import { Alert02Icon, ArrowLeft01Icon, ArrowUpRight01Icon, Clock01Icon, Delete02Icon, Download01Icon, InformationCircleIcon, Tick02Icon, Upload01Icon, ViewIcon, ViewOffIcon } from '../../shared/icons';
 import type { Settings } from '../../shared/settings';
 import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
 import { Icon } from '../components/Icon';
@@ -110,70 +110,67 @@ export function SettingsView({ settings, update, toast, onBack, onOpenSeen }: Pr
   const ver = version();
 
   return (
-    <div className="settings">
-      <div className="subtop">
+    <div className="settings stw">
+      <div className="subtop shtop">
         <button className="backbtn tip" aria-label="Back" data-tip="Back" onClick={onBack}>
           <Icon icon={ArrowLeft01Icon} size={18} />
         </button>
-        <span className="crumb"><b>Settings</b></span>
+        <h1 className="crumb"><b>Settings</b></h1>
+        <span aria-hidden="true" />
       </div>
 
-      <section className="section">
-        <div className="chead"><h2>Appearance</h2></div>
+      <Group title="Appearance">
+        <Row title="Theme" info="How the side panel and the hover card look. System follows your computer." />
         <div className="themes" role="radiogroup" aria-label="Theme">
           {(['system', 'light', 'dark'] as const).map((t) => (
             <button key={t} className="tcard" role="radio" aria-checked={settings.theme === t} onClick={() => update({ theme: t })}>
               <Thumb kind={t} />
-              <span className="tl"><i className="radio" />{t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span>
+              <span className="tl">{t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span>
             </button>
           ))}
         </div>
-      </section>
+      </Group>
 
-      <section className="section">
-        <div className="chead">
-          <h2>Read fonts on every site</h2>
-          <Switch on={access} label="Read fonts on every site" onChange={toggleAccess} />
+      <Group title="Measuring">
+        <Row title="Size unit" info="The unit text sizes are shown in on the hover card. Other units also show the size in px." aside="On the hover card" />
+        <div className="units" role="radiogroup" aria-label="Size unit">
+          {(['px', 'rem', 'em', 'pt'] as const).map((u) => (
+            <button key={u} role="radio" aria-checked={(settings.sizeUnit ?? 'px') === u} onClick={() => update({ sizeUnit: u })}>{u}</button>
+          ))}
         </div>
-        <p className="sub">
-          {access
-            ? 'On. Font Finder Plus can open font files on any site, so it can show the foundry, format and metrics, and can start from this panel.'
-            : 'Off. Sites that block their font files will be missing the foundry, format and metrics. Inspecting still works from the toolbar icon.'}
-        </p>
-      </section>
+      </Group>
 
-      <section className="section" id="seen-settings">
-        <div className="chead">
-          <h2>Fonts I've seen</h2>
+      <Group title="Behaviour">
+        <Row
+          title="Read fonts on every site"
+          info={access ? 'On. Font Finder Plus reads each page you open, so every tab is ready without clicking the icon.' : 'Off. Click the Font Finder Plus icon on a page to read it. Sites that block their font files will be missing the foundry and format.'}
+        >
+          <Switch on={access} label="Read fonts on every site" onChange={toggleAccess} />
+        </Row>
+        <Row
+          title="Keep a history of fonts I've seen"
+          info={`The fonts on pages you read are kept on this computer${paused ? `, except on ${paused} paused ${paused === 1 ? 'site' : 'sites'}` : ''}, so you can find them later.`}
+        >
           <Switch
             on={settings.seenEnabled}
-            label="Fonts I've seen"
+            label="Keep a history of fonts I've seen"
             onChange={() => {
               update({ seenEnabled: !settings.seenEnabled });
               toast(settings.seenEnabled ? "Fonts I've seen is off" : "Fonts I've seen is on");
             }}
           />
-        </div>
-        <p className="sub">
-          {settings.seenEnabled
-            ? `On. The fonts on pages you read are kept in a history on this computer${paused ? `, except on ${paused} paused ${paused === 1 ? 'site' : 'sites'}` : ''}, so you can find them later.`
-            : 'Off. Turn it on to keep a history of the fonts on pages you read, so you can find them later. It stays on this computer.'}
-        </p>
+        </Row>
         {settings.seenEnabled && onOpenSeen && (
-          <div>
-            <button className="btn sm" onClick={onOpenSeen}><Icon icon={Clock01Icon} size={15} />Open the history</button>
-          </div>
+          <button className="btn wide" onClick={onOpenSeen}><Icon icon={Clock01Icon} size={16} />Open fonts I've seen</button>
         )}
-      </section>
+      </Group>
 
-      <section className="section">
-        <div className="chead">
-          <h2>Google Fonts API key</h2>
-          <span className={`kpill${saved ? ' ok' : ''}`}>{saved ? 'Added' : 'Optional'}</span>
-        </div>
-        <p className="sub">
-          Font Finder Plus has a built-in list of {CATALOG_COUNT.toLocaleString('en-GB')} Google Fonts. Add a key to use the live list instead, with fonts added since {longDate(CATALOG_DATE)}. The key stays on this computer.
-        </p>
+      <Group title="Google Fonts">
+        <Row
+          title="API key"
+          info={`Optional. Font Finder Plus has a built-in list of ${CATALOG_COUNT.toLocaleString('en-GB')} Google Fonts from ${longDate(CATALOG_DATE)}. A key uses the live list instead. It stays on this computer.`}
+          aside={saved ? 'Added' : 'Optional'}
+        />
         <div className="keyfield">
           <input
             type={show ? 'text' : 'password'}
@@ -187,91 +184,90 @@ export function SettingsView({ settings, update, toast, onBack, onOpenSeen }: Pr
               setTest({ state: 'idle' });
             }}
           />
-          <button className="iconbtn sm tip" aria-label={show ? 'Hide key' : 'Show key'} data-tip={show ? 'Hide' : 'Show'} onClick={() => setShow(!show)}>
-            <Icon icon={show ? ViewOffIcon : ViewIcon} size={17} />
+          <button className="iconbtn sm tip tipr" aria-label={show ? 'Hide key' : 'Show key'} data-tip={show ? 'Hide' : 'Show'} onClick={() => setShow(!show)}>
+            <Icon icon={show ? ViewOffIcon : ViewIcon} size={16} />
           </button>
         </div>
         {test.text && (
           <div className={`result ${test.state === 'ok' ? 'ok' : 'err'}`} role="status">
-            <Icon icon={test.state === 'ok' ? Tick02Icon : Alert02Icon} size={15} />
+            <Icon icon={test.state === 'ok' ? Tick02Icon : Alert02Icon} size={14} />
             <span>{test.text}</span>
           </div>
         )}
-        <div className="keyacts">
+        <div className="pair">
+          <button className="btn" disabled={!key.trim() || test.state === 'testing'} onClick={testKey}>
+            {test.state === 'testing' ? 'Testing…' : 'Test key'}
+          </button>
           <button
-            className="btn sm primary"
+            className="btn primary"
             disabled={!key.trim() && !saved}
             onClick={() => {
               update({ googleFontsApiKey: key.trim() });
               toast(key.trim() ? 'Key saved' : 'Key removed');
             }}
           >
-            Save key
+            {key.trim() || !saved ? 'Save key' : 'Remove key'}
           </button>
-          <button className="btn sm" disabled={!key.trim() || test.state === 'testing'} onClick={testKey}>
-            {test.state === 'testing' ? 'Testing…' : 'Test key'}
-          </button>
-          <span className="grow" />
-          {saved ? (
-            <button
-              className="linkbtn danger"
-              onClick={() => {
-                setKey('');
-                setTest({ state: 'idle' });
-                update({ googleFontsApiKey: '' });
-                toast('Key removed');
-              }}
-            >
-              <Icon icon={Delete02Icon} size={15} />Remove
-            </button>
-          ) : (
-            <a className="linkbtn" href={KEY_GUIDE} target="_blank" rel="noreferrer">
-              Get a key <Icon icon={ArrowUpRight01Icon} size={14} />
-            </a>
-          )}
         </div>
-      </section>
+        {!saved && (
+          <a className="getkey" href={KEY_GUIDE} target="_blank" rel="noreferrer">
+            How to get a key <Icon icon={ArrowUpRight01Icon} size={14} />
+          </a>
+        )}
+      </Group>
 
-      <section className="section">
-        <div className="chead"><h2>Your data</h2></div>
-        <p className="sub">
-          Your library and history stay on this computer, and nothing about your browsing is sent anywhere. Font files only come from the sites that already use them, and free look-alikes from Google Fonts and Fontshare.
-        </p>
-        <div className="dacts">
-          <button className="btn" title="Save your library as a file, to back it up or move it to another computer" onClick={doExport}>
-            <Icon icon={Download01Icon} size={15} />Export library
-          </button>
-          <label className="btn" title="Add fonts from a Font Finder Plus library file">
-            <Icon icon={Upload01Icon} size={15} />Import library
+      <Group title="Your data">
+        <Row title="Back up your library" info="Save your fonts, collections and boards as a file, to keep a copy or move them to another computer.">
+          <button className="btn sm2" onClick={doExport}><Icon icon={Download01Icon} size={16} />Export</button>
+        </Row>
+        <Row title="Add from a file" info="Add fonts and collections from a Font Finder Plus library file. Nothing you have is replaced.">
+          <label className="btn sm2">
+            <Icon icon={Upload01Icon} size={16} />Import
             <input type="file" accept="application/json,.json" aria-label="Import a library file" hidden onChange={doImport} />
           </label>
-        </div>
-        {!confirmWipe ? (
-          <button className="btn danger wide wipe" onClick={() => setConfirmWipe(true)}>
-            <Icon icon={Delete02Icon} size={15} />Delete all my data
+        </Row>
+        <Row title="Delete all my data" info="Removes your saved fonts, collections, boards, history and pictures from this computer. It can't be undone.">
+          <button
+            className={`btn sm2 ${confirmWipe ? 'dangerfill' : 'dangertext'}`}
+            onBlur={() => setConfirmWipe(false)}
+            onClick={async () => {
+              if (!confirmWipe) { setConfirmWipe(true); return; }
+              await Promise.all(db.tables.map((t) => t.clear()));
+              setConfirmWipe(false);
+              toast('All your data was deleted');
+            }}
+          >
+            {confirmWipe ? 'Click to confirm' : <><Icon icon={Delete02Icon} size={16} />Delete</>}
           </button>
-        ) : (
-          <div className="confirm" role="alert">
-            <b>Delete all your data?</b>
-            <p>This removes your saved fonts, collections, boards, history and screenshots from this computer. It can't be undone. Export your library first if you want a copy.</p>
-            <div className="crow">
-              <button
-                className="btn dangerfill"
-                onClick={async () => {
-                  await Promise.all(db.tables.map((t) => t.clear()));
-                  setConfirmWipe(false);
-                  toast('All your data was deleted');
-                }}
-              >
-                Delete everything
-              </button>
-              <button className="btn" onClick={() => setConfirmWipe(false)}>Cancel</button>
-            </div>
-          </div>
-        )}
-      </section>
+        </Row>
+        <p className="note">Nothing about your browsing is sent anywhere. Font files only come from the sites that already use them, and free look-alikes from Google Fonts and Fontshare.</p>
+      </Group>
 
       <p className="ver">Font Finder Plus{ver ? ` ${ver}` : ''}</p>
+    </div>
+  );
+}
+
+/** A label outside its card, with no fold arrow. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="sgroup">
+      <h2 className="slbl">{title}</h2>
+      <section className="scard">{children}</section>
+    </div>
+  );
+}
+
+/** A setting's name, an info tip, then a note or a control on the right. */
+function Row({ title, info, aside, children }: { title: string; info?: string; aside?: string; children?: React.ReactNode }) {
+  return (
+    <div className="srow">
+      <span className="st">
+        <b>{title}</b>
+        {info && <span className="sinfo tip" data-tip={info} tabIndex={0} role="img" aria-label={info}><Icon icon={InformationCircleIcon} size={16} /></span>}
+      </span>
+      {aside && <span className="saside">{aside}</span>}
+      {children}
     </div>
   );
 }

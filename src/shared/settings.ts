@@ -12,7 +12,11 @@ export interface Settings {
   seenEnabled: boolean;
   /** Sites where that history is paused. */
   seenPaused: string[];
+  /** The unit sizes are shown in on the hover card. */
+  sizeUnit: SizeUnit;
 }
+
+export type SizeUnit = 'px' | 'rem' | 'em' | 'pt';
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
@@ -23,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   testerSize: 32,
   seenEnabled: false,
   seenPaused: [],
+  sizeUnit: 'px',
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -3,20 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CLASS_LABEL, SOURCE_LABEL, licenseBadge } from '../../shared/catalog';
 import { db, deleteCollection } from '../../shared/db';
 import {
-  ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Cancel01Icon, Clock01Icon, ContrastIcon, DashboardSquare01Icon, Delete02Icon, Download01Icon,
-  GridViewIcon, LanguageSquareIcon, LibBookmarkAddIcon, LibEditIcon, LibFilterIcon, LibFolderIcon, LibMoreIcon, Menu01Icon, PencilEdit01Icon,
-  PlusSignIcon, Search01Icon, TextAlignCenterIcon, TextAlignLeftIcon, Tick02Icon, Upload01Icon, ArrowReloadHorizontalIcon,
+  ArrowLeft01Icon, ArrowUpRight01Icon, Cancel01Icon, Clock01Icon, DashboardSquare01Icon, Delete02Icon, Download01Icon,
+  GridViewIcon, LibEditIcon, LibFilterIcon, LibFolderIcon, LibMoreIcon, Menu01Icon,
+  PlusSignIcon, Search01Icon, Tick02Icon, Upload01Icon,
 } from '../../shared/icons';
 import type { Classification, Collection, FontRecord, SavedFont, SourceKind } from '../../shared/types';
-import { BarSlider } from '../components/BarSlider';
 import { Block } from '../components/Block';
+import { EmptyState, Steps } from '../components/EmptyState';
 import { useVariant } from '../lib/ivariant';
 import { Icon } from '../components/Icon';
 import { exportLibrary, importLibrary } from '../lib/backup';
 import { downloadBlob } from '../lib/cards';
 import { MissingNote } from '../components/MissingNote';
-import { DEFAULT_TESTER, sampleText, type TesterState } from '../components/Tester';
-import { LANGUAGE_SAMPLES } from '../lib/samples';
+import { Tester, sampleText, type TesterState } from '../components/Tester';
 import { usePreviewFamily } from '../lib/preview';
 import { FontPill, MAX_COLLECTION_NAME, SWATCHES, previewSource, useDismiss } from '../components/CollectionPicker';
 
@@ -82,12 +81,14 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
   };
   const [collection, setCollection] = useState<number | 'all'>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [menu, setMenu] = useState<null | 'lib'>(null);
+  const [menu, setMenu] = useState<null | 'lib' | 'col'>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const libMenuRef = useDismiss<HTMLSpanElement>(menu === 'lib', () => setMenu(null));
   const rowRef = useRef<HTMLDivElement>(null);
-  const colVar = useVariant('libcols');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const noMatchVar = useVariant('libnomatch');
+  const colMenuRef = useDismiss<HTMLSpanElement>(menu === 'col', () => setMenu(null));
 
   const byId = useMemo(() => new Map(fonts.map((f) => [f.id, f])), [fonts]);
   const all = useMemo(
@@ -202,21 +203,17 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
     );
   }
 
-  const more = (
-    <Block title="More in your library" className="lbmore">
-      <button className="mfentry" onClick={onBoards}>
-        <Icon icon={DashboardSquare01Icon} size={16} className="ic" />
-        <span className="t"><b>Boards</b></span>
-        <span className="cnt">{boardCount ? `${boardCount} ${boardCount === 1 ? 'board' : 'boards'}` : 'None yet'}</span>
-        <Icon icon={ArrowRight01Icon} size={16} className="chev" />
+  const tiles = (
+    <div className="libtiles">
+      <button className="libtile" onClick={onBoards}>
+        <span className="ic"><Icon icon={DashboardSquare01Icon} size={16} /></span>
+        <span className="t"><b>Boards</b><span>{boardCount ? `${boardCount} ${boardCount === 1 ? 'board' : 'boards'}` : 'None yet'}</span></span>
       </button>
-      <button className="mfentry" onClick={onSeen}>
-        <Icon icon={Clock01Icon} size={16} className="ic" />
-        <span className="t"><b>Fonts I've seen</b></span>
-        <span className="cnt">{seenCount ? fontsWord(seenCount) : 'Nothing yet'}</span>
-        <Icon icon={ArrowRight01Icon} size={16} className="chev" />
+      <button className="libtile" onClick={onSeen}>
+        <span className="ic"><Icon icon={Clock01Icon} size={16} /></span>
+        <span className="t"><b>Fonts I've seen</b><span>{seenCount ? fontsWord(seenCount) : 'Nothing yet'}</span></span>
       </button>
-    </Block>
+    </div>
   );
 
   // Wait for the library to load, so the empty layout never flashes and then jumps.
@@ -225,22 +222,20 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
     return (
       <div className="libv lbw">
         {importInput}
-        <section className="section lbempty">
-          <span className="eic"><Icon icon={LibBookmarkAddIcon} size={20} /></span>
-          <div className="et">
-            <h2>Your library is empty</h2>
-            <p>Save the fonts you like and they collect here, with where you found them. Everything stays on this computer.</p>
-          </div>
-          <ol className="lbsteps">
-            <li><span className="n">1</span><span>Hover text on any page and click Save on the card</span></li>
-            <li><span className="n">2</span><span>Or press Save on a font in the Page tab</span></li>
-          </ol>
-          <div className="lbacts">
-            <button className="btn" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a file</button>
-            <button className="btn" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={16} />New collection</button>
-          </div>
-        </section>
-        {more}
+        <EmptyState
+          drawing="plain"
+          title="Your library is empty"
+          actions={
+            <>
+              <button className="btn" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a file</button>
+              <button className="btn" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={16} />New collection</button>
+            </>
+          }
+          listTitle="Two ways to save a font"
+          list={<Steps items={['Click Save on the hover card', 'Or press Save in the Page tab']} />}
+        >
+          <p>Fonts you save collect here, with where you found them.</p>
+        </EmptyState>
       </div>
     );
   }
@@ -250,133 +245,140 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
   return (
     <div className="libv lbw">
       {importInput}
-      <section className="section lbtop">
-        <div className="lbsearchrow">
-          <label className="lbfield">
-            <Icon icon={Search01Icon} size={16} />
-            <input id="lib-search" type="text" aria-label="Search your library" placeholder={`Search ${fontsWord(saved.length).replace('font', 'saved font')}`} value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-          <button
-            className={`lbicon tip${filtersOpen || active.length ? ' on' : ''}`}
-            data-tip="Filters"
-            aria-label="Filters"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen(!filtersOpen)}
-          >
-            <Icon icon={LibFilterIcon} size={16} />
-            {!!active.length && <span className="dotbadge" />}
-          </button>
-          <span className="anchor" ref={libMenuRef}>
-            <button className="lbicon tip tipr" data-tip="More" aria-label="More" aria-expanded={menu === 'lib'} onClick={() => setMenu(menu === 'lib' ? null : 'lib')}>
-              <Icon icon={LibMoreIcon} size={16} />
-            </button>
-            {menu === 'lib' && (
-              <div className="lmenu" role="menu">
-                <button role="menuitem" title="Save your library as a file, to back it up or move it to another computer" onClick={doExport}><Icon icon={Download01Icon} size={16} />Export library</button>
-                <button role="menuitem" title="Add fonts from a Font Finder Plus library file" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a library file</button>
-                <div className="sep" />
-                <button role="menuitem" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={16} />New collection</button>
-              </div>
-            )}
-          </span>
+      <div className="libsearch">
+        <span className="s"><Icon icon={Search01Icon} size={16} /></span>
+        <input id="lib-search" type="text" aria-label="Search your library" placeholder={`Search ${fontsWord(saved.length).replace('font', 'saved font')}`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button
+          className={`iconbtn sm tip${filtersOpen || active.length ? ' on' : ''}`}
+          data-tip="Filters"
+          aria-label="Filters"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <Icon icon={LibFilterIcon} size={16} />
+          {!!active.length && <span className="dotbadge" />}
+        </button>
+        <div className="viewtoggle" role="group" aria-label="Layout">
+          <button aria-pressed={view === 'grid'} aria-label="Grid" title="Grid" onClick={() => setView('grid')}><Icon icon={GridViewIcon} size={15} /></button>
+          <button aria-pressed={view === 'list'} aria-label="Wide list" title="Wide list" onClick={() => setView('list')}><Icon icon={Menu01Icon} size={15} /></button>
         </div>
-        {filtersOpen && (
-          <div className="libfilters" aria-label="Filters" role="group">
-            <div className="fgroup">
-              <span>Style</span>
-              <div className="chips">
-                <button className="chip" aria-pressed={cls === 'all'} onClick={() => setCls('all')}>All</button>
-                {CLASSES.map((c) => <button key={c} className="chip" aria-pressed={cls === c} onClick={() => setCls(c)}>{CLASS_LABEL[c]}</button>)}
-              </div>
+        <span className="anchor" ref={libMenuRef}>
+          <button className="iconbtn sm tip tipr" data-tip="More" aria-label="More" aria-expanded={menu === 'lib'} onClick={() => setMenu(menu === 'lib' ? null : 'lib')}>
+            <Icon icon={LibMoreIcon} size={16} />
+          </button>
+          {menu === 'lib' && (
+            <div className="lmenu" role="menu">
+              <button role="menuitem" title="Save your library as a file, to back it up or move it to another computer" onClick={doExport}><Icon icon={Download01Icon} size={16} />Export library</button>
+              <button role="menuitem" title="Add fonts from a Font Finder Plus library file" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a library file</button>
+              <div className="sep" />
+              <button role="menuitem" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={16} />New collection</button>
             </div>
-            <div className="fgroup">
-              <span>Licence</span>
-              <div className="chips">
-                <button className="chip" aria-pressed={lic === 'all'} onClick={() => setLic('all')}>Any</button>
-                {LICENSES.map((l) => <button key={l.value} className="chip" aria-pressed={lic === l.value} onClick={() => setLic(l.value)}>{l.label}</button>)}
-              </div>
-            </div>
-            <div className="fgroup">
-              <span>Where it comes from</span>
-              <div className="chips">
-                <button className="chip" aria-pressed={src === 'all'} onClick={() => setSrc('all')}>Any</button>
-                <button className="chip" aria-pressed={src === 'on-google'} onClick={() => setSrc('on-google')}>On Google Fonts</button>
-                {sources.map((k) => <button key={k} className="chip" aria-pressed={src === k} onClick={() => setSrc(k)}>{SOURCE_LABEL[k]}</button>)}
-              </div>
-            </div>
-            <div className="lbacts">
-              <button className="btn" disabled={!active.length} onClick={clearFilters}>Clear filters</button>
-              <button className="btn primary" onClick={() => setFiltersOpen(false)}>Show {fontsWord(items.length)}</button>
-            </div>
-          </div>
-        )}
-        {!filtersOpen && active.length > 0 && (
-          <div className="activef">
-            {active.map((a) => (
-              <button key={a.key} className="chip on" aria-label={`Remove filter ${a.label}`} onClick={a.clear}>{a.label}<Icon icon={Cancel01Icon} size={14} /></button>
-            ))}
-            <button className="chip clr" onClick={clearFilters}>Clear all</button>
-          </div>
-        )}
-      </section>
+          )}
+        </span>
+      </div>
 
-      <Block title="Collections" count={collections.length || undefined} className="lbcols">
-        {colVar === 'b' ? (
-          <div className="lbcolrows" role="group" aria-label="Collections">
-            <button className="lbcol" aria-pressed={collection === 'all'} onClick={() => setCollection('all')}>
-              <span className="sw all" />
-              <span className="cn">All saved fonts</span>
-              <span className="n">{saved.length}</span>
-            </button>
-            {collections.map((c) => (
-              <button key={c.id} className="lbcol" title={c.name} aria-pressed={collection === c.id} onClick={() => { setCollection(c.id!); setMenu(null); }}>
-                <span className="sw" style={{ background: c.color }} />
-                <span className="cn">{c.name}</span>
-                <span className="n">{counts.get(c.id!) ?? 0}</span>
-              </button>
-            ))}
-            <button className="lbcol newcol" onClick={() => openEditor(null)}>
-              <Icon icon={PlusSignIcon} size={16} />
-              <span className="cn">New collection</span>
-            </button>
-          </div>
-        ) : (
-          <div className="colrow" ref={rowRef} role="group" aria-label="Collections">
-            <button className="chip" aria-pressed={collection === 'all'} onClick={() => setCollection('all')}>All <span className="n">{saved.length}</span></button>
-            {collections.map((c) => (
-              <button key={c.id} className="chip" title={c.name} aria-pressed={collection === c.id} onClick={() => { setCollection(c.id!); setMenu(null); }}>
-                <span className="sw" style={{ background: c.color }} />
-                <span className="cn">{c.name}</span>
-                <span className="n">{counts.get(c.id!) ?? 0}</span>
-              </button>
-            ))}
-            <button className="chip newcol" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={14} />New collection</button>
-          </div>
-        )}
-      </Block>
+      <div className="colrow" ref={rowRef} role="group" aria-label="Collections">
+        <button className="chip newcol" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={14} />New collection</button>
+        <button className="chip" aria-pressed={collection === 'all'} onClick={() => { setCollection('all'); setConfirmDelete(false); }}>All <span className="n">{saved.length}</span></button>
+        {collections.map((c) => (
+          <button key={c.id} className="chip" title={c.name} aria-pressed={collection === c.id} onClick={() => { setCollection(c.id!); setConfirmDelete(false); setMenu(null); }}>
+            <span className="sw" style={{ background: c.color }} />
+            <span className="cn">{c.name}</span>
+            <span className="n">{counts.get(c.id!) ?? 0}</span>
+          </button>
+        ))}
+      </div>
 
-      <Block title={activeCollection ? activeCollection.name : 'Saved fonts'} count={fontsWord(activeCollection ? inCollection : saved.length)} className="lbfonts">
-        {activeCollection && (
+      {tiles}
+
+      {filtersOpen && (
+        <section className="section libfilters" aria-label="Filters">
+          <div className="fgroup">
+            <span>Style</span>
+            <div className="chips">
+              <button className="chip" aria-pressed={cls === 'all'} onClick={() => setCls('all')}>All</button>
+              {CLASSES.map((c) => <button key={c} className="chip" aria-pressed={cls === c} onClick={() => setCls(c)}>{CLASS_LABEL[c]}</button>)}
+            </div>
+          </div>
+          <div className="fgroup">
+            <span>Licence</span>
+            <div className="chips">
+              <button className="chip" aria-pressed={lic === 'all'} onClick={() => setLic('all')}>Any</button>
+              {LICENSES.map((l) => <button key={l.value} className="chip" aria-pressed={lic === l.value} onClick={() => setLic(l.value)}>{l.label}</button>)}
+            </div>
+          </div>
+          <div className="fgroup">
+            <span>Where it comes from</span>
+            <div className="chips">
+              <button className="chip" aria-pressed={src === 'all'} onClick={() => setSrc('all')}>Any</button>
+              <button className="chip" aria-pressed={src === 'on-google'} onClick={() => setSrc('on-google')}>On Google Fonts</button>
+              {sources.map((k) => <button key={k} className="chip" aria-pressed={src === k} onClick={() => setSrc(k)}>{SOURCE_LABEL[k]}</button>)}
+            </div>
+          </div>
           <div className="lbacts">
-            <button className="btn" onClick={() => openEditor(activeCollection)}><Icon icon={PlusSignIcon} size={16} />Add fonts</button>
-            <button className="btn" onClick={() => openEditor(activeCollection)}><Icon icon={LibEditIcon} size={16} />Edit collection</button>
+            <button className="btn" disabled={!active.length} onClick={clearFilters}>Clear filters</button>
+            <button className="btn primary" onClick={() => setFiltersOpen(false)}>Show {fontsWord(items.length)}</button>
           </div>
-        )}
-        <PreviewBar value={tester} onChange={onTester} view={view} onView={setView} />
-        {activeCollection && inCollection === 0 ? (
-          <div className="lbnone">
-            <span className="eic"><Icon icon={LibFolderIcon} size={20} /></span>
-            <h3>Nothing in {activeCollection.name} yet</h3>
-            <p>Add fonts from your library. A font can be in as many collections as you like.</p>
-            <button className="btn primary wide" onClick={() => openEditor(activeCollection)}><Icon icon={PlusSignIcon} size={16} />Add fonts</button>
-          </div>
-        ) : items.length === 0 ? (
-          <div className="lbnone">
-            <h3>No fonts match</h3>
-            <p>Try another word, or clear the filters.</p>
-            <button className="btn wide" onClick={() => { clearFilters(); setQuery(''); }}>Clear filters</button>
-          </div>
-        ) : (
+        </section>
+      )}
+
+      {!filtersOpen && active.length > 0 && (
+        <div className="activef">
+          {active.map((a) => (
+            <button key={a.key} className="chip on" aria-label={`Remove filter ${a.label}`} onClick={a.clear}>{a.label}<Icon icon={Cancel01Icon} size={14} /></button>
+          ))}
+          <button className="linkbtn" onClick={clearFilters}>Clear all</button>
+        </div>
+      )}
+
+      {activeCollection && (
+        <section className="colbar">
+          {confirmDelete ? (
+            <>
+              <span className="grow">Delete “{activeCollection.name}”? Its fonts stay in your library.</span>
+              <button className="btn sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
+              <button className="btn sm dangerfill" onClick={async () => { const n = activeCollection.name; await deleteCollection(activeCollection.id!); setCollection('all'); setConfirmDelete(false); toast(`Deleted ${n}`); }}>Delete</button>
+            </>
+          ) : (
+            <>
+              <span className="sw" style={{ background: activeCollection.color }} />
+              <b><span className="cn" title={activeCollection.name}>{activeCollection.name}</span><span className="n">{fontsWord(inCollection)}</span></b>
+              <button className="btn sm primary" onClick={() => openEditor(activeCollection)}><Icon icon={PlusSignIcon} size={14} />Add fonts</button>
+              <span className="anchor" ref={colMenuRef}>
+                <button className="iconbtn sm tip tipr" data-tip="More" aria-label="Collection options" aria-expanded={menu === 'col'} onClick={() => setMenu(menu === 'col' ? null : 'col')}>
+                  <Icon icon={LibMoreIcon} size={16} />
+                </button>
+                {menu === 'col' && (
+                  <div className="lmenu" role="menu">
+                    <button role="menuitem" onClick={() => openEditor(activeCollection)}><Icon icon={LibEditIcon} size={16} />Rename or change colour</button>
+                    <div className="sep" />
+                    <button role="menuitem" className="danger" onClick={() => { setMenu(null); setConfirmDelete(true); }}><Icon icon={Delete02Icon} size={16} />Delete collection</button>
+                  </div>
+                )}
+              </span>
+            </>
+          )}
+        </section>
+      )}
+
+      <Tester value={tester} onChange={onTester} min={14} max={72} />
+
+      {activeCollection && inCollection === 0 ? (
+        <section className="section lbnone">
+          <span className="eic"><Icon icon={LibFolderIcon} size={20} /></span>
+          <h3>Nothing in {activeCollection.name} yet</h3>
+          <p>Add fonts from your library. A font can be in as many collections as you like.</p>
+          <button className="btn primary wide" onClick={() => openEditor(activeCollection)}><Icon icon={PlusSignIcon} size={16} />Add fonts</button>
+        </section>
+      ) : items.length === 0 ? (
+        <section className={`section lbnone nomatch${noMatchVar === 'b' ? ' plain' : ''}`}>
+          {noMatchVar !== 'b' && <span className="eic"><Icon icon={Search01Icon} size={20} /></span>}
+          <h3>No fonts match</h3>
+          <p>Try another word, or clear the filters.</p>
+          <button className={`btn wide${noMatchVar === 'b' ? '' : ' primary'}`} onClick={() => { clearFilters(); setQuery(''); }}>Clear filters</button>
+        </section>
+      ) : (
+        <Block title={activeCollection ? `In ${activeCollection.name}` : 'Saved fonts'} count={fontsWord(items.length)} className="lbfonts">
           <div className={view === 'grid' ? 'grid2' : 'list'}>
             {items.map(({ s, f }) => (
               <LibraryCard
@@ -392,67 +394,8 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
               />
             ))}
           </div>
-        )}
-      </Block>
-
-      {more}
-    </div>
-  );
-}
-
-/** Type to preview, size, and the rest of the sample options folded into a menu. */
-function PreviewBar({ value, onChange, view, onView }: { value: TesterState; onChange: (t: TesterState) => void; view: 'list' | 'grid'; onView: (v: 'list' | 'grid') => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
-  const set = (p: Partial<TesterState>) => onChange({ ...value, ...p });
-  const changed = value.mode === 'language' || value.align !== 'left' || value.invert;
-  return (
-    <div className="libtester">
-      <label className="lbfield">
-      <Icon icon={PencilEdit01Icon} size={16} />
-      <input
-        id="tester-text"
-        type="text"
-        aria-label="Preview text"
-        placeholder={value.mode === 'language' ? 'Type to preview' : 'Type to preview'}
-        value={value.text}
-        onChange={(e) => set({ text: e.target.value, mode: e.target.value ? 'mine' : 'names' })}
-      />
-      </label>
-      <BarSlider className="sm lsizebar" name="Size" value={value.size} min={14} max={72} shown={value.size} label="Preview size" title={`Size: ${value.size}px`} onChange={(n) => set({ size: n })} />
-      <span className="anchor" ref={ref}>
-        <button className={`lbicon tip tipr${changed ? ' on' : ''}`} data-tip="Preview options" aria-label="Preview options" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon icon={ArrowDown01Icon} size={16} />
-        </button>
-        {open && (
-          <div className="lmenu wide" role="menu">
-            <div className="mlbl">Layout</div>
-            <button role="menuitemradio" aria-checked={view === 'grid'} onClick={() => onView('grid')}><Icon icon={GridViewIcon} size={16} />Grid{view === 'grid' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <button role="menuitemradio" aria-checked={view === 'list'} onClick={() => onView('list')}><Icon icon={Menu01Icon} size={16} />Wide list{view === 'list' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <div className="sep" />
-            <div className="mlbl">Show</div>
-            <button role="menuitemradio" aria-checked={value.mode === 'names'} title="Show each font's own name" onClick={() => set({ mode: 'names' })}>Font name{value.mode === 'names' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <button role="menuitemradio" aria-checked={value.mode === 'mine'} title="Show the text you typed" onClick={() => set({ mode: 'mine' })}>Your text{value.mode === 'mine' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <label className="mselect">
-              <Icon icon={LanguageSquareIcon} size={16} />
-              <select
-                aria-label="Language sample"
-                value={value.mode === 'language' ? value.lang : ''}
-                onChange={(e) => set(e.target.value ? { mode: 'language', lang: e.target.value } : { mode: 'names' })}
-              >
-                <option value="">A language sample…</option>
-                {LANGUAGE_SAMPLES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-              </select>
-            </label>
-            <div className="sep" />
-            <button role="menuitemradio" aria-checked={value.align === 'left'} onClick={() => set({ align: 'left' })}><Icon icon={TextAlignLeftIcon} size={16} />Align left{value.align === 'left' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <button role="menuitemradio" aria-checked={value.align === 'center'} onClick={() => set({ align: 'center' })}><Icon icon={TextAlignCenterIcon} size={16} />Align centre{value.align === 'center' && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <button role="menuitemcheckbox" aria-checked={value.invert} onClick={() => set({ invert: !value.invert })}><Icon icon={ContrastIcon} size={16} />Light text on dark{value.invert && <span className="tick"><Icon icon={Tick02Icon} size={15} /></span>}</button>
-            <div className="sep" />
-            <button role="menuitem" onClick={() => { onChange({ ...DEFAULT_TESTER, mode: 'names', size: 36 }); setOpen(false); }}><Icon icon={ArrowReloadHorizontalIcon} size={16} />Reset preview</button>
-          </div>
-        )}
-      </span>
+        </Block>
+      )}
     </div>
   );
 }

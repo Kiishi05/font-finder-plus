@@ -600,9 +600,14 @@
 .svw .ctbl .cr { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .svw .ctbl .cr:hover { background: var(--dbox); } }
 /* Light mode: green and amber dark enough to read on the grey boxes (AA); dark mode keeps your colours */
-:root:not([data-theme='dark']) .svw { --st-ok: #2A722A; --st-warn: #985A00; --st-no: #C62828; }
+:root:not([data-theme='dark']) .svw { --st-ok: #388E3C; --st-warn: #BF7200; --st-no: #E53935; }
+/* Review: B, the lighter set (not accessible on the grey tiles) */
+:root:not([data-theme='dark'])[data-stcol='b'] .svw { --st-ok: #4CAF50; --st-warn: #F29900; --st-no: #EF5350; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; } }
 
-/* Review switch for the light-mode status colours: A = the first colours, B = lighter. */
-:root:not([data-theme='dark'])[data-stcol='a'] .svw { --st-ok: #3D8B3D; --st-warn: #C77700; --st-no: #D32F2F; }
-:root:not([data-theme='dark'])[data-stcol='b'] .svw { --st-ok: #4CAF50; --st-warn: #F29900; --st-no: #EF5350; }
+/* Readability: the icon boxes in the tiles are white in light mode.
+   Dark mode, for review: A = the card colour (darker than the tile), B = a lighter grey. */
+.svw .tile .st, .svw .tdet .st { background: #FFFFFF; }
+:root[data-theme='dark'] .svw .tile .st, :root[data-theme='dark'] .svw .tdet .st { background: var(--card); }
+:root[data-theme='dark'][data-sticon='b'] .svw .tile .st, :root[data-theme='dark'][data-sticon='b'] .svw .tdet .st { background: #3A3A3A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw .tile .st, :root:not([data-theme='light']) .svw .tdet .st { background: var(--card); } }

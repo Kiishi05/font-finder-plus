@@ -376,24 +376,22 @@ try {
   await panel.screenshot({ path: path.join(out, 'panel-library-picker.png'), fullPage: true });
   // Add fonts from inside a collection
   await panel.locator('.colrow button', { hasText: 'Client B' }).click();
-  await panel.locator('.lbfonts .lbacts button', { hasText: 'Add fonts' }).click();
+  await panel.locator('.colbar button', { hasText: 'Add fonts' }).click();
   check('Add fonts lists saved fonts', (await panel.locator('.section .chip.fpill', { hasText: 'Fraunces' }).count()) === 1);
   await panel.locator('.section .chip.fpill', { hasText: 'Fraunces' }).click();
   await panel.locator('button.wide', { hasText: 'Save changes' }).click();
   await panel.waitForTimeout(300);
   check('Add fonts can remove a font too', (await panel.locator('.grid2 .lcard').count()) === 0);
-  await panel.locator('.lbfonts .lbacts button', { hasText: 'Add fonts' }).click();
+  await panel.locator('.colbar button', { hasText: 'Add fonts' }).click();
   await panel.locator('.section .chip.fpill', { hasText: 'Fraunces' }).click();
   await panel.locator('button.wide', { hasText: 'Save changes' }).click();
   await panel.waitForTimeout(300);
   await panel.locator('.colrow button', { hasText: /^All/ }).click();
-  await panel.locator('button[aria-label="Preview options"]').click();
-  await panel.locator('.lmenu button', { hasText: 'Wide list' }).click();
-  await panel.locator('button[aria-label="Preview options"]').click();
+  await panel.locator('.viewtoggle button[aria-label="Wide list"]').click();
   await panel.waitForSelector('.lrow');
 
   // Phase 5: boards
-  await panel.locator('.lbmore .mfentry', { hasText: 'Boards' }).click();
+  await panel.locator('.libtile', { hasText: 'Boards' }).click();
   await panel.locator('button', { hasText: 'New board' }).click();
   await panel.fill('input[aria-label="Board name"]', 'Editorial picks');
   await panel.locator('.chips .chip', { hasText: 'Fraunces' }).click();
@@ -408,7 +406,7 @@ try {
   await panel.waitForSelector('.boardcard', { timeout: 5000 }).catch(() => {});
   check('board listed', (await panel.locator('.boardcard', { hasText: 'Editorial picks' }).count()) === 1);
   await panel.locator('button[aria-label="Back"]').click();
-  await panel.waitForSelector('.lbmore .mfentry');
+  await panel.waitForSelector('.libtile');
 
   // Phase 5: export and import
   await panel.locator('button[aria-label="More"]').click();
@@ -443,9 +441,7 @@ try {
   await panel.fill('#lib-search', '');
   await panel.waitForTimeout(300);
   await panel.screenshot({ path: path.join(out, 'panel-library-list.png'), fullPage: true });
-  await panel.locator('button[aria-label="Preview options"]').click();
-  await panel.locator('.lmenu button', { hasText: /^Grid/ }).click();
-  await panel.locator('button[aria-label="Preview options"]').click();
+  await panel.locator('.viewtoggle button[aria-label="Grid"]').click();
 
   // Save from the hover card (code element, self-hosted)
   await page.bringToFront();
@@ -949,7 +945,7 @@ try {
   const openSeen = async () => {
     await panel.locator('.tabs button', { hasText: 'Library' }).click();
     await panel.waitForSelector('#lib-search', { timeout: 10000 }).catch(() => {});
-    await panel.locator('.lbmore .mfentry', { hasText: "Fonts I've seen" }).click();
+    await panel.locator('.libtile', { hasText: "Fonts I've seen" }).click();
   };
   await openSeen();
   await panel.waitForSelector('#seen-off', { timeout: 5000 }).catch(() => {});
@@ -1011,15 +1007,15 @@ try {
     await panel.locator('button[aria-label="Back"]').click();
   }
   await fs.promises.writeFile(path.join(out, 'a11y.json'), JSON.stringify(a11y, null, 2));
-  check('accessibility: no WCAG A/AA violations in the panel', a11y.length === 0, a11y.map((x) => `${x.theme}/${x.tab}:${x.id}(${x.n})`).join(', '));
+  check('accessibility: no WCAG A/AA violations in the panel', a11y.length === 0, a11y.map((x) => `${x.theme}/${x.tab}:${x.id}(${x.n}) ${x.html.join(' | ')}`).join(', '));
 
   const allowed = /^(chrome-extension:|data:|blob:|https:\/\/fonts\.googleapis\.com\/|https:\/\/fonts\.gstatic\.com\/|https:\/\/www\.googleapis\.com\/webfonts\/|https:\/\/api\.fontshare\.com\/|https:\/\/cdn\.fontshare\.com\/|http:\/\/127\.0\.0\.1:)/;
   const odd = [...new Set(extRequests.filter((u) => !allowed.test(u)))];
   await fs.promises.writeFile(path.join(out, 'requests.json'), JSON.stringify([...new Set(extRequests.map((u) => u.slice(0, 120)))], null, 2));
   // Delete all my data (Settings > Privacy).
   await panel.locator('button[aria-label="Settings"]').click();
-  await panel.locator('button', { hasText: 'Delete all my data' }).click();
-  await panel.locator('button', { hasText: 'Delete everything' }).click();
+  await panel.locator('.srow', { hasText: 'Delete all my data' }).locator('button').click();
+  await panel.locator('.srow', { hasText: 'Delete all my data' }).locator('button', { hasText: 'Click to confirm' }).click();
   await panel.waitForTimeout(500);
   const left = await panel.evaluate(async () => {
     const dbs = await indexedDB.databases();
