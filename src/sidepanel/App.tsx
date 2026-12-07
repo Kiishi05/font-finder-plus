@@ -190,7 +190,7 @@ export function App() {
           />
         </div>
       )}
-      {view.name === 'settings' && <SettingsView settings={settings} update={updateSettings} toast={showToast} onBack={() => setView(settingsBack.current)} onOpenSeen={() => setView({ name: 'seen' })} />}
+      {view.name === 'settings' && <SettingsView settings={settings} update={updateSettings} toast={showToast} onBack={() => setView(settingsBack.current)} />}
       {view.name === 'detail' && (
         <FontDetail
           fontId={view.fontId}

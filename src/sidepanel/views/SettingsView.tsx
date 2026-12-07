@@ -23,14 +23,6 @@ const longDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
-const version = () => {
-  try {
-    return chrome.runtime.getManifest().version;
-  } catch {
-    return '';
-  }
-};
-
 function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: () => void }) {
   return <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={onChange} />;
 }
@@ -105,7 +97,6 @@ export function SettingsView({ settings, update, toast, onBack }: Props) {
 
   const paused = settings.seenPaused.length;
   const saved = !!settings.googleFontsApiKey;
-  const ver = version();
 
   return (
     <div className="settings stw">
@@ -236,7 +227,6 @@ export function SettingsView({ settings, update, toast, onBack }: Props) {
         </Row>
       </Group>
 
-      <p className="ver">Font Finder Plus{ver ? ` ${ver}` : ''}</p>
     </div>
   );
 }

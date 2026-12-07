@@ -307,8 +307,8 @@
 .lbw .lbconfirm p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ink); }
 .lbw .btn.dangerfill:not(.sm) { background: var(--red-text); color: #fff; }
 
-/* Light mode: a faint #F9F9F9 stroke, so the white chips and tiles don't melt into it */
-.lbw .colrow .chip:not([aria-pressed='true']), .lbw .libtile { box-shadow: inset 0 0 0 1px #F9F9F9; }
+/* Light mode: a faint #F7F7F7 stroke, so the white chips and tiles don't melt into it */
+.lbw .colrow .chip:not([aria-pressed='true']), .lbw .libtile { box-shadow: inset 0 0 0 1px #F7F7F7; }
 :root[data-theme='dark'] .lbw .colrow .chip, :root[data-theme='dark'] .lbw .libtile, [data-theme='dark'] .lbw .colrow .chip, [data-theme='dark'] .lbw .libtile { box-shadow: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lbw .colrow .chip, :root:not([data-theme='light']) .lbw .libtile { box-shadow: none; } }
 /* Dark mode: the grid/list switch is a grey track with the chosen one a lighter card, like light mode and Settings' size unit */
@@ -317,3 +317,63 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lbw .libsearch .viewtoggle { background: #272727; } :root:not([data-theme='light']) .lbw .libsearch .viewtoggle button[aria-pressed='true'] { background: #3A3A3A; } }
 /* Collection chips are 36 tall */
 .lbw .colrow .chip { height: 36px; }
+
+/* ===== Fonts I've seen and Boards, in the Library v3 style ===== */
+/* Recording status */
+.lbw .seenrec { flex-direction: row; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.lbw .seenrec .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbw .seenrec b { font-weight: 500; color: var(--ink); }
+.lbw .btn.sm2 { flex: none; height: 32px; padding: 0 12px; gap: 6px; border-radius: 10px; }
+/* Licence chips: a small dot in the licence colour */
+.lbw .colrow .chip .ldot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--faint); }
+.lbw .colrow .chip .ldot.free { background: var(--green); }
+.lbw .colrow .chip .ldot.paid { background: var(--amber); }
+.lbw .colrow .chip .ldot.unknown { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+/* Seen fonts: grey rows, the name in its own font */
+.lbw .seenfonts { gap: 8px; }
+.lbw .seenrow { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 0; border-radius: 12px; background: var(--dbox); cursor: pointer; }
+.lbw .seenrow:first-child { padding-top: 12px; }
+.lbw .seenrow .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lbw .seenrow .n { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; font-size: 20px; line-height: 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.lbw .seenrow .lic { flex: none; height: 22px; padding: 0 8px; gap: 5px; border-radius: 6px; background: var(--card); font: 500 11px/1 var(--ui); }
+.lbw .seenrow .w { font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.lbw .seenrow .w a { color: var(--ddesc); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .lbw .seenrow:hover { background: var(--dchip); } .lbw .seenrow .w a:hover { color: var(--ink); text-decoration: underline; } }
+/* Sites: grey rows with two icon buttons */
+.lbw .seensites { gap: 8px; }
+.lbw .site { gap: 4px; padding: 10px 8px 10px 12px; border: 0; border-radius: 12px; background: var(--dbox); }
+.lbw .site:first-child { padding-top: 10px; }
+.lbw .site .st2, .lbw .lbswitch .st2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lbw .site .st2 b, .lbw .lbswitch .st2 b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lbw .site .st2 span, .lbw .lbswitch .st2 span { font: 400 12px/16px var(--ui); color: var(--ddesc); }
+.lbw .site.paused .st2 b { color: var(--ddesc); }
+.lbw .site .iconbtn.sm { width: 32px; height: 32px; margin: 0; border-radius: 10px; background: var(--card); color: var(--ink); }
+.lbw .site .iconbtn.del, .lbw .site .iconbtn.del svg { color: var(--red-text); }
+.lbw .lbconfirm { display: flex; flex-direction: column; }
+/* Boards list: a New board tile, then the boards */
+.lbw .boardsblk .boardgrid { gap: 8px; }
+.lbw .boardnew { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 172px; padding: 12px; border: 0; border-radius: 12px; background: var(--dbox); color: var(--ink); cursor: pointer; }
+.lbw .boardnew .ic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--card); }
+.lbw .boardnew b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .boardcard { gap: 8px; padding: 8px; border-radius: 12px; background: var(--dbox); }
+.lbw .boardcard .bthumb { height: 112px; border-radius: 8px; }
+.lbw .boardcard .meta { padding: 0 4px 4px; }
+.lbw .boardcard .meta b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .boardcard .meta span { font: 400 12px/16px var(--ui); color: var(--ddesc); }
+@media (hover: hover) and (pointer: fine) { .lbw .boardnew:hover, .lbw .boardcard:hover { background: var(--dchip); } }
+/* Board editor */
+.lbw .bprev { padding: 8px; }
+.lbw .bprev .bthumb.big { height: 160px; border-radius: 12px; }
+.lbw .bthumb .bempty { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 1; text-align: center; }
+.lbw .bthumb .bempty b { font: 500 13px/18px var(--ui); }
+.lbw .bthumb .bempty span { font: 400 12px/16px var(--ui); opacity: 0.6; }
+.lbw .lbseg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 4px; border-radius: 12px; background: var(--dchip); }
+.lbw .lbseg button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--ddesc); font: 500 13px/18px var(--ui); cursor: pointer; }
+.lbw .lbseg button[aria-checked='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+:root[data-theme='dark'] .lbw .lbseg button[aria-checked='true'], [data-theme='dark'] .lbw .lbseg button[aria-checked='true'] { background: #3A3A3A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lbw .lbseg button[aria-checked='true'] { background: #3A3A3A; } }
+.lbw .lbseg .sw2 { width: 14px; height: 14px; border-radius: 4px; }
+.lbw .lbseg .sw2.light { background: #F1F2F5; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.lbw .lbseg .sw2.dark { background: #16181C; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.lbw .lbswitch { display: flex; align-items: center; gap: 12px; }
+.lbw .lbnote { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); }

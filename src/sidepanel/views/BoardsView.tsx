@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../../shared/db';
-import { ArrowLeft01Icon, DashboardSquare01Icon, Delete02Icon, Download01Icon, PlusSignIcon } from '../../shared/icons';
+import { ArrowLeft01Icon, Delete02Icon, Download01Icon, PlusSignIcon } from '../../shared/icons';
 import type { Board, FontRecord } from '../../shared/types';
+import { Block } from '../components/Block';
+import { EmptyState, Steps } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { FontPill, previewSource } from '../components/CollectionPicker';
 import { usePreviewFamily } from '../lib/preview';
@@ -13,12 +15,12 @@ const edited = (t: number) => {
   return days <= 0 ? 'Edited today' : days === 1 ? 'Edited yesterday' : days < 7 ? `Edited ${days} days ago` : days < 14 ? 'Edited last week' : `Edited ${new Date(t).toLocaleDateString()}`;
 };
 
-function SubTop({ parent, title, onBack, children }: { parent: string; title: string; onBack: () => void; children?: React.ReactNode }) {
+function SubTop({ parent, title, onBack }: { parent: string; title: string; onBack: () => void }) {
   return (
-    <div className="subtop">
+    <div className="subtop shtop lbsubtop">
       <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-      <span className="crumb"><span>{parent}</span><span className="sl">/</span><b>{title}</b></span>
-      {children}
+      <h1 className="crumb"><span>{parent}</span><span className="sl" aria-hidden="true">·</span><b>{title}</b></h1>
+      <span aria-hidden="true" />
     </div>
   );
 }
@@ -30,34 +32,37 @@ export function BoardsView({ onBack, onOpen }: { onBack: () => void; onOpen: (id
     const id = await db.boards.add({ name: 'Untitled board', fontIds: [], text: 'The quick brown fox jumps over the lazy dog', theme: 'light', createdAt: now, updatedAt: now });
     onOpen(id);
   };
-  const newBtn = <button className="btn sm primary" onClick={create}><Icon icon={PlusSignIcon} size={15} />New board</button>;
   return (
-    <div className="libv">
-      <SubTop parent="Library" title="Boards" onBack={onBack}>{!!boards?.length && newBtn}</SubTop>
+    <div className="libv lbw boardsw">
+      <SubTop parent="Library" title="Boards" onBack={onBack} />
       {boards && !boards.length ? (
-        <section className="empty">
-          <span className="eic"><Icon icon={DashboardSquare01Icon} size={24} /></span>
-          <div className="et">
-            <h2>Make your first board</h2>
-            <p>A board is an image of fonts set in your own text, with each font's alphabet, to share with a client or a team. Download it as a PNG.</p>
-          </div>
-          <div className="eacts">{newBtn}</div>
-        </section>
+        <EmptyState
+          drawing="plain"
+          title="No boards yet"
+          actions={<button className="btn primary" onClick={create}><Icon icon={PlusSignIcon} size={16} />New board</button>}
+          listTitle="How a board works"
+          list={<Steps items={['Pick fonts from your library', 'Set them in your own text', 'Download it as a PNG to share']} />}
+        >
+          <p>A board shows fonts in your own text,<br />to share with a client or a team.</p>
+        </EmptyState>
       ) : boards ? (
-        <>
+        <Block title="Your boards" count={`${boards.length} ${boards.length === 1 ? 'board' : 'boards'}`} className="boardsblk">
           <div className="boardgrid">
+            <button className="boardnew" onClick={create}>
+              <span className="ic"><Icon icon={PlusSignIcon} size={18} /></span>
+              <b>New board</b>
+            </button>
             {boards.map((b) => (
               <button key={b.id} className="boardcard" onClick={() => onOpen(b.id!)}>
                 <BoardThumb b={b} />
                 <span className="meta">
                   <b>{b.name || 'Untitled board'}</b>
-                  <span>{b.fontIds.length} {b.fontIds.length === 1 ? 'font' : 'fonts'} · {edited(b.updatedAt)}</span>
+                  <span>{b.fontIds.length} {b.fontIds.length === 1 ? 'font' : 'fonts'} · {edited(b.updatedAt).replace('Edited ', '')}</span>
                 </span>
               </button>
             ))}
           </div>
-          <p className="sub" style={{ padding: '0 6px' }}>A board is an image of fonts set in your own text, to share with a client or a team. Download it as a PNG.</p>
-        </>
+        </Block>
       ) : null}
     </div>
   );
@@ -104,9 +109,9 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
   if (board === undefined) return null;
   if (!board) {
     return (
-      <div className="libv">
+      <div className="libv lbw boardsw">
         <SubTop parent="Library" title="Boards" onBack={onBack} />
-        <section className="empty"><div className="et"><h2>This board was deleted</h2></div><div className="eacts"><button className="btn" onClick={onBack}>Back to boards</button></div></section>
+        <EmptyState drawing="plain" title="This board was deleted" actions={<button className="btn" onClick={onBack}>Back to boards</button>} />
       </div>
     );
   }
@@ -115,23 +120,27 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
   const n = board.fontIds.length;
 
   return (
-    <div className="libv">
+    <div className="libv lbw boardsw">
       <SubTop parent="Boards" title={board.name || 'Untitled board'} onBack={onBack} />
       <section className="section bprev">
-        {n ? <canvas ref={canvas} className="cardcanvas" aria-label="Board preview" /> : <div className={`bthumb big ${board.theme}`}><span className="bempty">Add fonts to see the board</span></div>}
+        {n ? <canvas ref={canvas} className="cardcanvas" aria-label="Board preview" /> : (
+          <div className={`bthumb big ${board.theme}`}>
+            <span className="bempty"><b>Add fonts to see the board</b><span>Pick them under Fonts on this board</span></span>
+          </div>
+        )}
       </section>
-      <section className="section">
+      <Block title="Board">
         <label className="fld">
-          <span>Name</span>
-          <input className="field" type="text" value={board.name} placeholder="Untitled board" onChange={(e) => update({ name: e.target.value })} aria-label="Board name" />
+          <span className="lblabel">Name</span>
+          <span className="lbfield"><input type="text" value={board.name} placeholder="Untitled board" onChange={(e) => update({ name: e.target.value })} aria-label="Board name" /></span>
         </label>
         <label className="fld">
-          <span>Text on the board</span>
-          <input className="field" type="text" value={board.text} placeholder="Each font's name" onChange={(e) => update({ text: e.target.value })} aria-label="Board text" />
+          <span className="lblabel">Text on the board</span>
+          <span className="lbfield"><input type="text" value={board.text} placeholder="Each font's name" onChange={(e) => update({ text: e.target.value })} aria-label="Board text" /></span>
         </label>
         <div className="fld">
-          <span>Background of the image</span>
-          <div className="bgpick" role="radiogroup" aria-label="Background">
+          <span className="lblabel">Background</span>
+          <div className="lbseg" role="radiogroup" aria-label="Background">
             {(['light', 'dark'] as Theme[]).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={board.theme === t} onClick={() => update({ theme: t as Board['theme'] })}>
                 <i className={`sw2 ${t}`} />{t === 'light' ? 'Light' : 'Dark'}
@@ -139,36 +148,32 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
             ))}
           </div>
         </div>
-        <div className="switchrow">
-          <span>Show “Made with Font Finder Plus”</span>
+        <div className="lbswitch">
+          <span className="st2"><b>Show the credit line</b><span>“Made with Font Finder Plus” at the bottom</span></span>
           <button className="switch" role="switch" aria-checked={watermark} aria-label="Show the credit line" onClick={() => setWatermark(!watermark)} />
         </div>
-      </section>
-      <section className="section" style={{ gap: 12 }}>
-        <div className="sechead">
-          <h2>Fonts on this board</h2>
-          <span className="count">{n} added</span>
-          {n > 0 && <button className="linkbtn" onClick={() => update({ fontIds: [] })}>Clear</button>}
-        </div>
-        {!saved.length && <p className="sub">Save fonts to your library first. They then appear here to add.</p>}
+      </Block>
+      <Block title="Fonts on this board" count={`${n} added`}>
+        {!saved.length && <p className="lbnote">Save fonts to your library first. They then show up here.</p>}
         <div className="chips addpills">
           {records.map((r) => r && <FontPill key={r.id} rec={r} on={board.fontIds.includes(r.id)} onClick={() => toggle(r.id)} />)}
         </div>
-        <div className="bacts">
-          <button className="btn primary wide" disabled={!n} onClick={async () => canvas.current && downloadBlob(await canvasBlob(canvas.current), `${slug(board.name)}-board.png`)}>
-            <Icon icon={Download01Icon} size={16} />Download PNG
-          </button>
-          {confirm ? (
-            <div className="confirmrow" role="alert">
-              <span className="grow">Delete this board? This cannot be undone.</span>
-              <button className="btn sm" onClick={() => setConfirm(false)}>Cancel</button>
-              <button className="btn sm dangerfill" onClick={async () => { await db.boards.delete(id); toast('Board deleted'); onBack(); }}>Delete</button>
-            </div>
-          ) : (
-            <button className="btn danger wide" onClick={() => setConfirm(true)}><Icon icon={Delete02Icon} size={16} />Delete board</button>
-          )}
-        </div>
-      </section>
+        {n > 0 && <button className="btn wide" onClick={() => update({ fontIds: [] })}>Clear all</button>}
+      </Block>
+      <button className="btn primary wide" disabled={!n} onClick={async () => canvas.current && downloadBlob(await canvasBlob(canvas.current), `${slug(board.name)}-board.png`)}>
+        <Icon icon={Download01Icon} size={16} />Download PNG
+      </button>
+      {confirm ? (
+        <section className="section lbconfirm" role="alert">
+          <p>Delete “{board.name || 'Untitled board'}”? This can't be undone.</p>
+          <div className="lbacts">
+            <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+            <button className="btn dangerfill" onClick={async () => { await db.boards.delete(id); toast('Board deleted'); onBack(); }}>Delete</button>
+          </div>
+        </section>
+      ) : (
+        <button className="btn wide lbdel" onClick={() => setConfirm(true)}><Icon icon={Delete02Icon} size={16} />Delete board</button>
+      )}
     </div>
   );
 }

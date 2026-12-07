@@ -100,6 +100,7 @@ async function step(flow, state, fn) {
     await fn();
   } catch (e) {
     skip(flow, state, `failed: ${String(e?.message ?? e).split('\n')[0].slice(0, 200)}`);
+    if (process.env.FFP_DEBUG) console.log(String(e?.message ?? e).slice(0, 1200));
   }
 }
 
@@ -872,11 +873,17 @@ try {
       await P.locator('button[aria-label="Stop recording 127.0.0.1"]').click();
       await P.waitForTimeout(400);
       await cap(P, F, 10.2, "Fonts I've seen · A site paused");
+      await P.locator('.colrow .chip', { hasText: 'Free' }).click().catch(() => {});
+      await P.waitForTimeout(300);
+      await cap(P, F, 10.3, "Fonts I've seen · Free only");
+      await P.locator('.colrow .chip', { hasText: 'All' }).click().catch(() => {});
       await P.locator('button[aria-label="Record 127.0.0.1 again"]').click().catch(() => {});
       await back(P);
     });
     await step(F, 'Boards', async () => {
       await P.locator('.libtile', { hasText: 'Boards' }).click();
+      await P.waitForSelector('.estate', { timeout: 5000 }).catch(() => {});
+      await cap(P, F, 11.1, 'Boards · Empty');
       await P.locator('button', { hasText: 'New board' }).first().click();
       await P.waitForSelector('input[aria-label="Board name"]');
       await cap(P, F, 11.2, 'New board');
@@ -885,13 +892,20 @@ try {
       await P.waitForSelector('canvas.cardcanvas', { timeout: 10000 });
       await P.waitForTimeout(1500);
       await cap(P, F, 11.3, 'Board editor with fonts');
-      await P.locator('.bgpick button').nth(1).click().catch(() => {});
+      await P.locator('.lbseg button').nth(1).click().catch(() => {});
       await P.waitForTimeout(1200);
       await cap(P, F, 11.4, 'Board editor · Another background');
       await back(P);
       await P.waitForSelector('.boardcard', { timeout: 5000 });
       await cap(P, F, 11.5, 'Boards list');
+      await P.locator('.boardcard').first().click();
+      await P.locator('button', { hasText: 'Delete board' }).click();
+      await cap(P, F, 11.6, 'Board editor · Delete asks first');
+      await P.locator('.lbconfirm button', { hasText: 'Cancel' }).click();
       await back(P);
+      await P.waitForSelector('.boardcard', { timeout: 5000 });
+      await back(P);
+      await P.waitForSelector('.lcard', { timeout: 5000 });
     });
     await step(F, 'Font share card', async () => {
       await P.locator('.lcard button[aria-label="Options for Fraunces"]').click();
@@ -902,11 +916,10 @@ try {
       await P.waitForTimeout(1500);
       await cap(P, F, 12, 'Share card · Landscape, light');
       await P.locator('.seg button', { hasText: 'Portrait' }).click();
-      await P.locator('.seg button', { hasText: 'Dark' }).click();
       await P.locator('textarea[aria-label="Card text"]').fill('Sphinx of black quartz, judge my vow');
       await P.locator('button[role="switch"][aria-label="Watermark"]').click();
       await P.waitForTimeout(1500);
-      await cap(P, F, 12.1, 'Share card · Portrait, dark, own text, no watermark');
+      await cap(P, F, 12.1, 'Share card · Portrait, own text, no watermark');
       await back(P);
       await P.waitForSelector('h1.nm');
       await back(P);

@@ -5,9 +5,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { CLASS_LABEL, licenseBadge } from '../../shared/catalog';
 import { db } from '../../shared/db';
-import { ArrowDown01Icon, ArrowLeft01Icon, Clock01Icon, Delete02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
+import { ArrowLeft01Icon, Delete02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
 import { clearSeen, deleteSeenSite, searchSeen, seenSites, setPaused, type SeenGroup } from '../../shared/seen';
 import type { Settings } from '../../shared/settings';
+import { Block } from '../components/Block';
+import { EmptyState, Steps } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { useGoogleFont } from '../lib/google';
 import { ensureRecord } from '../lib/imagefonts';
@@ -33,6 +35,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
   const [confirm, setConfirm] = useState(false);
   const [allRows, setAllRows] = useState(false);
   const [allSites, setAllSites] = useState(false);
+  const [lic, setLic] = useState('all');
   const count = useLiveQuery(() => db.seen.count(), []);
   const groups = useLiveQuery(() => searchSeen(query), [query, count]) ?? [];
   const sites = useLiveQuery(() => seenSites(), [count]) ?? [];
@@ -46,131 +49,139 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
   const hostPaused = !!host && paused.includes(host);
 
   const top = (
-    <div className="subtop">
+    <div className="subtop shtop lbsubtop">
       <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-      <span className="crumb"><span>Library</span><span className="sl">/</span><b>Fonts I've seen</b></span>
+      <h1 className="crumb"><span>Library</span><span className="sl" aria-hidden="true">·</span><b>Fonts I've seen</b></h1>
+      <span aria-hidden="true" />
     </div>
   );
 
   if (!settings.seenEnabled) {
     return (
-      <div className="libv">
+      <div className="libv lbw seenw">
         {top}
-        <section className="empty" id="seen-off">
-          <span className="eic"><Icon icon={Clock01Icon} size={24} /></span>
-          <div className="et">
-            <h2>Fonts I've seen is off</h2>
-            <p>Turn it on to keep a history of the fonts on the pages you read with Font Finder Plus, so you can find them later: “where did I see that serif?”</p>
-          </div>
-          <p className="sub">The history stays on this computer and is never sent anywhere. You can pause it on any site, and delete a site or everything at any time.</p>
-          <div className="eacts">
-            <button className="btn primary" onClick={() => { update({ seenEnabled: true }); toast("Fonts I've seen is on"); }}>Turn on</button>
-          </div>
-        </section>
+        <div id="seen-off">
+          <EmptyState
+            drawing="plain"
+            title="Fonts I've seen is off"
+            actions={<button className="btn primary" onClick={() => { update({ seenEnabled: true }); toast("Fonts I've seen is on"); }}>Turn on</button>}
+            listTitle="What it keeps"
+            list={<Steps items={['The fonts on pages you read', 'Which site, and when', 'Only on this computer']} />}
+          >
+            <p>Keep a list of the fonts on pages you read,<br />so you can find that serif later.</p>
+          </EmptyState>
+        </div>
       </div>
     );
   }
 
   const recbar = host && (
-    <section className="recbar">
+    <section className="section seenrec">
       <i className={`recdot${hostPaused ? ' off' : ''}`} />
       <span className="grow">{hostPaused ? 'Paused on' : 'Recording on'} <b>{host}</b></span>
-      <button className="btn sm" aria-label={hostPaused ? `Resume recording on ${host}` : `Pause recording on ${host}`} onClick={() => togglePause(host)}>
-        <Icon icon={hostPaused ? PlayIcon : PauseIcon} size={15} />{hostPaused ? 'Resume' : 'Pause'}
+      <button className="btn sm2" aria-label={hostPaused ? `Resume recording on ${host}` : `Pause recording on ${host}`} onClick={() => togglePause(host)}>
+        <Icon icon={hostPaused ? PlayIcon : PauseIcon} size={16} />{hostPaused ? 'Resume' : 'Pause'}
       </button>
     </section>
   );
 
   if (count === 0) {
     return (
-      <div className="libv">
+      <div className="libv lbw seenw">
         {top}
         {recbar}
-        <section className="empty">
-          <span className="eic"><Icon icon={Clock01Icon} size={24} /></span>
-          <div className="et">
-            <h2>Nothing recorded yet</h2>
-            <p>Fonts I've seen is on. Browse as usual and the fonts on pages you read with Font Finder Plus open will show up here.</p>
-          </div>
-          <div className="eacts"><button className="btn sm" onClick={turnOff}>Turn off</button></div>
-        </section>
+        <EmptyState
+          drawing="plain"
+          title="Nothing recorded yet"
+          actions={<button className="btn" onClick={turnOff}>Turn off</button>}
+        >
+          <p>Browse as usual. The fonts on pages you<br />read will show up here.</p>
+        </EmptyState>
       </div>
     );
   }
 
-  const rows = allRows ? groups : groups.slice(0, FIRST_ROWS);
+  const tone = (g: SeenGroup) => licenseBadge(g.licenseType).text;
+  const tones = ['Free', 'Paid', 'System', 'Unknown'].map((t) => ({ t, n: groups.filter((g) => tone(g) === t).length })).filter((x) => x.n);
+  const shown = lic === 'all' ? groups : groups.filter((g) => tone(g) === lic);
+  const rows = allRows ? shown : shown.slice(0, FIRST_ROWS);
   const siteRows = allSites ? sites : sites.slice(0, FIRST_SITES);
 
   return (
-    <div className="libv">
+    <div className="libv lbw seenw">
       {top}
       {recbar}
 
       <div className="libsearch">
         <span className="s"><Icon icon={Search01Icon} size={16} /></span>
-        <input id="seen-search" type="text" aria-label="Search the history" placeholder="A name, a site, serif, heading…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input id="seen-search" type="text" aria-label="Search the history" placeholder="Search a name, a site or serif" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
-      <section className="section" id="seen-list">
-        <div className="sechead">
-          <h2>Seen</h2>
-          <span className="count">{fontsWord(groups.length)}{query ? ` matching “${query}”` : ''}</span>
+      {tones.length > 1 && (
+        <div className="colrow" role="group" aria-label="Licence">
+          <button className="chip" aria-pressed={lic === 'all'} onClick={() => setLic('all')}>All <span className="n">{groups.length}</span></button>
+          {tones.map(({ t, n }) => (
+            <button key={t} className="chip" aria-pressed={lic === t} onClick={() => setLic(t)}><i className={`ldot ${t.toLowerCase()}`} />{t} <span className="n">{n}</span></button>
+          ))}
         </div>
-        {!groups.length && count !== undefined && <p className="sub">No fonts match. Try a site name, “serif”, “sans”, “mono”, “script”, “free” or “paid”.</p>}
-        {!!groups.length && (
-          <div className="seenlist">
-            {rows.map((g) => <SeenRow key={g.name} g={g} onOpen={async () => onOpenFontId(await ensureRecord(g.catalogFamily ?? g.name))} />)}
-          </div>
-        )}
-        {groups.length > FIRST_ROWS && (
-          <div><button className="linkbtn" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show fewer' : `Show all ${groups.length}`}<Icon icon={ArrowDown01Icon} size={14} className={allRows ? 'flip' : undefined} /></button></div>
-        )}
-      </section>
-
-      {sites.length > 0 && (
-        <section className="section" id="seen-sites">
-          <div className="sechead"><h2>Sites</h2><span className="count">{sites.length}</span></div>
-          <p className="sub">Pause a site to stop recording its fonts, for example your bank or work tools. Fonts already recorded stay until you delete them.</p>
-          <div className="sites">
-            {siteRows.map((s) => {
-              const p = paused.includes(s.host);
-              return (
-                <div key={s.host} className={`site${p ? ' paused' : ''}`}>
-                  <b title={`${s.host}, last ${when(s.lastSeen)}`}>{s.host}</b>
-                  {p && <span className="ptag">Paused</span>}
-                  <span className="n">{fontsWord(s.fonts)}</span>
-                  <button className="iconbtn sm tip tipr" data-tip={p ? 'Record this site again' : 'Stop recording this site'} aria-label={p ? `Record ${s.host} again` : `Stop recording ${s.host}`} onClick={() => togglePause(s.host)}>
-                    <Icon icon={p ? PlayIcon : PauseIcon} size={15} />
-                  </button>
-                  <button className="iconbtn sm tip tipr danger" data-tip="Delete its history" aria-label={`Delete ${s.host} from the history`} onClick={async () => { await deleteSeenSite(s.host); toast(`Deleted ${s.host} from the history`); }}>
-                    <Icon icon={Delete02Icon} size={15} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          {sites.length > FIRST_SITES && (
-            <div><button className="linkbtn" onClick={() => setAllSites(!allSites)}>{allSites ? 'Show fewer' : `Show all ${sites.length}`}<Icon icon={ArrowDown01Icon} size={14} className={allSites ? 'flip' : undefined} /></button></div>
-          )}
-        </section>
       )}
 
-      <section className="section">
-        <div className="sechead"><h2>History</h2></div>
-        <p className="sub">Kept only in this browser on this computer. Nothing is sent anywhere. Turning it off keeps what is already here until you delete it.</p>
-        {!confirm ? (
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            <button className="btn sm danger" onClick={() => setConfirm(true)} disabled={!count}><Icon icon={Delete02Icon} size={15} />Delete all history</button>
-            <button className="btn sm" onClick={turnOff}>Turn off</button>
-          </div>
-        ) : (
-          <div role="alert" className="confirmrow">
-            <span className="grow">Delete the fonts of all {sites.length} {sites.length === 1 ? 'site' : 'sites'} from the history? This cannot be undone.</span>
-            <button className="btn sm" onClick={() => setConfirm(false)}>Cancel</button>
-            <button className="btn sm dangerfill" onClick={async () => { await clearSeen(); setConfirm(false); toast('History deleted'); }}>Delete</button>
+      <Block id="seen-list" title="Seen" count={fontsWord(shown.length)} className="seenfonts">
+        {!shown.length && count !== undefined && (
+          <div className="lbnone">
+            <span className="eic"><Icon icon={Search01Icon} size={20} /></span>
+            <h3>No fonts match</h3>
+            <p>Try a site, “serif”, “mono” or “free”.</p>
+            <button className="btn wide" onClick={() => { setQuery(''); setLic('all'); }}>Clear search</button>
           </div>
         )}
-      </section>
+        {rows.map((g) => <SeenRow key={g.name} g={g} onOpen={async () => onOpenFontId(await ensureRecord(g.catalogFamily ?? g.name))} />)}
+        {shown.length > FIRST_ROWS && (
+          <button className="btn wide" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show fewer' : `Show all ${shown.length}`}</button>
+        )}
+      </Block>
+
+      {sites.length > 0 && (
+        <Block id="seen-sites" title="Sites" info="Pause a site to stop keeping its fonts, like your bank or work tools. Fonts already kept stay until you delete them." count={String(sites.length)} className="seensites">
+          {siteRows.map((s) => {
+            const p = paused.includes(s.host);
+            return (
+              <div key={s.host} className={`site${p ? ' paused' : ''}`}>
+                <span className="st2">
+                  <b title={`${s.host}, last ${when(s.lastSeen)}`}>{s.host}</b>
+                  <span>{p ? 'Paused · ' : ''}{fontsWord(s.fonts)} · {when(s.lastSeen)}</span>
+                </span>
+                <button className="iconbtn sm tip tipr" data-tip={p ? 'Keep its fonts again' : 'Pause this site'} aria-label={p ? `Record ${s.host} again` : `Stop recording ${s.host}`} onClick={() => togglePause(s.host)}>
+                  <Icon icon={p ? PlayIcon : PauseIcon} size={16} />
+                </button>
+                <button className="iconbtn sm tip tipr del" data-tip="Delete its fonts" aria-label={`Delete ${s.host} from the history`} onClick={async () => { await deleteSeenSite(s.host); toast(`Deleted ${s.host} from the history`); }}>
+                  <Icon icon={Delete02Icon} size={16} />
+                </button>
+              </div>
+            );
+          })}
+          {sites.length > FIRST_SITES && (
+            <button className="btn wide" onClick={() => setAllSites(!allSites)}>{allSites ? 'Show fewer' : `Show all ${sites.length}`}</button>
+          )}
+        </Block>
+      )}
+
+      <Block title="History" info="Kept only in this browser on this computer. Nothing is sent anywhere.">
+        {!confirm ? (
+          <div className="lbacts">
+            <button className="btn" onClick={turnOff}>Turn off</button>
+            <button className="btn lbdel" onClick={() => setConfirm(true)} disabled={!count}><Icon icon={Delete02Icon} size={16} />Delete all</button>
+          </div>
+        ) : (
+          <div className="lbconfirm" role="alert">
+            <p>Delete the fonts of all {sites.length} {sites.length === 1 ? 'site' : 'sites'}? This can't be undone.</p>
+            <div className="lbacts">
+              <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+              <button className="btn dangerfill" onClick={async () => { await clearSeen(); setConfirm(false); toast('History deleted'); }}>Delete</button>
+            </div>
+          </div>
+        )}
+      </Block>
     </div>
   );
 }
@@ -182,8 +193,10 @@ function SeenRow({ g, onOpen }: { g: SeenGroup; onOpen: () => void }) {
   const [first, ...rest] = g.sites;
   return (
     <div className="seenrow" onClick={(e) => { if (!(e.target as Element).closest('a, .linkbtn, .namebtn')) onOpen(); }}>
-      <button className="namebtn n" style={{ fontFamily: g.catalogFamily ? css : undefined }} title={`${g.name} · ${CLASS_LABEL[g.classification]}`} onClick={onOpen}>{g.name}</button>
-      <span className={`lic ${badge.tone}`}><i />{badge.text}</span>
+      <span className="top">
+        <button className="namebtn n" style={{ fontFamily: g.catalogFamily ? css : undefined }} title={`${g.name} · ${CLASS_LABEL[g.classification]}`} onClick={onOpen}>{g.name}</button>
+        <span className={`lic ${badge.tone}`}><i />{badge.text}</span>
+      </span>
       <span className="w">
         {first && <><a href={first.pages[0]?.url} target="_blank" rel="noreferrer">{first.host}</a> · {when(first.lastSeen)}</>}
         {g.roles.length ? ` · ${g.roles.slice(0, 3).join(', ')}` : ''}
@@ -193,7 +206,6 @@ function SeenRow({ g, onOpen }: { g: SeenGroup; onOpen: () => void }) {
       </span>
       {more && (
         <span className="w sitesmore">
-          <span>{CLASS_LABEL[g.classification]}{first && first.visits > 1 ? ` · ${first.host}: ${first.visits.toLocaleString()} visits` : ''}</span>
           {rest.map((s) => (
             <span key={s.host}>
               <a href={s.pages[0]?.url} target="_blank" rel="noreferrer">{s.host}</a> · {when(s.lastSeen)}{s.visits > 1 ? ` · ${s.visits.toLocaleString()} visits` : ''}

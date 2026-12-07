@@ -158,3 +158,7 @@
 .stw .scard.rows > .srow + .srow { box-shadow: none; }
 .stw .scard.rows { padding: 6px 16px; }
 .stw .scard.rows > .srow { padding: 10px 0; }
+/* Rows 4px further apart; the note 8px further from its card and 1px larger */
+.stw .scard.rows > .srow { padding: 12px 0; }
+.stw .scard.rows { padding: 4px 16px; }
+.stw .snote { margin-top: 8px; font-size: 13px; line-height: 18px; }
