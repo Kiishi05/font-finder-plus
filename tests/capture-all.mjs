@@ -906,9 +906,10 @@ try {
       await cap(P, F, 11.5, 'Boards list');
       await P.locator('.boardcard').first().click();
       await P.locator('button[aria-label="Delete board"]').click();
-      await cap(P, F, 11.6, 'Board editor · Delete asks first');
-      await P.locator('.bdelask button', { hasText: 'Cancel' }).click();
-      await back(P);
+      await P.waitForSelector('.toast .tact', { timeout: 3000 }).catch(() => {});
+      await cap(P, F, 11.6, 'Boards · Deleted, with Undo');
+      await P.locator('.toast .tact', { hasText: 'Undo' }).click().catch(() => {});
+      await P.waitForTimeout(400);
       await P.waitForSelector('.boardcard', { timeout: 5000 });
       await back(P);
       await P.waitForSelector('.lcard', { timeout: 5000 });

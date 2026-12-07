@@ -8,6 +8,10 @@ import { EmptyState, Steps } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { FontPill, previewSource } from '../components/CollectionPicker';
 import { usePreviewFamily } from '../lib/preview';
+import type { ToastAction } from '../lib/hooks';
+
+/** A board holds up to three fonts (Figma: Board image). */
+export const BOARD_MAX = 3;
 import { canvasBlob, cardFontFor, downloadBlob, drawBoard, fontCssFor, slug, type Theme } from '../lib/cards';
 
 const edited = (t: number) => {
@@ -39,7 +43,7 @@ export function BoardsView({ onBack, onOpen }: { onBack: () => void; onOpen: (id
         <EmptyState
           drawing="plain"
           title="No boards yet"
-          actions={<button className="btn primary" onClick={create}><Icon icon={PlusSignIcon} size={16} />New board</button>}
+          actions={<button className="btn" onClick={create}><Icon icon={PlusSignIcon} size={16} />New board</button>}
           listTitle="How a board works"
           list={<Steps items={['Pick fonts from your library', 'Set them in your own text', 'Download it as a PNG to share']} />}
         >
@@ -84,12 +88,11 @@ function ThumbLine({ rec, text }: { rec: FontRecord; text: string }) {
   return <span className="bt" style={{ fontFamily: preview.css }}>{text.trim() || rec.displayName || rec.family}</span>;
 }
 
-export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => void; toast: (m: string) => void }) {
+export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => void; toast: (m: string, action?: ToastAction) => void }) {
   const board = useLiveQuery(() => db.boards.get(id), [id]);
   const saved = useLiveQuery(() => db.savedFonts.orderBy('createdAt').reverse().toArray(), []) ?? [];
   const records = useLiveQuery(() => db.fonts.bulkGet(saved.map((s) => s.fontId)), [saved.map((s) => s.fontId).join('|')]) ?? [];
   const [watermark, setWatermark] = useState(true);
-  const [confirm, setConfirm] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const timer = useRef<number>();
 
@@ -116,11 +119,19 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
     );
   }
 
-  const toggle = (fontId: string) => update({ fontIds: board.fontIds.includes(fontId) ? board.fontIds.filter((f) => f !== fontId) : [...board.fontIds, fontId] });
+  const toggle = (fontId: string) => update({ fontIds: board.fontIds.includes(fontId) ? board.fontIds.filter((f) => f !== fontId) : [...board.fontIds, fontId].slice(0, BOARD_MAX) });
   const n = board.fontIds.length;
 
   const download = async () => { if (canvas.current) downloadBlob(await canvasBlob(canvas.current), `${slug(board.name)}-board.png`); };
   const name = board.name || 'Untitled board';
+  const full = n >= BOARD_MAX;
+  // Delete at once, with Undo in the toast for 5 seconds.
+  const remove = async () => {
+    const copy = { ...board };
+    await db.boards.delete(id);
+    onBack();
+    toast(`Deleted “${name}”`, { label: 'Undo', run: () => { void db.boards.put(copy); } });
+  };
 
   return (
     <div className="libv lbw boardsw">
@@ -130,20 +141,9 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
         onBack={onBack}
         actions={<>
           <button className="backbtn tip" data-tip={n ? 'Download PNG' : 'Add fonts first'} aria-label="Download PNG" disabled={!n} onClick={download}><Icon icon={Download01Icon} size={18} /></button>
-          <button className="backbtn tip tipr" data-tip="Delete board" aria-label="Delete board" aria-pressed={confirm} onClick={() => setConfirm(!confirm)}><Icon icon={Delete02Icon} size={18} /></button>
+          <button className="backbtn tip tipr bdel" data-tip="Delete board" aria-label="Delete board" onClick={remove}><Icon icon={Delete02Icon} size={18} /></button>
         </>}
       />
-      {confirm && (
-        <section className="section bdelask" role="alert">
-          <span className="eic"><Icon icon={Delete02Icon} size={20} /></span>
-          <h3>Delete this board?</h3>
-          <p>“{name}” goes for good. Its fonts stay in your library.</p>
-          <div className="lbacts">
-            <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
-            <button className="btn dangerfill" onClick={async () => { await db.boards.delete(id); toast('Board deleted'); onBack(); }}>Delete</button>
-          </div>
-        </section>
-      )}
       <section className="section bprev">
         {n ? <canvas ref={canvas} className="cardcanvas" aria-label="Board preview" /> : (
           <div className="bthumb big">
@@ -175,11 +175,12 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
           <button className="switch" role="switch" aria-checked={watermark} aria-label="Show the credit line" onClick={() => setWatermark(!watermark)} />
         </div>
       </Block>
-      <Block fixed title="Fonts on this board" count={`${n} added`}>
+      <Block fixed title="Fonts on this board" count={`${n} of ${BOARD_MAX}`}>
         {!saved.length && <p className="lbnote">Save fonts to your library first. They then show up here.</p>}
         <div className="chips addpills">
-          {records.map((r) => r && <FontPill key={r.id} rec={r} on={board.fontIds.includes(r.id)} onClick={() => toggle(r.id)} />)}
+          {records.map((r) => r && <FontPill key={r.id} rec={r} on={board.fontIds.includes(r.id)} disabled={full && !board.fontIds.includes(r.id)} onClick={() => toggle(r.id)} />)}
         </div>
+        {saved.length > 0 && <p className="lbnote">{full ? 'The board is full. Remove a font to add another.' : `A board holds up to ${BOARD_MAX} fonts.`}</p>}
         {n > 0 && <button className="btn wide" onClick={() => update({ fontIds: [] })}>Clear all</button>}
       </Block>
     </div>

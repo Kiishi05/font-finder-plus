@@ -45,7 +45,7 @@ export function App() {
   const settingsBack = useRef<View>({ name: 'page' });
   const [settings, updateSettings] = useSettings();
   const tab = useActiveTab();
-  const [toast, showToast] = useToast();
+  const [toast, showToast, hideToast] = useToast();
   const [tester, setTester] = useState<TesterState>(DEFAULT_TESTER);
   const [libTester, setLibTester] = useState<TesterState>({ ...DEFAULT_TESTER, mode: 'names', size: 36 });
 
@@ -213,7 +213,12 @@ export function App() {
       {view.name === 'siteshare' && <SiteShareView tab={tab} onBack={() => setView({ name: 'page' })} toast={showToast} />}
       {view.name === 'share' && <ShareView fontId={view.fontId} from={view.back.name === 'detail' ? 'Details' : 'Library'} onBack={() => setView(view.back)} toast={showToast} />}
       <BackToTop />
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && (
+        <div className={`toast${toast.action ? ' withact' : ''}`} role="status">
+          <span className="tt">{toast.text}</span>
+          {toast.action && <button className="tact" onClick={() => { toast.action!.run(); hideToast(); }}>{toast.action.label}</button>}
+        </div>
+      )}
     </div>
   );
 }

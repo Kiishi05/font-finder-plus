@@ -406,3 +406,12 @@
 .lbw .bdelask h3 { margin: 12px 0 0; font: 500 14px/20px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
 .lbw .bdelask p { margin: 4px 0 16px; font: 400 13px/18px var(--ui); color: var(--ddesc); }
 .lbw .bdelask .lbacts { width: 100%; }
+
+/* ===== Seen and Boards v2.2 ===== */
+/* Danger buttons: red icon and red text (like Clear all from recents) */
+.lbw .btn.lbdel:not(.sm), .lbw .btn.lbdel:not(.sm) svg { color: var(--red-text); }
+.lbw .btn.lbdel:not(.sm):disabled, .lbw .btn.lbdel:not(.sm):disabled svg { color: var(--faint); }
+/* Board header delete: red on hover */
+@media (hover: hover) and (pointer: fine) { .lbw .lbsubtop .backbtn.bdel:hover { background: var(--red-soft); color: var(--red-text); } }
+/* Font pills a full board can't take */
+.lbw .addpills .fpill:disabled { opacity: 0.4; cursor: default; }

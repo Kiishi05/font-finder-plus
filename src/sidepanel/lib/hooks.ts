@@ -202,15 +202,19 @@ export function useSettings(): [Settings, (p: Partial<Settings>) => void] {
   return [s, update];
 }
 
-export function useToast(): [string | null, (msg: string) => void] {
-  const [msg, setMsg] = useState<string | null>(null);
+export interface ToastAction { label: string; run: () => void }
+export interface ToastMsg { text: string; action?: ToastAction }
+/** A short message at the bottom. With an action (like Undo) it stays 5 seconds. */
+export function useToast(): [ToastMsg | null, (msg: string, action?: ToastAction) => void, () => void] {
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
   const timer = useRef<number>();
-  const show = useCallback((m: string) => {
-    setMsg(m);
+  const show = useCallback((text: string, action?: ToastAction) => {
+    setMsg({ text, action });
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(null), 1600);
+    timer.current = window.setTimeout(() => setMsg(null), action ? 5000 : 1600);
   }, []);
-  return [msg, show];
+  const hide = useCallback(() => { window.clearTimeout(timer.current); setMsg(null); }, []);
+  return [msg, show, hide];
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {

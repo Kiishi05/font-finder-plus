@@ -641,3 +641,9 @@ kbd { text-transform: uppercase; }
 /* Dark mode: one semantic red, #FF8A80. Filled red buttons take dark text so it stays readable. */
 [data-theme='dark'] .btn.dangerfill, [data-theme='dark'] .stw .btn.dangerfill, [data-theme='dark'] .lbw .btn.dangerfill:not(.sm), :root[data-theme='dark'] .btn.dangerfill, :root[data-theme='dark'] .stw .btn.dangerfill, :root[data-theme='dark'] .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .btn.dangerfill, :root:not([data-theme='light']) .stw .btn.dangerfill, :root:not([data-theme='light']) .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; } }
+/* Toast with an action (Undo) */
+.toast.withact { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 12px; overflow: visible; }
+.toast .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.toast .tact { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: inherit; font: 500 12.5px/16px var(--ui); cursor: pointer; }
+:root[data-theme='dark'] .toast .tact, [data-theme='dark'] .toast .tact { background: rgba(0, 0, 0, 0.08); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .toast .tact { background: rgba(0, 0, 0, 0.08); } }

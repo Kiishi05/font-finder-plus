@@ -405,6 +405,13 @@ try {
   await panel.locator('button[aria-label="Back"]').click();
   await panel.waitForSelector('.boardcard', { timeout: 5000 }).catch(() => {});
   check('board listed', (await panel.locator('.boardcard', { hasText: 'Editorial picks' }).count()) === 1);
+  await panel.locator('.boardcard', { hasText: 'Editorial picks' }).click();
+  await panel.locator('button[aria-label="Delete board"]').click();
+  await panel.waitForSelector('.toast .tact', { timeout: 3000 }).catch(() => {});
+  const gone = (await panel.locator('.boardcard', { hasText: 'Editorial picks' }).count()) === 0;
+  await panel.locator('.toast .tact', { hasText: 'Undo' }).click();
+  await panel.waitForSelector('.boardcard', { timeout: 3000 }).catch(() => {});
+  check('board delete is undoable', gone && (await panel.locator('.boardcard', { hasText: 'Editorial picks' }).count()) === 1);
   await panel.locator('button[aria-label="Back"]').click();
   await panel.waitForSelector('.libtile');
 

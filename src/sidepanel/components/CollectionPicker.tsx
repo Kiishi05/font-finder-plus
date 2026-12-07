@@ -45,11 +45,11 @@ export function useDismiss<T extends HTMLElement>(open: boolean, close: () => vo
 }
 
 /** A font as a pill, its name set in its own face, with a plus that becomes a tick. */
-export function FontPill({ rec, on, onClick }: { rec: FontRecord; on: boolean; onClick: () => void }) {
+export function FontPill({ rec, on, onClick, disabled }: { rec: FontRecord; on: boolean; onClick: () => void; disabled?: boolean }) {
   const preview = usePreviewFamily(previewSource(rec), null);
   const name = rec.displayName ?? rec.family;
   return (
-    <button type="button" className="chip fpill" aria-pressed={on} aria-label={name} onClick={onClick}>
+    <button type="button" className="chip fpill" aria-pressed={on} aria-label={name} onClick={onClick} disabled={disabled}>
       <Icon icon={on ? Tick02Icon : PlusSignIcon} size={14} stroke={on ? 2 : 1.5} />
       <span className="pf" style={{ fontFamily: preview.css }}>{name}</span>
     </button>

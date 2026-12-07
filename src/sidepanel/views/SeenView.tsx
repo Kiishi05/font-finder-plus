@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { CLASS_LABEL, licenseBadge } from '../../shared/catalog';
 import { db } from '../../shared/db';
-import { ArrowLeft01Icon, Delete02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, Delete02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
 import { clearSeen, deleteSeenSite, searchSeen, seenSites, setPaused, type SeenGroup } from '../../shared/seen';
 import type { Settings } from '../../shared/settings';
 import { Block } from '../components/Block';
@@ -137,7 +137,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
         )}
         {rows.map((g) => <SeenRow key={g.name} g={g} onOpen={async () => onOpenFontId(await ensureRecord(g.catalogFamily ?? g.name))} />)}
         {shown.length > FIRST_ROWS && (
-          <button className="btn wide" onClick={() => setAllRows(!allRows)}>{allRows ? 'See less' : 'See more'}</button>
+          <button className="btn wide" onClick={() => setAllRows(!allRows)}><Icon icon={allRows ? ArrowUp01Icon : ArrowDown01Icon} size={16} />{allRows ? 'See less' : 'See more'}</button>
         )}
       </Block>
 
@@ -161,7 +161,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
             );
           })}
           {sites.length > FIRST_SITES && (
-            <button className="btn wide" onClick={() => setAllSites(!allSites)}>{allSites ? 'See less' : 'See more'}</button>
+            <button className="btn wide" onClick={() => setAllSites(!allSites)}><Icon icon={allSites ? ArrowUp01Icon : ArrowDown01Icon} size={16} />{allSites ? 'See less' : 'See more'}</button>
           )}
         </Block>
       )}
