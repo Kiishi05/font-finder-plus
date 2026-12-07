@@ -125,6 +125,7 @@
 :root[data-theme='dark'] .stw { --dchipdesc: #A3A3A3; }
 .stw .units button, .stw .keyfield input::placeholder { color: var(--dchipdesc); }
 :root:not([data-theme='dark']) .stw .btn.dangertext, :root:not([data-theme='dark']) .stw .btn.dangertext svg { color: #C62828; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .stw .btn.dangertext, :root:not([data-theme='light']) .stw .btn.dangertext svg { color: #FF8A80; } }
 
 /* Settings v2.1: rows with a line under the name, a hairline between rows, the key heading close to its field */
 .stw .srow .st { flex-direction: column; align-items: stretch; gap: 2px; }
@@ -148,3 +149,7 @@
 .stw .khead .getkey { display: inline-flex; gap: 2px; font: 500 12px/16px var(--ui); color: var(--ink); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px; white-space: nowrap; }
 .stw .kbody { display: flex; flex-direction: column; gap: 8px; }
 .stw .scard:has(.khead) { gap: 12px; }
+/* API key spacing: heading to line +2, line to field +8, message to buttons +12 */
+.stw .khead { gap: 4px; }
+.stw .scard:has(.khead) { gap: 20px; }
+.stw .kbody .result + .pair { margin-top: 12px; }

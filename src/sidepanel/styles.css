@@ -107,7 +107,7 @@
   --amber: #F0B44C;
   --amber-soft: rgba(240, 180, 76, 0.14);
   --amber-text: #F0B44C;
-  --red: #E5484D;
+  --red: #FF8A80;
   --red-text: #FF8A80;
   --red-soft: rgba(240, 96, 90, 0.16);
   --pill-on: #313131;
@@ -140,7 +140,7 @@
     --amber: #F0B44C;
     --amber-soft: rgba(240, 180, 76, 0.14);
     --amber-text: #F0B44C;
-    --red: #E5484D;
+    --red: #FF8A80;
     --red-text: #FF8A80;
     --red-soft: rgba(240, 96, 90, 0.16);
     --pill-on: #313131;
@@ -637,3 +637,6 @@ kbd { text-transform: uppercase; }
 :root:not([data-theme='dark']) .tip::after { background: #0A0A0A; color: #FFFFFF; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tip::after { background: #F2F2F2; color: #0A0A0A; } }
 .slabinfo.tip::after { max-width: 240px; }
+/* Dark mode: one semantic red, #FF8A80. Filled red buttons take dark text so it stays readable. */
+:root[data-theme='dark'] .btn.dangerfill, :root[data-theme='dark'] .stw .btn.dangerfill, :root[data-theme='dark'] .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .btn.dangerfill, :root:not([data-theme='light']) .stw .btn.dangerfill, :root:not([data-theme='light']) .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; } }
