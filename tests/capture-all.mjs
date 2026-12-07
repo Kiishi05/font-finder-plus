@@ -889,6 +889,7 @@ try {
     await step(F, 'Boards', async () => {
       await P.locator('.libtile', { hasText: 'Boards' }).click();
       await P.waitForSelector('.estate', { timeout: 5000 }).catch(() => {});
+      await P.waitForSelector('.toast', { state: 'detached', timeout: 3000 }).catch(() => {});
       await cap(P, F, 11.1, 'Boards · Empty');
       await P.locator('button', { hasText: 'New board' }).first().click();
       await P.waitForSelector('input[aria-label="Board name"]');
