@@ -400,7 +400,7 @@ try {
   const board = await panel.evaluate(() => { const c = document.querySelector('canvas.cardcanvas'); return { w: c.width, h: c.height }; });
   check('board drawn at 1200 wide', board.w === 1200 && board.h >= 400, JSON.stringify(board));
   await panel.screenshot({ path: path.join(out, 'panel-board.png'), fullPage: true });
-  const [bdl] = await Promise.all([panel.waitForEvent('download'), panel.locator('button', { hasText: 'Download PNG' }).click()]);
+  const [bdl] = await Promise.all([panel.waitForEvent('download'), panel.locator('.shacts button[aria-label="Download PNG"]').click()]);
   check('board downloads as PNG', bdl.suggestedFilename() === 'editorial-picks-board.png', bdl.suggestedFilename());
   await panel.locator('button[aria-label="Back"]').click();
   await panel.waitForSelector('.boardcard', { timeout: 5000 }).catch(() => {});

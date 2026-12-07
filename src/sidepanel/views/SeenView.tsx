@@ -19,7 +19,7 @@ const when = (t: number) => {
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : days < 14 ? 'last week' : days < 30 ? `${Math.floor(days / 7)} weeks ago` : new Date(t).toLocaleDateString();
 };
 const fontsWord = (n: number) => `${n} ${n === 1 ? 'font' : 'fonts'}`;
-const FIRST_ROWS = 20;
+const FIRST_ROWS = 5;
 const FIRST_SITES = 8;
 
 export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }: {
@@ -51,7 +51,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
   const top = (
     <div className="subtop shtop lbsubtop">
       <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-      <h1 className="crumb"><span>Library</span><span className="sl" aria-hidden="true">·</span><b>Fonts I've seen</b></h1>
+      <h1 className="crumb"><span>Library /</span><b>Fonts I've seen</b></h1>
       <span aria-hidden="true" />
     </div>
   );
@@ -137,7 +137,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
         )}
         {rows.map((g) => <SeenRow key={g.name} g={g} onOpen={async () => onOpenFontId(await ensureRecord(g.catalogFamily ?? g.name))} />)}
         {shown.length > FIRST_ROWS && (
-          <button className="btn wide" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show fewer' : `Show all ${shown.length}`}</button>
+          <button className="btn wide" onClick={() => setAllRows(!allRows)}>{allRows ? 'See less' : 'See more'}</button>
         )}
       </Block>
 
@@ -161,17 +161,20 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
             );
           })}
           {sites.length > FIRST_SITES && (
-            <button className="btn wide" onClick={() => setAllSites(!allSites)}>{allSites ? 'Show fewer' : `Show all ${sites.length}`}</button>
+            <button className="btn wide" onClick={() => setAllSites(!allSites)}>{allSites ? 'See less' : 'See more'}</button>
           )}
         </Block>
       )}
 
-      <Block title="History" info="Kept only in this browser on this computer. Nothing is sent anywhere.">
+      <Block title="History">
         {!confirm ? (
+          <>
+          <p className="lbtext">Kept only in this browser on this computer. Nothing is sent anywhere.</p>
           <div className="lbacts">
             <button className="btn" onClick={turnOff}>Turn off</button>
             <button className="btn lbdel" onClick={() => setConfirm(true)} disabled={!count}><Icon icon={Delete02Icon} size={16} />Delete all</button>
           </div>
+          </>
         ) : (
           <div className="lbconfirm" role="alert">
             <p>Delete the fonts of all {sites.length} {sites.length === 1 ? 'site' : 'sites'}? This can't be undone.</p>

@@ -216,7 +216,7 @@ function SubTop({ step, onBack }: { step: number; onBack: () => void }) {
   return (
     <div className="subtop shtop mftop">
       <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-      <h1 className="crumb"><span>Step {step} of 3</span><span className="sl" aria-hidden="true">·</span><b>{STEP_TITLE[step - 1]}</b></h1>
+      <h1 className="crumb"><span>Step {step} of 3 /</span><b>{STEP_TITLE[step - 1]}</b></h1>
       <span aria-hidden="true" />
     </div>
   );

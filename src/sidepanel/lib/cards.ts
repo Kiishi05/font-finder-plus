@@ -231,67 +231,80 @@ export interface BoardOptions {
 }
 
 /** A specimen board: every font with its name, the text, and its alphabet. Width 1200, height grows. */
+/** A specimen board (Figma: Board image). Laid out on the 344px design frame and scaled up to
+ *  1080 wide: padding 24×16, each font 40 apart (name 32/32, its text 14/20 six below, the
+ *  label 16 below that), then 40 down to the footer (a line, the count and the watermark). */
+const BOARD = {
+  dark: { bg: '#181818', ink: '#FFFFFF', sample: '#BDBDBD', muted: '#737373', line: '#1D1D1D', mark: '#F1F1F1' },
+  light: { bg: '#F2F1EC', ink: '#1D1D1D', sample: '#313131', muted: '#8B8B8B', line: '#EAE9E6', mark: '#141414' },
+} as const;
 export async function drawBoard(canvas: HTMLCanvasElement, o: BoardOptions): Promise<void> {
-  const W = 1200;
-  const pad = 64;
-  const inner = W - pad * 2;
-  await ready(o.fonts, [o.text, ALPHABET, ...o.fonts.map((f) => f.name)]);
-  const measure = document.createElement('canvas').getContext('2d')!;
-  const layout = (c: CanvasRenderingContext2D, draw: boolean, t: (typeof THEMES)[Theme]) => {
-    let y = pad + 40;
-    c.textBaseline = 'alphabetic';
-    c.font = `600 40px ${UI}`;
-    c.fillStyle = t.ink;
-    if (draw) c.fillText(o.name || 'Specimen board', pad, y);
-    y += 34;
-    c.font = `400 18px ${MONO}`;
-    c.fillStyle = t.muted;
-    if (draw) c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'} · ${new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).toUpperCase()}`, pad, y);
-    y += 36;
-    for (const f of o.fonts) {
-      if (draw) {
-        c.strokeStyle = t.line;
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(pad, y);
-        c.lineTo(W - pad, y);
-        c.stroke();
-      }
-      y += 44;
-      c.font = `400 18px ${MONO}`;
-      c.fillStyle = t.muted;
-      if (draw) c.fillText(`${f.name.toUpperCase()}${f.label ? ` · ${f.label}` : ''}`.slice(0, 100), pad, y);
-      c.font = `${f.style} ${f.weight} 64px ${f.css}`;
-      c.fillStyle = t.ink;
-      for (const line of wrap(c, o.text || f.name, inner, 2)) {
-        y += 76;
-        if (draw) c.fillText(line, pad, y);
-      }
-      c.font = `${f.style} ${f.weight} 26px ${f.css}`;
-      y += 14;
-      for (const line of wrap(c, ALPHABET, inner, 2)) {
-        y += 36;
-        if (draw) c.fillText(line, pad, y);
-      }
-      if (f.details) {
-        c.font = `400 16px ${MONO}`;
-        c.fillStyle = t.muted;
-        y += 34;
-        if (draw) c.fillText(f.details.slice(0, 120), pad, y);
-      }
-      y += 36;
-    }
-    return y + (o.watermark ? 40 : 0) + pad - 36;
-  };
-  const t = THEMES[o.theme];
-  const H = Math.max(400, Math.ceil(layout(measure, false, t)));
+  const W = 1080;
+  const k = W / 344;
+  const padX = 16 * k, padY = 24 * k, inner = W - padX * 2;
+  const cap = 11 * k, small = 14 * k;
+  const t = o.theme === 'dark' ? BOARD.dark : BOARD.light;
+  await ready(o.fonts, [o.text, ...o.fonts.map((f) => f.name)]);
+  const m = document.createElement('canvas').getContext('2d')! as CanvasRenderingContext2D & { letterSpacing?: string };
+  // Measure first: each font's name size and text lines decide the height.
+  const blocks = o.fonts.map((f) => {
+    const at = (sz: number) => `${f.style} ${f.weight} ${sz}px ${f.css}`;
+    const size = fit(m, at, f.name, inner, 32 * k, 14 * k, 1);
+    m.font = at(small);
+    const lines = o.text.trim() ? wrap(m, o.text.trim(), inner, 3) : [];
+    const h = 32 * k + (lines.length ? 6 * k + lines.length * 20 * k : 0) + 16 * k + cap;
+    return { f, at, size, lines, h };
+  });
+  const footerH = 28 * k;
+  const H = Math.ceil(padY + blocks.reduce((sum, b) => sum + b.h, 0) + 40 * k * Math.max(0, blocks.length - 1) + 40 * k + footerH + padY);
   canvas.width = W;
   canvas.height = H;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d')! as CanvasRenderingContext2D & { letterSpacing?: string };
   c.fillStyle = t.bg;
   c.fillRect(0, 0, W, H);
-  layout(c, true, t);
-  if (o.watermark) drawMark(c, t, W - pad, H - pad + 10, 18);
+  c.textBaseline = 'top';
+  let y = padY;
+  for (const b of blocks) {
+    c.font = b.at(b.size);
+    c.letterSpacing = `${-0.01 * b.size}px`;
+    c.fillStyle = t.ink;
+    c.fillText(wrap(c, b.f.name, inner, 1)[0] ?? b.f.name, padX, y + (32 * k - b.size) / 2);
+    y += 32 * k;
+    if (b.lines.length) {
+      y += 6 * k;
+      c.font = b.at(small);
+      c.letterSpacing = `${-0.01 * small}px`;
+      c.fillStyle = t.sample;
+      for (const line of b.lines) {
+        c.fillText(line, padX, y + 3 * k);
+        y += 20 * k;
+      }
+    }
+    c.letterSpacing = '0px';
+    y += 16 * k;
+    c.font = `400 ${cap}px ${MONO}`;
+    c.fillStyle = t.muted;
+    c.fillText(b.f.label.slice(0, 60), padX, y);
+    y += cap + 40 * k;
+  }
+  const fy = H - padY - footerH;
+  c.fillStyle = t.line;
+  c.fillRect(padX, fy, inner, Math.max(1, k));
+  c.font = `400 ${cap}px ${MONO}`;
+  c.fillStyle = t.muted;
+  c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'}`, padX, fy + 16 * k);
+  if (o.watermark) {
+    c.font = `400 ${cap}px ${UI}`;
+    const label = 'Font Finder Plus';
+    const w = c.measureText(label).width;
+    const x = W - padX - w;
+    c.fillStyle = t.mark;
+    c.fillText(label, x, fy + 16 * k);
+    c.fillStyle = '#4CC884';
+    c.beginPath();
+    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
+    c.fill();
+  }
 }
 
 export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {

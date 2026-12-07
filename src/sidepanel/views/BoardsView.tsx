@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { db } from '../../shared/db';
 import { ArrowLeft01Icon, Delete02Icon, Download01Icon, PlusSignIcon } from '../../shared/icons';
 import type { Board, FontRecord } from '../../shared/types';
@@ -15,12 +15,12 @@ const edited = (t: number) => {
   return days <= 0 ? 'Edited today' : days === 1 ? 'Edited yesterday' : days < 7 ? `Edited ${days} days ago` : days < 14 ? 'Edited last week' : `Edited ${new Date(t).toLocaleDateString()}`;
 };
 
-function SubTop({ parent, title, onBack }: { parent: string; title: string; onBack: () => void }) {
+function SubTop({ parent, title, onBack, actions }: { parent: string; title: string; onBack: () => void; actions?: ReactNode }) {
   return (
     <div className="subtop shtop lbsubtop">
       <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-      <h1 className="crumb"><span>{parent}</span><span className="sl" aria-hidden="true">·</span><b>{title}</b></h1>
-      <span aria-hidden="true" />
+      <h1 className="crumb"><span>{parent} /</span><b>{title}</b></h1>
+      {actions ? <span className="shacts">{actions}</span> : <span aria-hidden="true" />}
     </div>
   );
 }
@@ -46,7 +46,7 @@ export function BoardsView({ onBack, onOpen }: { onBack: () => void; onOpen: (id
           <p>A board shows fonts in your own text,<br />to share with a client or a team.</p>
         </EmptyState>
       ) : boards ? (
-        <Block title="Your boards" count={`${boards.length} ${boards.length === 1 ? 'board' : 'boards'}`} className="boardsblk">
+        <Block fixed title="Your boards" count={`${boards.length} ${boards.length === 1 ? 'board' : 'boards'}`} className="boardsblk">
           <div className="boardgrid">
             <button className="boardnew" onClick={create}>
               <span className="ic"><Icon icon={PlusSignIcon} size={18} /></span>
@@ -119,61 +119,69 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
   const toggle = (fontId: string) => update({ fontIds: board.fontIds.includes(fontId) ? board.fontIds.filter((f) => f !== fontId) : [...board.fontIds, fontId] });
   const n = board.fontIds.length;
 
+  const download = async () => { if (canvas.current) downloadBlob(await canvasBlob(canvas.current), `${slug(board.name)}-board.png`); };
+  const name = board.name || 'Untitled board';
+
   return (
     <div className="libv lbw boardsw">
-      <SubTop parent="Boards" title={board.name || 'Untitled board'} onBack={onBack} />
+      <SubTop
+        parent="Boards"
+        title={name}
+        onBack={onBack}
+        actions={<>
+          <button className="backbtn tip" data-tip={n ? 'Download PNG' : 'Add fonts first'} aria-label="Download PNG" disabled={!n} onClick={download}><Icon icon={Download01Icon} size={18} /></button>
+          <button className="backbtn tip tipr" data-tip="Delete board" aria-label="Delete board" aria-pressed={confirm} onClick={() => setConfirm(!confirm)}><Icon icon={Delete02Icon} size={18} /></button>
+        </>}
+      />
+      {confirm && (
+        <section className="section bdelask" role="alert">
+          <span className="eic"><Icon icon={Delete02Icon} size={20} /></span>
+          <h3>Delete this board?</h3>
+          <p>“{name}” goes for good. Its fonts stay in your library.</p>
+          <div className="lbacts">
+            <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+            <button className="btn dangerfill" onClick={async () => { await db.boards.delete(id); toast('Board deleted'); onBack(); }}>Delete</button>
+          </div>
+        </section>
+      )}
       <section className="section bprev">
         {n ? <canvas ref={canvas} className="cardcanvas" aria-label="Board preview" /> : (
-          <div className={`bthumb big ${board.theme}`}>
+          <div className="bthumb big">
             <span className="bempty"><b>Add fonts to see the board</b><span>Pick them under Fonts on this board</span></span>
           </div>
         )}
       </section>
-      <Block title="Board">
+      <Block fixed title="Board">
         <label className="fld">
           <span className="lblabel">Name</span>
           <span className="lbfield"><input type="text" value={board.name} placeholder="Untitled board" onChange={(e) => update({ name: e.target.value })} aria-label="Board name" /></span>
         </label>
         <label className="fld">
           <span className="lblabel">Text on the board</span>
-          <span className="lbfield"><input type="text" value={board.text} placeholder="Each font's name" onChange={(e) => update({ text: e.target.value })} aria-label="Board text" /></span>
+          <span className="lbfield"><input type="text" value={board.text} placeholder="No text, names only" onChange={(e) => update({ text: e.target.value })} aria-label="Board text" /></span>
         </label>
         <div className="fld">
           <span className="lblabel">Background</span>
           <div className="lbseg" role="radiogroup" aria-label="Background">
             {(['light', 'dark'] as Theme[]).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={board.theme === t} onClick={() => update({ theme: t as Board['theme'] })}>
-                <i className={`sw2 ${t}`} />{t === 'light' ? 'Light' : 'Dark'}
+                {t === 'light' ? 'Light' : 'Dark'}
               </button>
             ))}
           </div>
         </div>
         <div className="lbswitch">
-          <span className="st2"><b>Show the credit line</b><span>“Made with Font Finder Plus” at the bottom</span></span>
+          <span className="st2"><b>Show the credit line</b><span>“Font Finder Plus” at the bottom</span></span>
           <button className="switch" role="switch" aria-checked={watermark} aria-label="Show the credit line" onClick={() => setWatermark(!watermark)} />
         </div>
       </Block>
-      <Block title="Fonts on this board" count={`${n} added`}>
+      <Block fixed title="Fonts on this board" count={`${n} added`}>
         {!saved.length && <p className="lbnote">Save fonts to your library first. They then show up here.</p>}
         <div className="chips addpills">
           {records.map((r) => r && <FontPill key={r.id} rec={r} on={board.fontIds.includes(r.id)} onClick={() => toggle(r.id)} />)}
         </div>
         {n > 0 && <button className="btn wide" onClick={() => update({ fontIds: [] })}>Clear all</button>}
       </Block>
-      <button className="btn primary wide" disabled={!n} onClick={async () => canvas.current && downloadBlob(await canvasBlob(canvas.current), `${slug(board.name)}-board.png`)}>
-        <Icon icon={Download01Icon} size={16} />Download PNG
-      </button>
-      {confirm ? (
-        <section className="section lbconfirm" role="alert">
-          <p>Delete “{board.name || 'Untitled board'}”? This can't be undone.</p>
-          <div className="lbacts">
-            <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
-            <button className="btn dangerfill" onClick={async () => { await db.boards.delete(id); toast('Board deleted'); onBack(); }}>Delete</button>
-          </div>
-        </section>
-      ) : (
-        <button className="btn wide lbdel" onClick={() => setConfirm(true)}><Icon icon={Delete02Icon} size={16} />Delete board</button>
-      )}
     </div>
   );
 }

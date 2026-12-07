@@ -537,10 +537,10 @@ function CollectionEditor({ editor: e, onChange, all, original, onDone, onBack }
     <>
       <div className="subtop shtop lbsubtop">
         <button className="backbtn tip" data-tip="Back" aria-label="Back" onClick={onBack}><Icon icon={ArrowLeft01Icon} size={18} /></button>
-        <h1 className="crumb"><span>Library</span><span className="sl" aria-hidden="true">·</span><b>{title}</b></h1>
+        <h1 className="crumb"><span>Library /</span><b>{title}</b></h1>
         <span aria-hidden="true" />
       </div>
-      <Block title="Name and colour">
+      <Block fixed title="Name and colour">
         <label className="fld">
           <span className="lblabel">Name</span>
           <span className="lbfield">
@@ -554,7 +554,7 @@ function CollectionEditor({ editor: e, onChange, all, original, onDone, onBack }
           ))}
         </div>
       </Block>
-      <Block title="Fonts in this collection" count={`${n} added`}>
+      <Block fixed title="Fonts in this collection" count={`${n} added`}>
         <div className="chips addpills">
           {all.map(({ s, f }) => <FontPill key={s.id} rec={f} on={e.picks.has(s.id!)} onClick={() => toggle(s.id!)} />)}
         </div>

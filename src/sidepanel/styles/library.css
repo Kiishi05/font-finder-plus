@@ -377,3 +377,32 @@
 .lbw .lbseg .sw2.dark { background: #16181C; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .lbw .lbswitch { display: flex; align-items: center; gap: 12px; }
 .lbw .lbnote { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+
+/* ===== Seen and Boards v2.1 ===== */
+[data-theme='dark'] .lbw { --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --dicon: #313131; --ddesc: #A3A3A3; --dchipdesc: #A3A3A3; }
+/* Labels with no fold arrow (making or editing something) */
+.slabbtn.fixed { cursor: default; }
+/* History: the text, then the two buttons */
+.lbw .lbtext { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+/* Board thumbnails take the board's own colours */
+.lbw .bthumb.light { background: #F2F1EC; color: #1D1D1D; }
+.lbw .bthumb.dark { background: #181818; color: #FFFFFF; }
+/* Board editor: preview like the share card's; the empty one in the app's grey */
+.lbw .bprev { padding: 16px; }
+.lbw .bprev .cardcanvas { box-shadow: none; border-radius: 12px; }
+.lbw .bprev .bthumb.big { height: 160px; border-radius: 12px; background: var(--dchip); color: var(--ink); }
+.lbw .bprev .bthumb .bempty span { color: var(--ddesc); opacity: 1; }
+/* Background switch: text only */
+.lbw .lbseg .sw2 { display: none; }
+/* 4px more above the credit line switch */
+.lbw .lbswitch { margin-top: 4px; }
+/* Header buttons */
+.lbw .lbsubtop .shacts { justify-self: end; }
+.lbw .lbsubtop .backbtn:disabled { color: var(--faint); cursor: default; }
+.lbw .lbsubtop .backbtn[aria-pressed='true'] { background: var(--red-soft); color: var(--red-text); }
+/* Delete asks first: a card under the header */
+.lbw .bdelask { align-items: center; gap: 0; text-align: center; padding: 20px 16px 16px; }
+.lbw .bdelask .eic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--red-soft); color: var(--red-text); }
+.lbw .bdelask h3 { margin: 12px 0 0; font: 500 14px/20px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.lbw .bdelask p { margin: 4px 0 16px; font: 400 13px/18px var(--ui); color: var(--ddesc); }
+.lbw .bdelask .lbacts { width: 100%; }

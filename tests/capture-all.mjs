@@ -866,6 +866,12 @@ try {
       await P.locator('.libtile', { hasText: "Fonts I've seen" }).click();
       await P.waitForSelector('.seenrow', { timeout: 10000 });
       await cap(P, F, 10, "Fonts I've seen · List");
+      if (await P.locator('#seen-list button', { hasText: 'See more' }).count()) {
+        await P.locator('#seen-list button', { hasText: 'See more' }).click();
+        await P.waitForTimeout(300);
+        await cap(P, F, 10.05, "Fonts I've seen · See more");
+        await P.locator('#seen-list button', { hasText: 'See less' }).click();
+      }
       await P.fill('#seen-search', 'serif');
       await P.waitForTimeout(400);
       await cap(P, F, 10.1, "Fonts I've seen · Search");
@@ -899,9 +905,9 @@ try {
       await P.waitForSelector('.boardcard', { timeout: 5000 });
       await cap(P, F, 11.5, 'Boards list');
       await P.locator('.boardcard').first().click();
-      await P.locator('button', { hasText: 'Delete board' }).click();
+      await P.locator('button[aria-label="Delete board"]').click();
       await cap(P, F, 11.6, 'Board editor · Delete asks first');
-      await P.locator('.lbconfirm button', { hasText: 'Cancel' }).click();
+      await P.locator('.bdelask button', { hasText: 'Cancel' }).click();
       await back(P);
       await P.waitForSelector('.boardcard', { timeout: 5000 });
       await back(P);
