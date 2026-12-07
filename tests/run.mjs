@@ -398,7 +398,7 @@ try {
   await panel.waitForSelector('canvas.cardcanvas');
   await panel.waitForTimeout(1500);
   const board = await panel.evaluate(() => { const c = document.querySelector('canvas.cardcanvas'); return { w: c.width, h: c.height }; });
-  check('board drawn at 1200 wide', board.w === 1200 && board.h >= 400, JSON.stringify(board));
+  check('board drawn at 1080 wide', board.w === 1080 && board.h >= 400, JSON.stringify(board));
   await panel.screenshot({ path: path.join(out, 'panel-board.png'), fullPage: true });
   const [bdl] = await Promise.all([panel.waitForEvent('download'), panel.locator('.shacts button[aria-label="Download PNG"]').click()]);
   check('board downloads as PNG', bdl.suggestedFilename() === 'editorial-picks-board.png', bdl.suggestedFilename());
@@ -581,7 +581,7 @@ try {
   await panel.locator('button.mfentry', { hasText: 'Use with my fonts' }).click();
   await panel.waitForSelector('#mf-pick', { timeout: 10000 });
   const top1 = await panel.locator('.mftop').innerText();
-  check('Use with my fonts is a sub-page: back button and the step as its title', /Step 1 of 3\s*·\s*Pick your fonts/.test(top1) && (await panel.locator('.mftop .backbtn').count()) === 1 && !(await panel.locator('.topbar').count()), top1);
+  check('Use with my fonts is a sub-page: back button and the step as its title', /Step 1 of 3\s*\/\s*Pick your fonts/.test(top1) && (await panel.locator('.mftop .backbtn').count()) === 1 && !(await panel.locator('.topbar').count()), top1);
   check('the example font link is gone', !/Try with Instrument Serif/.test(await panel.locator('body').innerText()));
   await panel.locator('.slot', { hasText: 'Heading font' }).click();
   check('the font picker shows cards with a plus and their weights', (await panel.locator('.picker .fcard2 .plus').count()) >= 4);
@@ -605,7 +605,7 @@ try {
   // Styles start folded: open the first to read its changes.
   await panel.locator('#mf-styles .rowb .rhead').first().click();
   const stylesText = await panel.locator('#mf-styles').innerText();
-  check('Step 2 of 3 · Your styles', /Step 2 of 3\s*·\s*Your styles/.test(top2), top2);
+  check('Step 2 of 3 · Your styles', /Step 2 of 3\s*\/\s*Your styles/.test(top2), top2);
   check('each style shows from → to with a plain reason, from the fonts\' measurements', /→/.test(stylesText) && /(Bigger|Smaller): (Instrument Serif|Work Sans) has a (smaller|bigger) (x-height|cap height)/.test(stylesText), stylesText.slice(0, 300).replace(/\n/g, ' | '));
   check('heading and body fonts stay at the top with Change buttons', await panel.evaluate(() => { const c = document.querySelector('.mfchosen'); return !!c && /Instrument Serif/.test(c.textContent) && /Work Sans/.test(c.textContent) && c.querySelectorAll('button').length === 2; }));
   check('no big sample block: samples are capped at a modest size', await panel.evaluate(() => [...document.querySelectorAll('#mf-styles .smp')].every((s) => parseFloat(getComputedStyle(s).fontSize) <= 26)));
@@ -628,7 +628,7 @@ try {
   await panel.waitForSelector('#mf-export', { timeout: 5000 });
   const mine = async () => panel.locator('#mf-export pre.code').innerText();
   const mineCss = await mine();
-  check('Step 3 of 3 · Export, as CSS', /Step 3 of 3\s*·\s*Export/.test(await panel.locator('.mftop').innerText()) && /--font-heading: "Instrument Serif", serif;/.test(mineCss) && /\.heading-1 \{/.test(mineCss) && /font-size: 60px;/.test(mineCss) && /fonts\.googleapis\.com\/css2\?family=Instrument\+Serif/.test(mineCss), mineCss.slice(0, 200));
+  check('Step 3 of 3 · Export, as CSS', /Step 3 of 3\s*\/\s*Export/.test(await panel.locator('.mftop').innerText()) && /--font-heading: "Instrument Serif", serif;/.test(mineCss) && /\.heading-1 \{/.test(mineCss) && /font-size: 60px;/.test(mineCss) && /fonts\.googleapis\.com\/css2\?family=Instrument\+Serif/.test(mineCss), mineCss.slice(0, 200));
   await panel.locator('#mf-export .seg button', { hasText: "The site's" }).click();
   check('style names can be the site\'s', /\n\.h1 \{/.test(await mine()));
   await panel.locator('#mf-export .seg button', { hasText: 'Tailwind' }).click();
