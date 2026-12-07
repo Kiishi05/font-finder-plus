@@ -306,3 +306,8 @@
 .lbw .lbconfirm { gap: 12px; }
 .lbw .lbconfirm p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ink); }
 .lbw .btn.dangerfill:not(.sm) { background: var(--red-text); color: #fff; }
+
+/* Light mode: a faint stroke, a step darker than the grey page, so the white chips and tiles don't melt into it */
+.lbw .colrow .chip:not([aria-pressed='true']), .lbw .libtile { box-shadow: inset 0 0 0 1px #EDEDED; }
+:root[data-theme='dark'] .lbw .colrow .chip, :root[data-theme='dark'] .lbw .libtile, [data-theme='dark'] .lbw .colrow .chip, [data-theme='dark'] .lbw .libtile { box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lbw .colrow .chip, :root:not([data-theme='light']) .lbw .libtile { box-shadow: none; } }

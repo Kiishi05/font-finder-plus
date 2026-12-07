@@ -154,3 +154,7 @@
 .stw .khead { gap: 4px; }
 .stw .scard:has(.khead) { gap: 20px; }
 .stw .kbody .result + .pair { margin-top: 12px; }
+/* No lines between rows: spacing alone separates them */
+.stw .scard.rows > .srow + .srow { box-shadow: none; }
+.stw .scard.rows { padding: 6px 16px; }
+.stw .scard.rows > .srow { padding: 10px 0; }
