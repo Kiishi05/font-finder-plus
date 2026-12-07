@@ -827,7 +827,7 @@ function SystemNotRead({ tab }: { tab: TabState }) {
       }
     >
       <p className="presskeys">
-        Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website to check its type here.
+        Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website<br />to check its type here.
       </p>
     </EmptyState>
   );

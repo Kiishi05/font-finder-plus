@@ -624,10 +624,6 @@ try {
         await cap(P, F, 4 + k / 100, `Readability · ${info[i].name} (${info[i].s === 'Fails' ? 'fails' : info[i].s === 'Passes' ? 'passes' : 'check'})`);
       }
       void n;
-      await P.evaluate(() => document.documentElement.setAttribute('data-sticon', 'b'));
-      await P.waitForTimeout(150);
-      await cap(P, F, 4.02, 'Readability · Icon boxes B (dark: lighter grey)');
-      await P.evaluate(() => document.documentElement.removeAttribute('data-sticon'));
       await P.locator('#sys-health .tile', { hasText: 'Contrast' }).click();
       await P.locator('#sys-health .tdet button', { hasText: 'Show on page' }).click();
       await cap(P, F, 4.5, 'Readability · Contrast shown on page', { wait: 200 });
@@ -806,11 +802,7 @@ try {
       await cap(P, F, 2, 'Search typed');
       await P.fill('#lib-search', 'zzz');
       await P.waitForTimeout(300);
-      await cap(P, F, 2.5, 'Search · No fonts match · A (like an empty collection)');
-      await P.evaluate(() => document.documentElement.setAttribute('data-libnomatch', 'b'));
-      await P.waitForTimeout(200);
-      await cap(P, F, 2.6, 'Search · No fonts match · B (no icon)');
-      await P.evaluate(() => document.documentElement.removeAttribute('data-libnomatch'));
+      await cap(P, F, 2.5, 'Search · No fonts match');
       await P.fill('#lib-search', '');
     });
     await step(F, 'Filters', async () => {
@@ -950,10 +942,10 @@ try {
     });
     await step(F, 'Options', async () => {
       const sw2 = (label) => P.locator(`button[role="switch"][aria-label="${label}"]`);
-      await sw2("Keep a history of fonts I've seen").click();
+      await sw2("Keep fonts I've seen").click();
       await P.waitForTimeout(300);
       await cap(P, F, 2.1, "Fonts I've seen off");
-      await sw2("Keep a history of fonts I've seen").click();
+      await sw2("Keep fonts I've seen").click();
       await P.locator('.units button', { hasText: 'rem' }).click();
       await P.locator('.sinfo').first().hover();
       await P.waitForTimeout(500);
@@ -961,7 +953,7 @@ try {
       await P.locator('.units button', { hasText: 'px' }).click();
     });
     await step(F, 'Delete all data', async () => {
-      await P.locator('.srow', { hasText: 'Delete all my data' }).locator('button').click();
+      await P.locator('.srow', { hasText: 'Delete all data' }).locator('button').click();
       await cap(P, F, 3, 'Delete all data · Click to confirm');
       await P.locator('.themes button').first().focus();
     });

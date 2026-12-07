@@ -10,7 +10,6 @@ import {
 import type { Classification, Collection, FontRecord, SavedFont, SourceKind } from '../../shared/types';
 import { Block } from '../components/Block';
 import { EmptyState, Steps } from '../components/EmptyState';
-import { useVariant } from '../lib/ivariant';
 import { Icon } from '../components/Icon';
 import { exportLibrary, importLibrary } from '../lib/backup';
 import { downloadBlob } from '../lib/cards';
@@ -87,7 +86,6 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
   const libMenuRef = useDismiss<HTMLSpanElement>(menu === 'lib', () => setMenu(null));
   const rowRef = useRef<HTMLDivElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const noMatchVar = useVariant('libnomatch');
   const colMenuRef = useDismiss<HTMLSpanElement>(menu === 'col', () => setMenu(null));
 
   const byId = useMemo(() => new Map(fonts.map((f) => [f.id, f])), [fonts]);
@@ -234,7 +232,7 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
           listTitle="Two ways to save a font"
           list={<Steps items={['Click Save on the hover card', 'Or press Save in the Page tab']} />}
         >
-          <p>Fonts you save collect here, with where you found them.</p>
+          <p>Fonts you save collect here, with<br />where you found them.</p>
         </EmptyState>
       </div>
     );
@@ -371,11 +369,11 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
           <button className="btn primary wide" onClick={() => openEditor(activeCollection)}><Icon icon={PlusSignIcon} size={16} />Add fonts</button>
         </section>
       ) : items.length === 0 ? (
-        <section className={`section lbnone nomatch${noMatchVar === 'b' ? ' plain' : ''}`}>
-          {noMatchVar !== 'b' && <span className="eic"><Icon icon={Search01Icon} size={20} /></span>}
+        <section className="section lbnone nomatch">
+          <span className="eic"><Icon icon={Search01Icon} size={20} /></span>
           <h3>No fonts match</h3>
           <p>Try another word, or clear the filters.</p>
-          <button className={`btn wide${noMatchVar === 'b' ? '' : ' primary'}`} onClick={() => { clearFilters(); setQuery(''); }}>Clear filters</button>
+          <button className="btn wide" onClick={() => { clearFilters(); setQuery(''); }}>Clear filters</button>
         </section>
       ) : (
         <Block title={activeCollection ? `In ${activeCollection.name}` : 'Saved fonts'} count={fontsWord(items.length)} className="lbfonts">
@@ -544,6 +542,7 @@ function CollectionEditor({ editor: e, onChange, all, original, onDone, onBack }
       </div>
       <Block title="Name and colour">
         <label className="fld">
+          <span className="lblabel">Name</span>
           <span className="lbfield">
             <input type="text" aria-label="Collection name" maxLength={Math.max(MAX_COLLECTION_NAME, e.name.length)} placeholder="For example: Client pitch" value={e.name} autoFocus={isNew} onChange={(ev) => set({ name: ev.target.value })} onKeyDown={(ev) => ev.key === 'Enter' && save()} />
             <span className={`cc${e.name.length > MAX_COLLECTION_NAME ? ' over' : ''}`}>{e.name.length}/{MAX_COLLECTION_NAME}</span>

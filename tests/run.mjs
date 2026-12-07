@@ -1014,8 +1014,8 @@ try {
   await fs.promises.writeFile(path.join(out, 'requests.json'), JSON.stringify([...new Set(extRequests.map((u) => u.slice(0, 120)))], null, 2));
   // Delete all my data (Settings > Privacy).
   await panel.locator('button[aria-label="Settings"]').click();
-  await panel.locator('.srow', { hasText: 'Delete all my data' }).locator('button').click();
-  await panel.locator('.srow', { hasText: 'Delete all my data' }).locator('button', { hasText: 'Click to confirm' }).click();
+  await panel.locator('.srow', { hasText: 'Delete all data' }).locator('button').click();
+  await panel.locator('.srow', { hasText: 'Delete all data' }).locator('button', { hasText: 'Click to confirm' }).click();
   await panel.waitForTimeout(500);
   const left = await panel.evaluate(async () => {
     const dbs = await indexedDB.databases();
