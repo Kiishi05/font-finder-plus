@@ -600,7 +600,8 @@
 .svw .ctbl .cr { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .svw .ctbl .cr:hover { background: var(--dbox); } }
 /* Light mode: green and amber dark enough to read on the grey boxes (AA); dark mode keeps your colours */
-:root:not([data-theme='dark']) .svw { --st-ok: #388E3C; --st-warn: #BF7200; --st-no: #E53935; }
+.svw { --st-ok: #388E3C; --st-warn: #BF7200; --st-no: #E53935; }
+:root[data-theme='dark'] .svw, [data-theme='dark'] .svw { --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw { --st-ok: #4CC884; --st-warn: #F2B04A; --st-no: #FF8A80; } }
 
 /* Readability: the icon boxes in the tiles are white in light mode.

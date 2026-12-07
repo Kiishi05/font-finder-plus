@@ -124,7 +124,8 @@
 .stw { --dchipdesc: #666666; }
 :root[data-theme='dark'] .stw { --dchipdesc: #A3A3A3; }
 .stw .units button, .stw .keyfield input::placeholder { color: var(--dchipdesc); }
-:root:not([data-theme='dark']) .stw .btn.dangertext, :root:not([data-theme='dark']) .stw .btn.dangertext svg { color: #C62828; }
+.stw .btn.dangertext, .stw .btn.dangertext svg { color: #C62828; }
+:root[data-theme='dark'] .stw .btn.dangertext, :root[data-theme='dark'] .stw .btn.dangertext svg, [data-theme='dark'] .stw .btn.dangertext, [data-theme='dark'] .stw .btn.dangertext svg { color: #FF8A80; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .stw .btn.dangertext, :root:not([data-theme='light']) .stw .btn.dangertext svg { color: #FF8A80; } }
 
 /* Settings v2.1: rows with a line under the name, a hairline between rows, the key heading close to its field */

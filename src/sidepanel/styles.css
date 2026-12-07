@@ -634,9 +634,10 @@ kbd { text-transform: uppercase; }
 
 /* Tooltips: 1px larger text, slightly darker, rounder, wraps up to 240 wide */
 .tip::after { font-size: 11.5px; line-height: 16px; border-radius: 12px; padding: 10px 12px; max-width: 240px; }
-:root:not([data-theme='dark']) .tip::after { background: #0A0A0A; color: #FFFFFF; }
+.tip::after { background: #0A0A0A; color: #FFFFFF; }
+:root[data-theme='dark'] .tip::after, [data-theme='dark'] .tip::after { background: #F2F2F2; color: #0A0A0A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tip::after { background: #F2F2F2; color: #0A0A0A; } }
 .slabinfo.tip::after { max-width: 240px; }
 /* Dark mode: one semantic red, #FF8A80. Filled red buttons take dark text so it stays readable. */
-:root[data-theme='dark'] .btn.dangerfill, :root[data-theme='dark'] .stw .btn.dangerfill, :root[data-theme='dark'] .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; }
+[data-theme='dark'] .btn.dangerfill, [data-theme='dark'] .stw .btn.dangerfill, [data-theme='dark'] .lbw .btn.dangerfill:not(.sm), :root[data-theme='dark'] .btn.dangerfill, :root[data-theme='dark'] .stw .btn.dangerfill, :root[data-theme='dark'] .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .btn.dangerfill, :root:not([data-theme='light']) .stw .btn.dangerfill, :root:not([data-theme='light']) .lbw .btn.dangerfill:not(.sm) { background: #FF8A80; color: #0A0A0A; } }
