@@ -9,6 +9,7 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
+  ArrowRight02Icon,
   ArrowUpRight01Icon,
   ClipboardIcon,
   Copy01Icon,
@@ -43,7 +44,7 @@ const cssFamily = (...fams: (string | null | undefined)[]) => [...fams.filter(Bo
 type Status = Record<string, { real: string | null; standIns: Record<string, boolean> }>;
 type Screen =
   | 'home' | 'settings'
-  | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done' | 'build-error'
+  | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done'
   | 'fix-select' | 'fix' | 'fixed'
   | 'web-styles' | 'web-site' | 'web-copied';
 interface Built { styles: number; variables: number; page: string | null; missing: string[] }
@@ -105,7 +106,7 @@ const licBadge = (type: string | null | undefined) => {
   return `<span class="lic ${cls}"><span class="dot"></span>${label}</span>`;
 };
 const kbd = (k: string) => `<span class="kbds"><span class="kbd">${isMac ? '⌘' : 'Ctrl'}</span><span class="kbd">${k}</span></span>`;
-const fine = (ic: unknown, text: string) => `<p class="fine">${icon(ic, 14)}<span>${text}</span></p>`;
+const fine = (ic: unknown, text: string, cls = '') => `<p class="fine${cls ? ` ${cls}` : ''}">${icon(ic, 14)}<span>${text}</span></p>`;
 const privacy = fine(SecurityLockIcon, 'Nothing leaves your computer. This plugin makes no network requests.');
 const fileTop = () => `<div class="topbar file"><div class="fileid"><small>This file</small><b>${esc(file || 'Untitled')}</b></div><button class="sqbtn" data-go="settings" aria-label="Settings">${icon(Settings02Icon)}</button></div>`;
 const subTop = (back: Screen | null, crumb: string, right = '') =>
@@ -214,7 +215,7 @@ function settingsHtml() {
 function pasteHtml() {
   return {
     body: `${subTop('home', '<b>Bring a website in</b>')}
-    <section class="card">
+    <section class="card pastecard">
       ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Font Finder Plus. Press Copy for Figma in Chrome first.</span></div>` : ''}
       <div class="ht"><h3>Paste a website's type</h3><p>Copy it in Chrome, then paste it here.</p></div>
       ${dropZone(true)}
@@ -261,7 +262,7 @@ const createCard = () => {
   ];
   return `<div class="label"><h2>Create</h2></div><section class="card rows">${rows.map(([k, t, s]) => optRow(t, s, sw(`data-opt="${k}"`, opts[k], t))).join('')}</section>`;
 };
-const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>Create in Figma</button>`;
+const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>${buildError ? 'Try again' : 'Create in Figma'}</button>`;
 
 function previewHtmlScreen() {
   const p = payload!;
@@ -269,6 +270,7 @@ function previewHtmlScreen() {
   const order = [...p.fonts].sort((a, b) => stylesOf(b).length - stylesOf(a).length);
   return {
     body: `${subTop('home', `<span>Page /</span><b>${esc(p.site.host)}</b>`)}
+    ${buildError ? `<div class="alert" role="alert" id="builderr">${icon(Alert02Icon, 16)}<span>Couldn't create the styles. ${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)} If you can only view this file, duplicate it to your drafts.</span></div>` : ''}
     <section class="card"><div class="stline"><div class="t"><small>Captured page</small><b>${esc(p.site.host)}</b></div><span class="count">${plural(p.fonts.length, 'font')}</span></div>
       <div class="meter" role="img" aria-label="${status ? `${r.length} of ${p.fonts.length} fonts are in Figma` : 'Checking'}"><i style="transform:scaleX(${status ? r.length / Math.max(1, p.fonts.length) : 0})"></i></div>
       <p class="sub">${status ? `${r.length} of ${p.fonts.length} fonts are in Figma.${r.length < p.fonts.length ? ' Free look-alikes stand in for the rest.' : ''}` : 'Checking which fonts this Figma has…'}</p>
@@ -352,15 +354,6 @@ function doneHtml() {
   };
 }
 
-function buildErrorHtml() {
-  const why = /[.!?]$/.test(buildError) ? buildError : `${buildError}.`;
-  return {
-    body: `${subTop('preview', `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
-    ${estate({ cls: 'err', role: 'alert', mark: markTile(Alert02Icon, 'red'), title: "Couldn't create the styles", text: `${esc(why)} If you can only view this file, duplicate it to your drafts. Your choices are kept.` })}`,
-    foot: `<button class="btn pri wide" id="build">Try again</button><button class="btn sec wide" data-go="preview">Back to preview</button>`,
-  };
-}
-
 // ------------------------------------------------------------- fix a captured page
 
 const frameCard = (sub: string, name: string) =>
@@ -373,7 +366,7 @@ function fixSelectHtml() {
     body: `${subTop('home', '<b>Fix a captured page</b>')}
     ${has
       ? `${frameCard('Selected', selection.name)}${fine(InformationCircleIcon, 'Works with any text layers, including pages captured with other plugins.')}`
-      : estate({ title: 'Select a captured frame', text: "Pick a frame you brought in from the web. We'll find the fonts Figma is missing.", steps: FIX_STEPS })}`,
+      : estate({ title: 'Select a captured frame', text: "Pick a frame you brought in from the web.<br>We'll find the fonts Figma is missing.", steps: FIX_STEPS })}`,
     foot: `<button class="btn pri wide" id="fixscan"${has && !scanning ? '' : ' disabled'}>${scanning ? 'Looking…' : 'Find missing fonts'}</button>`,
   };
 }
@@ -384,7 +377,7 @@ function fixHtml() {
   if (!s.fonts.length) {
     return {
       body: `${subTop('fix-select', '<b>Fix a captured page</b>')}${card}
-      ${estate({ title: s.texts ? 'Nothing to fix' : 'No text here', text: s.texts ? 'Every font in this frame is already in Figma.' : 'This selection has no text layers.', actions: '<button class="btn" data-go="fix-select">Select another frame</button>' })}`,
+      ${estate({ title: s.texts ? 'Nothing to fix' : 'No text here', text: s.texts ? 'Every font in this frame is already in Figma.<br>Select another frame to check it.' : 'This selection has no text layers.', actions: '<button class="btn" data-go="fix-select">Select another frame</button>' })}`,
     };
   }
   const can = s.fonts.filter((f) => fixTo.get(f.family));
@@ -406,9 +399,9 @@ function fixedHtml() {
     body: `${subTop('fix-select', '<b>Fix a captured page</b>')}
     <section class="card"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>Fixed ${plural(r.layers, 'layer')}</h3><p>${r.failed.length ? `${esc(list(r.failed))} could not be loaded, so some layers still miss a font.` : 'Every layer in the selection now shows a font Figma has.'}</p></div>
       <div class="tiles"><div><b>${r.layers}</b><span>${r.layers === 1 ? 'Layer' : 'Layers'}</span></div><div><b>${pairs.length}</b><span>${pairs.length === 1 ? 'Font swapped' : 'Fonts swapped'}</span></div><div><b>${r.linked}</b><span>Linked</span></div></div>
-      <div class="swaps">${pairs.map(([from, to]) => `<div><span class="a">${esc(from)}</span>${icon(ArrowRight01Icon, 14)}<span class="b">${esc(to)}</span></div>`).join('')}</div></section>
-    ${fine(InformationCircleIcon, `Changed your mind? Press ${kbd('Z')} to undo.`)}`,
-    foot: `<button class="btn sec wide" data-go="fix-select">Fix another frame</button>`,
+      <div class="swaps">${pairs.map(([from, to]) => `<div><span class="a">${esc(from)}</span><span class="to" role="img" aria-label="to">${icon(ArrowRight02Icon, 14)}</span><span class="b">${esc(to)}</span></div>`).join('')}</div>
+      <button class="btn full" data-go="fix-select">Fix another frame</button></section>
+    ${fine(InformationCircleIcon, `To undo, press ${kbd('Z')}`, 'mid')}`,
   };
 }
 
@@ -440,7 +433,7 @@ function webStylesHtml() {
   if (!webStyles.length) {
     return {
       body: `${subTop('home', '<b>See it on the web</b>')}
-      ${estate({ title: 'No text styles in this file', text: "Bring a website's type in first, or make text styles in Figma.", actions: '<button class="btn pri" data-go="paste">Paste from Chrome</button>', steps: ['How it works', ['Make or bring in text styles', 'Give each style a role', 'Copy it and paste it in Chrome']] })}`,
+      ${estate({ title: 'No text styles in this file', text: "Bring a website's type in first,<br>or make text styles in Figma.", actions: '<button class="btn pri" data-go="paste">Paste from Chrome</button>', steps: ['How it works', ['Make or bring in text styles', 'Give each style a role', 'Copy it and paste it in Chrome']] })}`,
     };
   }
   return {
@@ -488,7 +481,7 @@ function webCopiedHtml() {
 const SCREENS: Record<Screen, () => { body: string; foot?: string }> = {
   home: homeHtml, settings: settingsHtml,
   paste: pasteHtml, pastebox: pasteBoxHtml, preview: previewHtmlScreen, system: systemHtml, standins: standinsHtml,
-  creating: creatingHtml, done: doneHtml, 'build-error': buildErrorHtml,
+  creating: creatingHtml, done: doneHtml,
   'fix-select': fixSelectHtml, fix: fixHtml, fixed: fixedHtml,
   'web-styles': webStylesHtml, 'web-site': webSiteHtml, 'web-copied': webCopiedHtml,
 };
@@ -516,6 +509,7 @@ function go(s: Screen) {
   dd = null;
   if (s === 'web-styles' && !webStyles) post({ type: 'web-styles' });
   if (s === 'paste' || s === 'pastebox') pasteError = false;
+  if (s !== 'preview' && s !== 'system' && s !== 'standins') buildError = '';
   render();
   const n = document.querySelector('.body');
   if (n) n.scrollTop = 0;
@@ -552,6 +546,7 @@ function handleText(t: string) {
 function startBuild() {
   const p = payload;
   if (!p || !status) return;
+  buildError = '';
   steps = [{ id: 'fonts', label: 'Loading fonts', n: String(p.fonts.length) }];
   if (opts.variables) steps.push({ id: 'vars', label: 'Adding variables', n: String(stepCounts().vars) });
   if (opts.styles) steps.push({ id: 'styles', label: 'Making text styles', n: String(p.styles.length) });
@@ -891,7 +886,7 @@ window.onmessage = (e: MessageEvent) => {
     scanning = false;
     if (msg.during === 'build' || screen === 'creating') {
       buildError = String(msg.msg ?? 'Something went wrong.');
-      go('build-error');
+      go('preview');
     } else {
       toast('Something went wrong');
       render();

@@ -282,18 +282,12 @@ await paste(payloadText);
 await tell({ type: 'checked', status: checked.status });
 await page.click('#build');
 await tell({ type: 'error', msg: 'Cannot write to a read-only file', during: 'build' });
-await page.waitForSelector('.estate.err');
-check('a failed build shows an error with Try again', /Couldn't create the styles/.test(await mainText()) && /read-only/.test(await mainText()) && (await page.locator('#build').count()) === 1);
-const alertGap = await page.evaluate(() => {
-  const ai = document.querySelector('.estate.err .emark').getBoundingClientRect();
-  const b = document.querySelector('.estate.err .etext b').getBoundingClientRect();
-  return Math.round(b.top - ai.top);
-});
-check('the error is an empty state: its mark sits above the heading, 24px apart (like Library: No boards yet)', alertGap === 48 + 24, `${alertGap}px`);
+await page.waitForSelector('#builderr');
+check('a failed build stays on the preview with the reason at the top and Try again', (await page.locator('[data-screen="preview"]').count()) === 1 && /Couldn't create the styles/.test(await mainText()) && /read-only/.test(await mainText()) && (await page.locator('#build').innerText()).trim() === 'Try again');
 await shot('build-error');
-const redOnDark = await page.evaluate(() => { document.documentElement.classList.add('figma-dark'); const c = getComputedStyle(document.querySelector('.estate.err .emark')).color; document.documentElement.classList.remove('figma-dark'); return c; });
-check('errors stay readable in dark mode', redOnDark === 'rgb(255, 138, 128)', redOnDark);
-await page.click('.foot [data-go="preview"]');
+const redOnDark = await page.evaluate(() => { document.documentElement.classList.add('figma-dark'); const cs = getComputedStyle(document.querySelector('#builderr')); const v = [cs.color, cs.backgroundColor]; document.documentElement.classList.remove('figma-dark'); return v.join(' | '); });
+check('errors use the dark alert style (red text on an 8% white row)', redOnDark === 'rgb(255, 138, 128) | rgba(255, 255, 255, 0.08)', redOnDark);
+
 await page.evaluate(() => document.querySelector('.topbar [data-go]').click());
 
 // See it on the web
@@ -371,7 +365,7 @@ const fa = sent.find((m) => m.type === 'fix-apply');
 check('Fix sends the chosen replacements', fa?.map['Neue Haas Unica'] === alt && fa.map['JetBrains Mono'] === 'Geist Mono' && fa.link === false, JSON.stringify(fa));
 await tell({ type: 'fixed', result: fx });
 await page.waitForFunction(() => /Fixed/.test(document.querySelector('#main').textContent));
-check('Fixed says how many layers changed and how to undo', /Fixed 3 layers/.test(await mainText()) && /to undo/.test(await mainText()) && /Linked/.test(await mainText()) && (await page.locator('.swaps div').count()) === 2);
+check('Fixed says how many layers changed and how to undo', /Fixed 3 layers/.test(await mainText()) && /To undo/.test(await mainText()) && /Linked/.test(await mainText()) && (await page.locator('.swaps > div').count()) === 2 && (await page.locator('.card [data-go="fix-select"]').count()) === 1);
 await shot('fixed');
 await tell({ type: 'fix-scanned', result: { ...sc, fonts: [], layers: 0 } });
 await page.waitForTimeout(50);

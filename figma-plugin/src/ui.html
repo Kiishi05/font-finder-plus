@@ -133,7 +133,9 @@ b { font-weight: 500; }
 .esteps .kbd { height: 22px; padding: 3px 7px; }
 /* A short warning line inside a card */
 .alert { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--red-soft); color: var(--red); font-size: 13px; line-height: 18px; }
-.alert svg { width: 16px; height: 16px; margin-top: 1px; }
+.alert svg { width: 16px; height: 16px; margin-top: 2px; flex: none; }
+:root.figma-dark .alert { background: rgba(255, 255, 255, 0.08); }
+.pastecard > .howto, .pastecard > #showmanual { margin-top: 8px; }
 /* A labelled field (Settings: API key) */
 .fl { display: flex; flex-direction: column; gap: 8px; }
 .fl > b { font-size: 13px; line-height: 18px; font-weight: 500; }
@@ -194,11 +196,12 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 .trow > span:first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }
 .trow em { font-family: var(--mono); font-style: normal; font-size: 12px; line-height: 16px; color: var(--ddesc); flex: none; }
 /* Fixed: each font and what took its place */
-.swaps { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dbox); }
-.swaps div { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.swaps .a { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.swaps svg { width: 14px; height: 14px; color: var(--faint); }
-.swaps .b { font-weight: 500; white-space: nowrap; }
+.swaps { display: flex; flex-direction: column; gap: 16px; padding: 12px; border-radius: 12px; background: var(--dbox); }
+.swaps div { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
+.swaps .a { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.swaps .to { display: inline-flex; justify-content: center; color: var(--faint); }
+.swaps svg { width: 14px; height: 14px; }
+.swaps .b { justify-self: end; text-align: right; font-weight: 500; color: var(--muted); overflow-wrap: anywhere; }
 /* Lists in a grey box: no lines, 8 between rows */
 .uses, .scale, .yourtype { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--dbox); }
 .uses div, .scale div, .yourtype div { display: flex; align-items: baseline; gap: 10px; }
@@ -303,6 +306,8 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 /* Tip card (Image v3): an info icon and a sentence */
 .fine { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 16px; border-radius: 16px; background: var(--card); font-size: 13px; line-height: 18px; color: var(--ddesc); }
 .fine svg { width: 16px; height: 16px; margin-top: 1px; }
+.fine.mid { align-items: center; }
+.fine.mid svg { margin-top: 0; }
 /* Two choices (Settings: Size unit) */
 .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 4px; border-radius: 12px; background: var(--dchip); }
 .seg button { height: 32px; border-radius: 9px; font-weight: 500; color: var(--ddesc); }
