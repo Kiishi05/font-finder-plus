@@ -472,7 +472,8 @@ try {
   const fr = await page.locator('#frame').boundingBox();
   await page.mouse.move(fr.x + 40, fr.y + 30, { steps: 4 });
   await page.waitForTimeout(200);
-  check('the hover card hides over a frame instead of staying stuck', (await ui('.card'))?.hidden === true);
+  const frameName = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return sr.querySelector('.card').hidden ? 'hidden' : sr.querySelector('.name').textContent; });
+  check('over a frame the card says it is a canvas or embedded page, not a picture', frameName === 'Canvas or embedded page', frameName);
   await page.evaluate(() => scrollTo(0, 0));
   // Dragging the dock moves it on this page only: every page starts with it in the middle.
   const grip = await page.evaluate(() => { const r = document.getElementById('ffp-root').shadowRoot.querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
@@ -817,9 +818,9 @@ try {
   await page.mouse.click(pb.x + 200, pb.y + 40);
   await page.waitForTimeout(300);
   const picCard = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return { name: sr.querySelector('.name').textContent, note: !sr.querySelector('.picnote').hidden }; });
-  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent !== 'Picture', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent.match(/^(Picture|Canvas)$/) === null, null, { timeout: 5000 }).catch(() => {});
   const picCard2 = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return { name: sr.querySelector('.name').textContent, note: !sr.querySelector('.picnote').hidden, button: !sr.querySelector('.identify').hidden }; });
-  check('hovering a picture with text offers to identify it', picCard2.name === 'Picture with text' && picCard2.note && picCard2.button, JSON.stringify(picCard2));
+  check('hovering a canvas with text says it is a canvas and offers to identify it', picCard2.name === 'Canvas with text' && picCard2.note && picCard2.button, JSON.stringify(picCard2));
   void picCard;
   // A picture with no text, under an empty layer (as on X): no Identify button.
   await page.mouse.click(pb.x + 200, pb.y + 40);
@@ -832,7 +833,7 @@ try {
   await page.locator('#pic').scrollIntoViewIfNeeded();
   const pb2 = await page.locator('#pic').boundingBox();
   await page.mouse.click(pb2.x + 200, pb2.y + 40);
-  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent === 'Picture with text', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent === 'Canvas with text', null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.identify').click());
   await panel.waitForSelector('.ipic canvas', { timeout: 15000 }).catch(() => {});
   check('Identify this picture opens it in the Image tab', (await panel.locator('.ipic canvas').count()) === 1);

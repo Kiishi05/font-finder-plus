@@ -19,7 +19,7 @@ interface Current {
   /** The font this element showed before a swap ("Try on page", "Make it free"). */
   swappedFrom?: string;
   /** Hovering a picture (SVG drawing, image, canvas): there is no font to read. */
-  picture?: { kind: 'svg' | 'image'; el: Element; text?: 'checking' | 'yes' | 'no' | 'unknown' };
+  picture?: { kind: 'svg' | 'image' | 'canvas' | 'frame'; el: Element; text?: 'checking' | 'yes' | 'no' | 'unknown' };
 }
 
 let root: ShadowRoot | null = null;
@@ -449,9 +449,12 @@ async function copyText(text: string) {
 
 /** A picture rather than text: an SVG drawing without real text, an image, a canvas or a video. */
 function pictureOf(el: Element): Current['picture'] | undefined {
+  // Drawn on a canvas, or another page shown inside this one: there is no text here to read.
+  if (el instanceof HTMLIFrameElement || el.tagName === 'FRAME' || el.tagName === 'EMBED' || el.tagName === 'OBJECT') return { kind: 'frame', el };
+  if (el instanceof HTMLCanvasElement) return { kind: 'canvas', el };
   const svg = el.closest('svg');
   if (svg && !svg.querySelector('text')) return { kind: 'svg', el: svg };
-  if (el instanceof HTMLImageElement || el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement || el instanceof HTMLPictureElement) return { kind: 'image', el };
+  if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLPictureElement) return { kind: 'image', el };
   // A box showing a background image and no text (common on social sites).
   // Not a whole page or canvas background, though: that is the page, not a picture on it.
   if (!(el.textContent ?? '').trim() && /url\(/.test(getComputedStyle(el).backgroundImage)) {
@@ -607,19 +610,33 @@ function renderCard() {
   $<HTMLElement>('.rows').hidden = !!pic;
   $<HTMLElement>('.chip').hidden = !!pic;
   const name = $<HTMLElement>('.name');
-  if (pic) {
-    const t = pic.text ?? 'unknown';
-    $<HTMLElement>('.picnote p').textContent =
-      t === 'checking' ? 'Checking this picture for text…'
-        : t === 'no' ? 'No text found in this picture, so there is no font here.'
-          : t === 'yes' ? 'The text here is part of a picture, so its font cannot be read from the page. Identify it to find the font.'
-            : 'This picture could not be checked for text. If it has text, right-click it and choose Identify the font in this image.';
-    $<HTMLElement>('.identify').hidden = t !== 'yes';
-    name.textContent = t === 'yes' ? 'Picture with text' : t === 'no' ? 'Picture, no text' : 'Picture';
+  if (pic?.kind === 'frame') {
+    $<HTMLElement>('.picnote p').textContent = 'This part is a canvas or another page shown inside this one, so its fonts can\'t be read from here. Identify it from a picture instead.';
+    $<HTMLElement>('.identify').hidden = false;
+    name.textContent = 'Canvas or embedded page';
     name.style.fontFamily = '"FFP Geist", system-ui';
     name.style.fontWeight = '600';
     name.style.fontStyle = 'normal';
-    $<HTMLElement>('.meta').textContent = pic.kind === 'svg' ? 'SVG drawing' : 'Image';
+    $<HTMLElement>('.meta').textContent = 'No text to read';
+    $<HTMLElement>('.fallback').hidden = true;
+    renderPinState();
+    return;
+  }
+  if (pic) {
+    const t = pic.text ?? 'unknown';
+    const cv = pic.kind === 'canvas';
+    $<HTMLElement>('.picnote p').textContent =
+      t === 'checking' ? `Checking this ${cv ? 'canvas' : 'picture'} for text…`
+        : t === 'no' ? `No text found in this ${cv ? 'canvas' : 'picture'}, so there is no font here.`
+          : t === 'yes' ? cv ? 'This text is drawn on a canvas, so its font can\'t be read from the page. Identify it to find the font.' : 'The text here is part of a picture, so its font cannot be read from the page. Identify it to find the font.'
+            : cv ? 'Fonts on a canvas can\'t be read from the page. If it has text, identify it from a picture.' : 'This picture could not be checked for text. If it has text, right-click it and choose Identify the font in this image.';
+    $<HTMLElement>('.identify').hidden = cv ? t === 'no' || t === 'checking' : t !== 'yes';
+    const word = cv ? 'Canvas' : 'Picture';
+    name.textContent = t === 'yes' ? `${word} with text` : t === 'no' ? `${word}, no text` : word;
+    name.style.fontFamily = '"FFP Geist", system-ui';
+    name.style.fontWeight = '600';
+    name.style.fontStyle = 'normal';
+    $<HTMLElement>('.meta').textContent = pic.kind === 'svg' ? 'SVG drawing' : cv ? 'Drawn on a canvas, not text' : 'Image';
     $<HTMLElement>('.fallback').hidden = true;
     renderPinState();
     return;
@@ -755,7 +772,7 @@ function show(el: Element) {
     return;
   }
   current = infoFor(el);
-  if (current.picture) checkPictureText(current.picture);
+  if (current.picture && current.picture.kind !== 'frame') checkPictureText(current.picture);
   saved = false;
   copiedRow = null;
   const card = $<HTMLElement>('.card');
@@ -794,8 +811,6 @@ function setPinned(on: boolean) {
 function targetAt(x: number, y: number): Element | null {
   const el = document.elementFromPoint(x, y);
   if (!el || isOurNode(el) || el === document.documentElement || el === document.body) return null;
-  // Another page shown inside this one: its text is not readable from here.
-  if (el instanceof HTMLIFrameElement || el.tagName === 'FRAME' || el.tagName === 'EMBED' || el.tagName === 'OBJECT') return null;
   if (hasOwnText(el) || pictureOf(el) || (el.textContent ?? '').trim()) return el;
   // An empty layer on top (sites often cover pictures with one): look underneath for a picture or text.
   for (const under of document.elementsFromPoint(x, y)) {
@@ -836,7 +851,12 @@ function clearCard() {
 function onOut(e: MouseEvent) {
   if (paused || pinned) return;
   const to = e.relatedTarget as Element | null;
-  if (!to || to instanceof HTMLIFrameElement || to.tagName === 'FRAME') clearCard();
+  if (!to) return clearCard();
+  // Into a frame: this page hears no more moves, so say now that it can't be read.
+  if (to instanceof HTMLIFrameElement || to.tagName === 'FRAME') {
+    lastMouse = { x: e.clientX, y: e.clientY };
+    show(to);
+  }
 }
 
 
