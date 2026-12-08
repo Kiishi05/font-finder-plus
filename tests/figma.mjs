@@ -283,7 +283,7 @@ await tell({ type: 'checked', status: checked.status });
 await page.click('#build');
 await tell({ type: 'error', msg: 'Cannot write to a read-only file', during: 'build' });
 await page.waitForSelector('#builderr');
-check('a failed build stays on the preview with the reason at the top and Try again', (await page.locator('[data-screen="preview"]').count()) === 1 && /Couldn't create the styles/.test(await mainText()) && /read-only/.test(await mainText()) && (await page.locator('#build').innerText()).trim() === 'Try again');
+check('a failed build stays on the preview with the reason at the top and Try again', (await page.locator('[data-screen="preview"]').count()) === 1 && /Couldn't create the styles/.test(await mainText()) && /view-only, so duplicate it to your drafts first/.test(await mainText()) && (await page.evaluate(() => Math.round(document.querySelector('#builderr span').getBoundingClientRect().height / 18))) <= 2 && (await page.locator('#build').innerText()).trim() === 'Try again');
 await shot('build-error');
 const redOnDark = await page.evaluate(() => { document.documentElement.classList.add('figma-dark'); const cs = getComputedStyle(document.querySelector('#builderr')); const v = [cs.color, cs.backgroundColor]; document.documentElement.classList.remove('figma-dark'); return v.join(' | '); });
 check('errors use the dark alert style (red text on an 8% white row)', redOnDark === 'rgb(255, 138, 128) | rgba(255, 255, 255, 0.08)', redOnDark);

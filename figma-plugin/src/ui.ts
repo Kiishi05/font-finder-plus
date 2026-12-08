@@ -270,7 +270,7 @@ function previewHtmlScreen() {
   const order = [...p.fonts].sort((a, b) => stylesOf(b).length - stylesOf(a).length);
   return {
     body: `${subTop('home', `<span>Page /</span><b>${esc(p.site.host)}</b>`)}
-    ${buildError ? `<div class="alert" role="alert" id="builderr">${icon(Alert02Icon, 16)}<span>Couldn't create the styles. ${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)} If you can only view this file, duplicate it to your drafts.</span></div>` : ''}
+    ${buildError ? `<div class="alert" role="alert" id="builderr">${icon(Alert02Icon, 16)}<span>${/read-only|view|permission/i.test(buildError) ? "Couldn't create the styles. This file is view-only, so duplicate it to your drafts first." : `Couldn't create the styles. ${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)}`}</span></div>` : ''}
     <section class="card"><div class="stline"><div class="t"><small>Captured page</small><b>${esc(p.site.host)}</b></div><span class="count">${plural(p.fonts.length, 'font')}</span></div>
       <div class="meter" role="img" aria-label="${status ? `${r.length} of ${p.fonts.length} fonts are in Figma` : 'Checking'}"><i style="transform:scaleX(${status ? r.length / Math.max(1, p.fonts.length) : 0})"></i></div>
       <p class="sub">${status ? `${r.length} of ${p.fonts.length} fonts are in Figma.${r.length < p.fonts.length ? ' Free look-alikes stand in for the rest.' : ''}` : 'Checking which fonts this Figma has…'}</p>
@@ -321,7 +321,7 @@ function standinsHtml() {
       return `<section class="card fg fcard"><div class="fg-t"><b title="${esc(f.name)}">${esc(f.name)}</b>${licBadge(f.licence.type)}</div>
         ${previewHtml(f)}
         <p class="meta">${kindWord(f)} · ${uses.length ? esc(list(uses, 3)) : 'No text style'}</p>
-        ${cur ? `<div class="fl"><b>Stands in</b>${ddField(`s:${f.key}`, cur, options, `Stand-in for ${f.name}`)}</div>` : `<div class="swaprow static"><span class="k">Stands in</span><span class="v">${options.length ? `A ${kindName(f)} font Figma has` : 'Inter'}</span></div>`}
+        ${cur ? `<div class="fl"><b>Stands in</b>${ddField(`s:${f.key}`, cur, options, `Stand-in for ${f.name}`)}</div>` : `<div class="swaprow static"><span class="k">Stands in</span><span class="v">${options.length ? `A ${kindName(f)} font` : 'Inter'}</span></div>`}
         <p class="meta">${esc(f.licence.name)}. ${esc(f.licence.short)} This is a summary, not legal advice.</p>
         ${f.getIt ? `<button class="btn full" data-url="${esc(f.getIt.url)}">Get it from ${esc(f.getIt.label)}${icon(ArrowUpRight01Icon, 15)}</button>` : ''}</section>`;
     }).join('')}`,
