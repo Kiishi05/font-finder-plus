@@ -16,6 +16,9 @@ fs.writeFileSync(path.join(dir, 'src/gen/google-names.json'), JSON.stringify(Obj
 await build({ entryPoints: [path.join(dir, 'src/code.ts')], outfile: path.join(out, 'code.js'), bundle: true, format: 'iife', target: 'es2017', minify: true, logLevel: 'warning' });
 const ui = await build({ entryPoints: [path.join(dir, 'src/ui.ts')], bundle: true, format: 'iife', target: 'es2017', minify: true, write: false, logLevel: 'warning' });
 const js = ui.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const html = fs.readFileSync(path.join(dir, 'src/ui.html'), 'utf8').replace('/*__UI_JS__*/', () => js);
+// Geist and Geist Mono (SIL Open Font License), inlined: the plugin window makes no network requests.
+const face = (family, file, range) => `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'public/fonts', file)).toString('base64')}) format('woff2'); font-weight: 100 900; font-display: block;${range ? ` unicode-range: ${range};` : ''} }`;
+const fonts = [face('FFP Geist', 'Geist.woff2'), face('FFP Geist Mono', 'GeistMono.woff2')].join('\n');
+const html = fs.readFileSync(path.join(dir, 'src/ui.html'), 'utf8').replace('/*__FONTS__*/', () => fonts).replace('/*__UI_JS__*/', () => js);
 fs.writeFileSync(path.join(out, 'ui.html'), html);
 console.log(`Built figma-plugin/dist (code.js ${(fs.statSync(path.join(out, 'code.js')).size / 1024).toFixed(1)} KB, ui.html ${(html.length / 1024).toFixed(1)} KB)`);

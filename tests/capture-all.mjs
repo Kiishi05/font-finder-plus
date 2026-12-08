@@ -1372,9 +1372,8 @@ if (want('Figma plugin')) {
       await tell({ type: 'checked', status: checked.status });
       await page.click('#build');
       await tell({ type: 'error', msg: 'Cannot write to a read-only file', during: 'build' });
-      await page.waitForSelector('.alert');
+      await page.waitForSelector('#builderr');
       await shotP(9, "Couldn't create the styles");
-      await page.click('.foot [data-go="preview"]').catch(() => {});
       await goHome();
     });
     await step2('Fix a captured page', async () => {

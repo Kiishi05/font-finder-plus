@@ -203,10 +203,10 @@ const between = async (a, b) => page.evaluate(([x, y]) => { const r1 = document.
 await tell({ type: 'init', saved: 2, standIns: { count: 2, styles: ['H1', 'Body'], fonts: ['Helvetica Neue LT Pro'] }, file: 'Northwind type', settings: { variables: true, specimen: true, naming: 'site' }, recent: ['ledgerly.example', 'northwind.example'], selection: { count: 0, name: '' } });
 await page.waitForSelector('#paste');
 const home = await mainText();
-check('Home: file bar, two doors, Fix row and a stand-in note', /This file Northwind type/.test(home) && /Bring a website's type in/.test(home) && /Paste from Font Finder Plus/.test(home) && /See your type on the web/.test(home) && /Fix a captured page/.test(home) && /2 text styles use a stand-in/.test(home) && (await page.locator('#recheck').count()) === 1 && (await page.locator('[data-go="settings"]').count()) === 1, home.slice(0, 200));
+check('Home: file bar, two doors, Fix row and a stand-in note', /This file Northwind type/i.test(home) && /Bring a website's type in/.test(home) && /Paste from Chrome/.test(home) && /See your type on the web/.test(home) && /Fix a captured page/.test(home) && /2 text styles use a stand-in/.test(home) && (await page.locator('#recheck').count()) === 1 && (await page.locator('[data-go="settings"]').count()) === 1, home.slice(0, 200));
 const headGap = await page.evaluate(() => { const h = document.querySelector('.ht h3'); const p = h.nextElementSibling; return Math.round(p.getBoundingClientRect().top - h.getBoundingClientRect().bottom); });
 const sizes = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('.card')).borderRadius, btn: document.querySelector('#recheck').getBoundingClientRect().height, sq: document.querySelector('.sqbtn').getBoundingClientRect().height }));
-check('cards have 18px corners, headings sit 6px from their text, buttons are 38px', sizes.card === '18px' && headGap === 6 && sizes.btn === 38 && sizes.sq === 38, `${sizes.card} gap ${headGap} btn ${sizes.btn} sq ${sizes.sq}`);
+check('cards have 16px corners, headings sit 4px from their text, buttons are 40px, the back button 42px', sizes.card === '16px' && headGap === 4 && sizes.btn === 40 && sizes.sq === 42, `${sizes.card} gap ${headGap} btn ${sizes.btn} sq ${sizes.sq}`);
 await shot('home');
 await page.click('#recheck');
 check('Check again asks the plugin', await waitSent((m) => m.type === 'recheck'));
@@ -230,7 +230,7 @@ await page.click('[data-go="home"]');
 // Bring a website in: a wrong paste, then the real one.
 await paste('hello');
 await page.waitForSelector('.alert');
-check('other pastes get a clear message', /That isn't from Font Finder Plus/.test(await mainText()) && /not from Font Finder Plus/.test(await page.textContent('#toast')));
+check('other pastes get a clear, short message', /Not from Font Finder Plus/.test(await mainText()) && /^Not from Font Finder Plus$/.test(await page.textContent('#toast')));
 await shot('paste-error', true);
 await page.click('#showmanual');
 check('Paste into a box is offered', (await page.locator('#manual').count()) === 1 && (await page.locator('#readbox').isDisabled()));
@@ -244,13 +244,13 @@ await tell({ type: 'checked', status: checked.status });
 await page.waitForFunction(() => /Not in Figma/.test(document.querySelector('#main').textContent));
 const hnCard = page.locator('.fcard', { hasText: 'Helvetica Neue LT Pro' });
 const frCard = page.locator('.fcard', { hasText: 'Fraunces' }).first();
-check('Preview groups the styles by font, installed or not', /By font/.test(await mainText()) && /Not in Figma/.test(await hnCard.textContent()) && /In Figma/.test(await frCard.textContent()) && (await frCard.locator('.uses div').count()) >= 1 && /Heading 1/.test(await frCard.textContent()));
+check('Preview groups the styles by font, installed or not', /By font/.test(await mainText()) && /Not in Figma/.test(await hnCard.textContent()) && /In Figma/.test(await frCard.textContent()) && /Heading 1/.test(await frCard.locator('.meta').textContent()));
 check('Preview shows the fonts drawn in the real font', (await page.locator('img.pv').count()) >= 2);
-check('Preview shows which stand-in is used', /Arimo stands in for now/.test(await hnCard.textContent()));
-check('licence badges: green only Free, amber only Paid', (await page.locator('.lic.free').first().textContent()) === 'Free' && /Paid/.test(await hnCard.locator('.lic').textContent()) && (await page.evaluate(() => getComputedStyle(document.querySelector('.lic.paid .dot')).backgroundColor)) === 'rgb(227, 155, 18)');
+check('Preview shows which stand-in is used', /Stands in\s*Arimo/.test(await hnCard.locator('.swaprow').textContent()));
+check('licence badges: green only Free, amber only Paid', (await page.locator('.lic.free').first().textContent()) === 'Free' && /Paid/.test(await hnCard.locator('.lic').textContent()) && (await page.evaluate(() => getComputedStyle(document.querySelector('.lic.paid .dot')).backgroundColor)) === 'rgb(199, 119, 0)');
 await shot('preview');
 await page.click('[data-go="system"]');
-check('Type system shows the scale', /Minor second · 1.067/.test(await mainText()) && (await page.locator('.scale div').count()) === payload.styles.length);
+check('Type system shows the scale', /Minor second/.test(await mainText()) && (await page.locator('.trows').first().locator('.trow').count()) === payload.styles.length);
 await shot('system');
 await page.click('[data-go="standins"]');
 const hnStand = page.locator('.fcard', { hasText: 'Helvetica Neue LT Pro' });
@@ -268,7 +268,7 @@ check('Create sends the payload, choices and settings', b && b.payload.fonts.len
 check('Create shows the progress screen', /Creating in Figma/.test(await mainText()));
 await tell({ type: 'progress', msg: 'Making text styles…' });
 await page.waitForTimeout(50);
-check('progress moves the steps on, 8px below the bar', (await page.locator('.plist li.done').count()) >= 2 && (await between('.bar', '.plist')) === 8 + 14);
+check('progress moves the steps on, 24px below the bar', (await page.locator('.plist li.done').count()) >= 2 && (await between('.bar', '.plist')) === 24);
 await shot('creating');
 await tell({ type: 'built', result: { styles: 7, variables: 12, page: 'p1', missing: ['Helvetica Neue LT Pro'] } });
 await page.waitForSelector('.donecard', { timeout: 5000 }).catch(() => {});
@@ -282,25 +282,19 @@ await paste(payloadText);
 await tell({ type: 'checked', status: checked.status });
 await page.click('#build');
 await tell({ type: 'error', msg: 'Cannot write to a read-only file', during: 'build' });
-await page.waitForSelector('.alert');
-check('a failed build shows an error with Try again', /Couldn't create the styles/.test(await mainText()) && /read-only/.test(await mainText()) && (await page.locator('#build').count()) === 1);
-const alertGap = await page.evaluate(() => {
-  const ai = document.querySelector('.alert .ai').getBoundingClientRect();
-  const b = document.querySelector('.alert .t b').getBoundingClientRect();
-  return Math.round(b.top - ai.top);
-});
-check('error icon is top-aligned with the first line', alertGap >= 0 && alertGap <= 6, `${alertGap}px`);
+await page.waitForSelector('#builderr');
+check('a failed build stays on the preview with the reason at the top and Try again', (await page.locator('[data-screen="preview"]').count()) === 1 && /Couldn't create the styles/.test(await mainText()) && /view-only, so duplicate it to your drafts first/.test(await mainText()) && (await page.evaluate(() => Math.round(document.querySelector('#builderr span').getBoundingClientRect().height / 18))) <= 2 && (await page.locator('#build').innerText()).trim() === 'Try again');
 await shot('build-error');
-const redOnDark = await page.evaluate(() => { document.documentElement.classList.add('figma-dark'); const c = getComputedStyle(document.querySelector('.alert .ai')).color; document.documentElement.classList.remove('figma-dark'); return c; });
-check('errors stay readable in dark mode', redOnDark === 'rgb(255, 138, 128)', redOnDark);
-await page.click('.foot [data-go="preview"]');
+const redOnDark = await page.evaluate(() => { document.documentElement.classList.add('figma-dark'); const cs = getComputedStyle(document.querySelector('#builderr')); const v = [cs.color, cs.backgroundColor]; document.documentElement.classList.remove('figma-dark'); return v.join(' | '); });
+check('errors use the dark alert style (red text on an 8% white row)', redOnDark === 'rgb(255, 138, 128) | rgba(255, 255, 255, 0.08)', redOnDark);
+
 await page.evaluate(() => document.querySelector('.topbar [data-go]').click());
 
 // See it on the web
 await page.click('[data-go="web-styles"]');
 check('See it on the web asks for the text styles', await waitSent((m) => m.type === 'web-styles'));
 await tell({ type: 'web-styles', styles: [], file: 'Northwind type' });
-check('no text styles: an empty state that leads to a paste', /No text styles in this file/.test(await mainText()) && (await page.locator('.foot [data-go="paste"]').count()) === 1);
+check('no text styles: an empty state that leads to a paste', /No text styles in this file/.test(await mainText()) && (await page.locator('.estate .eacts [data-go="paste"]').count()) === 1 && (await page.locator('.estate .esteps li').count()) === 3);
 await shot('web-empty');
 await tell({ type: 'web-styles', styles: ws.styles, file: 'Northwind type' });
 await page.waitForSelector('.srow');
@@ -313,7 +307,8 @@ const rowGeo = await page.evaluate(() => {
   const b = rows[0].querySelector('.si b').getBoundingClientRect();
   return { ckTop: Math.round(ck.top), bTop: Math.round(b.top), gap: Math.round(rows[1].querySelector('.si').getBoundingClientRect().top - rows[0].querySelector('.si').getBoundingClientRect().bottom), border: getComputedStyle(rows[1]).borderTopWidth };
 });
-check('checkboxes top-aligned, rows 30px apart without dividers', rowGeo.ckTop === rowGeo.bTop && rowGeo.gap === 30 && rowGeo.border === '0px', JSON.stringify(rowGeo));
+check('style rows sit in grey boxes 8px apart, without dividers', rowGeo.gap === 8 + 24 && rowGeo.border === '0px', JSON.stringify(rowGeo));
+check('the checkbox sits at the top of its row, level with the name', Math.abs(rowGeo.ckTop - rowGeo.bTop) <= 1, JSON.stringify(rowGeo));
 await shot('web-styles');
 // Caption is unticked; tick it (it gets a role), then set Heading 2 to Not used through its menu.
 await page.click('[data-use][aria-label="Use Caption"]');
@@ -326,7 +321,7 @@ check('picking Not used unticks the style', (await page.locator('[data-use][aria
 await page.locator('.srow', { hasText: 'Heading 2' }).locator('.rolebtn').click();
 await page.click('[data-role][data-value="h2"]');
 await page.click('#web-next');
-check('Pick a site: a 44px field and recent sites as chips', (await page.locator('.field').evaluate((e) => e.getBoundingClientRect().height)) === 44 && (await page.locator('.rchip').count()) === 2 && (await page.locator('#copy').isDisabled()));
+check('Pick a site: a 40px field and recent sites as chips', (await page.locator('.field').evaluate((e) => e.getBoundingClientRect().height)) === 40 && (await page.locator('.rchip').count()) === 2 && (await page.locator('#copy').isDisabled()));
 await page.fill('#site', 'ledgerly.example/pricing');
 check('a typed site enables Copy for Chrome', !(await page.locator('#copy').isDisabled()) && /Copy for Chrome/.test(await page.textContent('#copy')));
 await shot('web-site');
@@ -370,11 +365,11 @@ const fa = sent.find((m) => m.type === 'fix-apply');
 check('Fix sends the chosen replacements', fa?.map['Neue Haas Unica'] === alt && fa.map['JetBrains Mono'] === 'Geist Mono' && fa.link === false, JSON.stringify(fa));
 await tell({ type: 'fixed', result: fx });
 await page.waitForFunction(() => /Fixed/.test(document.querySelector('#main').textContent));
-check('Fixed says how many layers changed and how to undo', /Fixed 3 layers/.test(await mainText()) && /to undo/.test(await mainText()) && /Linked to text styles/.test(await mainText()));
+check('Fixed says how many layers changed and how to undo', /Fixed 3 layers/.test(await mainText()) && /To undo/.test(await mainText()) && /Linked/.test(await mainText()) && (await page.locator('.swaps > div').count()) === 2 && (await page.locator('.card [data-go="fix-select"]').count()) === 1);
 await shot('fixed');
 await tell({ type: 'fix-scanned', result: { ...sc, fonts: [], layers: 0 } });
 await page.waitForTimeout(50);
-check('Nothing to fix has its own empty state', /Nothing to fix/.test(await mainText()));
+check('Nothing to fix has its own empty state, with Select another frame inside it', /Nothing to fix/.test(await mainText()) && (await page.locator('.estate .eacts [data-go="fix-select"]').count()) === 1);
 await shot('fix-nothing');
 
 // The rules the design insists on.

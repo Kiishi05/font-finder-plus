@@ -9,24 +9,19 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
+  ArrowRight02Icon,
   ArrowUpRight01Icon,
-  BookOpen01Icon,
   ClipboardIcon,
   Copy01Icon,
-  CursorPointer02Icon,
   Delete02Icon,
-  FrameIcon,
   Globe02Icon,
   InformationCircleIcon,
-  Link01Icon,
-  MagicWand01Icon,
+  Loading03Icon,
   RefreshIcon,
   SecurityLockIcon,
   Settings02Icon,
-  TextFontIcon,
   Tick02Icon,
   Cancel01Icon,
-  VariableIcon,
 } from '@hugeicons/core-free-icons';
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
 import { buildWebPayload, normalizeSite, payloadName, roleWhenTicked, ROLES, type Role, type WebStyle } from './web';
@@ -42,14 +37,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const post = (msg: Record<string, unknown>) => parent.postMessage({ pluginMessage: msg }, '*');
 const isMac = /Mac/.test(navigator.platform);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const list = (xs: string[], max = 2) => (xs.length <= max ? xs.join(' and ') : `${xs.slice(0, max).join(', ')} and ${xs.length - max} more`);
+const list = (xs: string[], max = 2) => (xs.length <= 1 ? xs.join('') : xs.length <= max ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : `${xs.slice(0, max).join(', ')} and ${xs.length - max} more`);
 const num = (n: number) => String(Math.round(n * 10) / 10);
 const cssFamily = (...fams: (string | null | undefined)[]) => [...fams.filter(Boolean).map((f) => `'${String(f).replace(/['\\<>]/g, '')}'`), 'var(--ui)'].join(', ');
 
 type Status = Record<string, { real: string | null; standIns: Record<string, boolean> }>;
 type Screen =
   | 'home' | 'settings'
-  | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done' | 'build-error'
+  | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done'
   | 'fix-select' | 'fix' | 'fixed'
   | 'web-styles' | 'web-site' | 'web-copied';
 interface Built { styles: number; variables: number; page: string | null; missing: string[] }
@@ -111,24 +106,33 @@ const licBadge = (type: string | null | undefined) => {
   return `<span class="lic ${cls}"><span class="dot"></span>${label}</span>`;
 };
 const kbd = (k: string) => `<span class="kbds"><span class="kbd">${isMac ? '⌘' : 'Ctrl'}</span><span class="kbd">${k}</span></span>`;
-const fine = (ic: unknown, text: string) => `<p class="fine">${icon(ic, 14)}<span>${text}</span></p>`;
+const fine = (ic: unknown, text: string, cls = '') => `<p class="fine${cls ? ` ${cls}` : ''}">${icon(ic, 14)}<span>${text}</span></p>`;
 const privacy = fine(SecurityLockIcon, 'Nothing leaves your computer. This plugin makes no network requests.');
-const fileTop = () => `<div class="topbar"><div class="fileid"><small>This file</small><b>${esc(file || 'Untitled')}</b></div><button class="sqbtn" data-go="settings" aria-label="Settings">${icon(Settings02Icon)}</button></div>`;
+const fileTop = () => `<div class="topbar file"><div class="fileid"><small>This file</small><b>${esc(file || 'Untitled')}</b></div><button class="sqbtn" data-go="settings" aria-label="Settings">${icon(Settings02Icon)}</button></div>`;
 const subTop = (back: Screen | null, crumb: string, right = '') =>
-  `<div class="topbar"><button class="sqbtn white" ${back ? `data-go="${back}"` : 'disabled'} aria-label="Back">${icon(ArrowLeft01Icon)}</button><span class="crumb">${crumb}</span>${right}</div>`;
+  `<div class="topbar"><button class="sqbtn" ${back ? `data-go="${back}"` : 'disabled'} aria-label="Back">${icon(ArrowLeft01Icon)}</button><span class="crumb">${crumb}</span>${right || '<span aria-hidden="true"></span>'}</div>`;
+/** The drop area (Image v3 start): a plain icon, the words, then the keys. */
 const dropZone = (wait = false) =>
-  `<button class="drop${wait ? ' wait' : ''}" id="paste" aria-label="Paste from Font Finder Plus"><span class="ic">${icon(ClipboardIcon, 22)}</span><b>${wait ? 'Waiting for your paste' : 'Paste from Font Finder Plus'}</b><span>Press ${kbd('V')} anywhere in this window</span></button>`;
-const alertCard = (title: string, text: string, extra = '') =>
-  `<section class="card"><div class="alert" role="alert"><span class="ai">${icon(Alert02Icon)}</span><div class="t"><b>${title}</b><p>${text}</p>${extra}</div></div></section>`;
-const emptyCard = (ic: unknown, title: string, text: string) =>
-  `<section class="card"><div class="empty"><span class="ic">${icon(ic, 20)}</span><b>${title}</b><p>${text}</p></div></section>`;
+  `<button class="drop${wait ? ' wait' : ''}" id="paste" aria-label="Paste from Chrome"><span class="ic">${icon(ClipboardIcon, 16)}</span><span class="dt"><b>${wait ? 'Waiting for your paste' : 'Paste from Chrome'}</b><span>or press ${kbd('V')}</span></span></button>`;
+/** Numbered steps, one line each, under a small title (Library: How a board works). */
+const howTo = (title: string, items: string[]) =>
+  `<div class="howto"><p class="ltitle">${title}</p><ol class="esteps">${items.map((t, i) => `<li><span class="n">${i + 1}</span><span class="tx">${t}</span></li>`).join('')}</ol></div>`;
+/** The drawing used by every empty state (a page in a browser). */
+const sketch = `<div class="esk" aria-hidden="true"><div class="esk-top"><i></i><i></i><i></i><b></b></div><span class="esk-bar"></span><span class="esk-ln"></span><span class="esk-ln"></span><span class="esk-ln short"></span><div class="esk-tiles"><span></span><span></span></div></div>`;
+/** An empty state (Library: No boards yet; Page: No fonts on this page): drawing, words, buttons, then steps at the bottom. */
+function estate(o: { title: string; text: string; mark?: string; actions?: string; steps?: [string, string[]]; cls?: string; role?: string }) {
+  return `<div class="estate${o.steps ? ' haslist' : ''}${o.cls ? ` ${o.cls}` : ''}"${o.role ? ` role="${o.role}"` : ''}><div class="ehero">${o.mark ?? sketch}<div class="etext"><b>${o.title}</b><p>${o.text}</p></div>${o.actions ? `<div class="eacts">${o.actions}</div>` : ''}</div>${o.steps ? howTo(o.steps[0], o.steps[1]) : ''}</div>`;
+}
+const markTile = (ic: unknown, cls = '') => `<span class="emark${cls ? ` ${cls}` : ''}">${icon(ic, 18)}</span>`;
 const recheckBtn = () => `<button class="btn full" id="recheck"${checking ? ' disabled' : ''}>${icon(RefreshIcon, 16)}${checking ? 'Checking…' : 'Check again'}</button>`;
 const sw = (attr: string, on: boolean, label: string) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}></button>`;
+/** A setting row (Settings: Behaviour): the name, a line under it, the switch. */
+const optRow = (title: string, sub: string, sw2: string) => `<div class="opt"><span class="t"><b>${title}</b><span>${sub}</span></span>${sw2}</div>`;
 
 function previewHtml(f: FigmaFont) {
   if (f.preview?.kind === 'svg') return `<img class="pv" alt="${esc(f.name)} drawn in the font" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(f.preview.svg)}">`;
   if (f.preview?.kind === 'png') return `<img class="pv" alt="${esc(f.name)} drawn in the font" src="${esc(f.preview.data)}">`;
-  return `<span class="pv none">No preview: the font file could not be read.</span>`;
+  return `<span class="pv none" style="font-family:${esc(cssFamily(f.cssFamily))}">${esc(f.name)}</span>`;
 }
 
 const lookAlikes = (f: FigmaFont) => {
@@ -150,6 +154,7 @@ const stylesOf = (f: FigmaFont) => (payload ? payload.styles.filter((s) => s.fon
 const styleLabel = (s: FigmaStyle) => (s.label ?? s.name).replace(/\s*\(.*\)$/, '');
 const sizeText = (s: FigmaStyle) => `${num(s.size)}/${s.lineHeight ? num(s.lineHeight) : 'auto'}`;
 const kindName = (f: FigmaFont) => (f.classification === 'mono' ? 'monospace' : f.classification === 'serif' ? 'serif' : 'sans serif');
+const kindWord = (f: FigmaFont) => (f.classification === 'mono' ? 'Mono' : f.classification === 'serif' ? 'Serif' : f.classification === 'display' ? 'Display' : f.classification === 'script' ? 'Script' : 'Sans');
 
 /** A dropdown of fonts: stand-ins for a pasted font, or replacements in Fix. */
 function ddField(key: string, current: string, options: { family: string; score: number | null; has: boolean }[], label: string) {
@@ -157,7 +162,7 @@ function ddField(key: string, current: string, options: { family: string; score:
   const cur = options.find((o) => o.family === current);
   return `<div class="dd"><button class="ddbtn" data-dd="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(label)}: ${esc(current)}"><span>${esc(current)}</span>${cur?.score != null ? `<em>${cur.score}%</em>` : ''}<span class="chev">${icon(ArrowDown01Icon, 15)}</span></button>
     ${open ? `<ul class="menu" role="listbox" aria-label="${esc(label)}">${options
-      .map((o) => `<li role="option" tabindex="-1" aria-selected="${o.family === current}"${o.has ? '' : ' aria-disabled="true"'} data-pick="${esc(key)}" data-family="${esc(o.family)}"><span>${esc(o.family)}</span>${o.has ? '' : '<span class="ni">Not in Figma</span>'}${o.score != null ? `<em>${o.score}%</em>` : ''}${o.family === current ? icon(Tick02Icon, 15) : '<span class="sp"></span>'}</li>`)
+      .map((o) => `<li role="option" tabindex="-1" aria-selected="${o.family === current}"${o.has ? '' : ' aria-disabled="true"'} data-pick="${esc(key)}" data-family="${esc(o.family)}"><span>${esc(o.family)}</span>${o.has ? (o.score != null ? `<em>${o.score}%</em>` : '') : '<span class="ni">Not in Figma</span>'}${o.family === current ? icon(Tick02Icon, 15) : '<span class="sp"></span>'}</li>`)
       .join('')}</ul>` : ''}</div>`;
 }
 
@@ -168,7 +173,7 @@ function standInCard() {
   const fonts = list(standIns.fonts);
   const n = standIns.count;
   const text = stillMissing
-    ? `${esc(fonts)} ${standIns.fonts.length === 1 ? 'is' : 'are'} still not installed. Install ${standIns.fonts.length === 1 ? 'it' : 'them'} on this computer, restart Figma, then check again.`
+    ? `${esc(fonts)} ${standIns.fonts.length === 1 ? 'is' : 'are'} still not installed. Install ${standIns.fonts.length === 1 ? 'it' : 'them'}, restart Figma, then check again.`
     : `Installed ${esc(fonts)}? Check again swaps ${standIns.fonts.length === 1 ? 'it' : 'them'} into ${n === 1 ? `the ${esc(standIns.styles[0])} style` : `${n} text styles`}.`;
   return `<section class="card" id="standin-note"><div class="ht"><h3>${plural(n, 'text style')} ${n === 1 ? 'uses' : 'use'} a stand-in</h3><p>${text}</p></div>${recheckBtn()}</section>`;
 }
@@ -178,7 +183,7 @@ function homeHtml() {
     body: `${fileTop()}
     <section class="card"><div class="ht"><h3>Bring a website's type in</h3><p>Text styles, variables and a style guide from any site you check in Chrome.</p></div>${dropZone()}</section>
     <section class="card"><div class="ht"><h3>See your type on the web</h3><p>Try this file's text styles on any website. Nothing changes for anyone else.</p></div><button class="btn full" data-go="web-styles">${icon(Globe02Icon, 16)}Choose text styles</button></section>
-    <button class="rowlink" data-go="fix-select"><span class="smic">${icon(MagicWand01Icon)}</span><span class="t"><b>Fix a captured page</b><span>Swap fonts Figma is missing in a frame</span></span>${icon(ArrowRight01Icon)}</button>
+    <button class="rowlink" data-go="fix-select"><span class="t"><b>Fix a captured page</b><span>Swap fonts Figma is missing in a frame</span></span>${icon(ArrowRight01Icon)}</button>
     ${standInCard()}
     ${privacy}`,
   };
@@ -188,15 +193,18 @@ function settingsHtml() {
   const host = payload?.site.host ?? 'example.com';
   return {
     body: `${subTop('home', '<b>Settings</b>')}
-    <section class="card"><h3>When creating</h3><div class="opts">
-      <div class="opt"><span class="t"><b>Variables</b><span>${settings.variables ? 'On' : 'Off'} by default</span></span>${sw('data-def="variables"', settings.variables, 'Variables on by default')}</div>
-      <div class="opt"><span class="t"><b>Style guide page</b><span>${settings.specimen ? 'On' : 'Off'} by default</span></span>${sw('data-def="specimen"', settings.specimen, 'Style guide page on by default')}</div></div></section>
-    <section class="card"><div class="ht"><h3>Name text styles</h3><p>Like <b>${settings.naming === 'site' ? `${esc(host)}/Headings/H1` : 'Headings/Heading 1'}</b></p></div>
+    <div class="label"><h2>When creating</h2></div>
+    <section class="card rows">
+      ${optRow('Variables', `${settings.variables ? 'On' : 'Off'} by default`, sw('data-def="variables"', settings.variables, 'Variables on by default'))}
+      ${optRow('Style guide page', `${settings.specimen ? 'On' : 'Off'} by default`, sw('data-def="specimen"', settings.specimen, 'Style guide page on by default'))}</section>
+    <div class="label"><h2>Name text styles</h2></div>
+    <section class="card"><div class="ht"><p>Like <b>${settings.naming === 'site' ? `${esc(host)}/Headings/H1` : 'Headings/Heading 1'}</b></p></div>
       <div class="seg" role="group" aria-label="Name text styles"><button data-naming="site" aria-pressed="${settings.naming === 'site'}">By site and tag</button><button data-naming="role" aria-pressed="${settings.naming === 'role'}">By role</button></div></section>
-    <section class="card"><div class="ht"><h3>Recent websites</h3><p>Used by See it on the web.</p></div>
+    <div class="label"><h2>Recent websites</h2></div>
+    <section class="card"><div class="ht"><p>Used by See it on the web.</p></div>
       ${recent.length
         ? `<div class="sitelist">${recent.map((h) => `<div><span>${esc(h)}</span><button class="ib" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Delete02Icon, 15)}</button></div>`).join('')}</div>
-      <button class="linkb redlink" id="clear-sites">Clear all</button>`
+      <button class="linkb redlink" id="clear-sites">${icon(Delete02Icon, 16)}Delete all</button>`
         : '<p class="sub">None yet.</p>'}</section>
     ${privacy}`,
   };
@@ -207,32 +215,36 @@ function settingsHtml() {
 function pasteHtml() {
   return {
     body: `${subTop('home', '<b>Bring a website in</b>')}
-    ${pasteError ? alertCard("That isn't from Font Finder Plus", 'In Chrome, press Copy for Figma first, then paste here again.') : ''}
-    <section class="card">${dropZone(true)}
-      <ol class="steps"><li><span class="n">1</span><span>In Chrome, click Font Finder Plus on any site</span></li><li><span class="n">2</span><span>Press <b>Copy for Figma</b> on the Page or System tab</span></li><li><span class="n">3</span><span>Come back here and press ${kbd('V')}</span></li></ol>
-    </section>
-    <button class="linkb" data-go="pastebox" id="showmanual">Paste into a box instead</button>`,
+    <section class="card pastecard">
+      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Font Finder Plus. Press Copy for Figma in Chrome first.</span></div>` : ''}
+      <div class="ht"><h3>Paste a website's type</h3><p>Copy it in Chrome, then paste it here.</p></div>
+      ${dropZone(true)}
+      ${howTo('How it works', ['In Chrome, open Font Finder Plus', 'Press Copy for Figma', `Come back and press ${kbd('V')}`])}
+      <button class="btn full" data-go="pastebox" id="showmanual">Paste into a box instead</button>
+    </section>`,
   };
 }
 
 function pasteBoxHtml() {
   return {
     body: `${subTop('paste', '<b>Bring a website in</b>')}
-    ${pasteError ? alertCard("That isn't from Font Finder Plus", 'In Chrome, press Copy for Figma first, then paste it here.') : ''}
-    <section class="card"><div class="ht"><h3>Paste into this box</h3><p>For when ${kbd('V')} doesn't reach the window.</p></div>
-      <textarea class="field" id="manual" placeholder="Paste here" aria-label="Paste here">${esc(pasteText)}</textarea></section>`,
-    foot: `<button class="btn pri wide" id="readbox"${pasteText.trim() ? '' : ' disabled'}>Read it</button>`,
+    <section class="card">
+      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Font Finder Plus. Press Copy for Figma in Chrome first.</span></div>` : ''}
+      <div class="ht"><h3>Paste into a box</h3><p>For when ${kbd('V')} doesn't reach this window.</p></div>
+      <textarea class="field" id="manual" placeholder="Paste here" aria-label="Paste here">${esc(pasteText)}</textarea>
+      <button class="btn pri full" id="readbox"${pasteText.trim() ? '' : ' disabled'}>Read it</button>
+    </section>`,
   };
 }
 
-function fontGroup(f: FigmaFont) {
+function fontGroup(f: FigmaFont, i: number) {
   const st = status?.[f.key];
-  const uses = stylesOf(f);
+  const uses = stylesOf(f).map(styleLabel);
   const stand = st && !st.real ? currentStandIn(f) : null;
-  return `<section class="card fg fcard" data-font="${esc(f.key)}"><div class="fg-t"><b title="${esc(f.name)}">${esc(f.name)}</b>${licBadge(f.licence.type)}<span class="grow"></span><span class="state">${!st ? 'Checking' : st.real ? 'In Figma' : 'Not in Figma'}</span></div>
+  return `<section class="card fg fcard" data-font="${esc(f.key)}"><div class="fg-t"><span class="idx">${String(i + 1).padStart(2, '0')}</span><b title="${esc(f.name)}">${esc(f.name)}</b>${licBadge(f.licence.type)}<span class="grow"></span><span class="state">${!st ? 'Checking' : st.real ? 'In Figma' : 'Not in Figma'}</span></div>
     ${previewHtml(f)}
-    ${uses.length ? `<div class="uses">${uses.map((s) => `<div><span>${esc(styleLabel(s))}</span><em>${sizeText(s)}</em></div>`).join('')}</div>` : '<p class="sub">Not used by a text style on this page.</p>'}
-    ${st && !st.real ? `<div class="standin"><span class="t">${stand ? `<b>${esc(stand)}</b> stands in for now` : `A ${kindName(f)} font Figma has stands in for now`}</span><button class="btn sm" data-go="standins">Change</button></div>` : ''}
+    <p class="meta">${kindWord(f)} · ${uses.length ? esc(list(uses, 3)) : 'No text style'}</p>
+    ${st && !st.real ? `<button class="swaprow" data-go="standins"><span class="k">Stands in</span><span class="v">${esc(stand ?? `A ${kindName(f)} font`)}</span>${icon(ArrowRight01Icon, 16)}</button>` : ''}
   </section>`;
 }
 
@@ -243,28 +255,27 @@ function stepCounts() {
 
 const createCard = () => {
   const p = payload!;
-  const rows: [keyof typeof opts, unknown, string, string][] = [
-    ['styles', TextFontIcon, 'Text styles', `${plural(p.styles.length, 'style')}, named ${settings.naming === 'site' ? 'like the site' : 'by role'}`],
-    ['variables', VariableIcon, 'Variables', 'Sizes and line heights, linked to the styles'],
-    ['specimen', BookOpen01Icon, 'Style guide page', 'Every font, its licence and where to get it'],
+  const rows: [keyof typeof opts, string, string][] = [
+    ['styles', 'Text styles', `${plural(p.styles.length, 'style')}, named ${settings.naming === 'site' ? 'like the site' : 'by role'}`],
+    ['variables', 'Variables', 'Sizes and line heights, linked to the styles'],
+    ['specimen', 'Style guide page', 'Every font, its licence and where to get it'],
   ];
-  return `<section class="card"><h3>Create</h3><div class="opts">${rows
-    .map(([k, ic, t, s]) => `<div class="opt"><span class="smic">${icon(ic)}</span><span class="t"><b>${t}</b><span>${s}</span></span>${sw(`data-opt="${k}"`, opts[k], t)}</div>`)
-    .join('')}</div></section>`;
+  return `<div class="label"><h2>Create</h2></div><section class="card rows">${rows.map(([k, t, s]) => optRow(t, s, sw(`data-opt="${k}"`, opts[k], t))).join('')}</section>`;
 };
-const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>Create in Figma</button>`;
+const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>${buildError ? 'Try again' : 'Create in Figma'}</button>`;
 
 function previewHtmlScreen() {
   const p = payload!;
   const r = ready();
   const order = [...p.fonts].sort((a, b) => stylesOf(b).length - stylesOf(a).length);
   return {
-    body: `${subTop('home', `Page / <b>${esc(p.site.host)}</b>`)}
+    body: `${subTop('home', `<span>Page /</span><b>${esc(p.site.host)}</b>`)}
+    ${buildError ? `<div class="alert" role="alert" id="builderr">${icon(Alert02Icon, 16)}<span>${/read-only|view|permission/i.test(buildError) ? "Couldn't create the styles. This file is view-only, so duplicate it to your drafts first." : `Couldn't create the styles. ${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)}`}</span></div>` : ''}
     <section class="card"><div class="stline"><div class="t"><small>Captured page</small><b>${esc(p.site.host)}</b></div><span class="count">${plural(p.fonts.length, 'font')}</span></div>
       <div class="meter" role="img" aria-label="${status ? `${r.length} of ${p.fonts.length} fonts are in Figma` : 'Checking'}"><i style="transform:scaleX(${status ? r.length / Math.max(1, p.fonts.length) : 0})"></i></div>
       <p class="sub">${status ? `${r.length} of ${p.fonts.length} fonts are in Figma.${r.length < p.fonts.length ? ' Free look-alikes stand in for the rest.' : ''}` : 'Checking which fonts this Figma has…'}</p>
-      ${p.scale ? `<button class="btn sm start" data-go="system">See the type system</button>` : ''}</section>
-    <div class="label"><b>By font</b><span class="count">${plural(p.styles.length, 'style')}</span></div>
+      ${p.scale ? `<button class="btn full" data-go="system">See the type system</button>` : ''}</section>
+    <div class="label"><h2>By font</h2><span class="count">${plural(p.fonts.length, 'font')}</span></div>
     <div class="fonts">${order.map(fontGroup).join('')}</div>
     ${createCard()}`,
     foot: createFoot(),
@@ -276,18 +287,21 @@ function systemHtml() {
   const byKey = new Map(p.fonts.map((f) => [f.key, f]));
   const sorted = [...p.styles].sort((a, b) => b.size - a.size);
   const m = missing();
+  const MAXPX = 24;
   return {
-    body: `${subTop('preview', `System / <b>${esc(p.site.host)}</b>`)}
-    <section class="card"><div class="stline"><div class="t"><small>Type system</small><b>${p.scale ? `${esc(p.scale.name)} · ${p.scale.ratio}` : 'Sizes'}</b></div><span class="count">${plural(sorted.length, 'step')}</span></div>
-      <div class="scale">${sorted.map((s) => {
+    body: `${subTop('preview', `<span>System /</span><b>${esc(p.site.host)}</b>`)}
+    <div class="label"><h2>Type scale</h2><span class="count">${plural(sorted.length, 'size')}</span></div>
+    <section class="card">
+      <div class="trows">${sorted.map((s) => {
         const f = byKey.get(s.fontKey);
         const fam = f ? cssFamily(status?.[f.key]?.real ?? f.cssFamily, currentStandIn(f)) : cssFamily();
-        return `<div><span class="s" style="font-family:${esc(fam)};font-weight:${esc(s.weight)};font-size:${Math.min(s.size, 30)}px">${esc(styleLabel(s))}</span><em>${num(s.size)}</em></div>`;
+        return `<div class="trow"><span class="s" style="font-family:${esc(fam)};font-weight:${esc(s.weight)};font-size:${Math.min(s.size, MAXPX)}px">${esc(styleLabel(s))}</span><em>${num(s.size)}px</em></div>`;
       }).join('')}</div>
-      ${sorted.some((s) => s.size > 30) ? '<p class="sub">Sizes over 30 are drawn smaller here.</p>' : ''}</section>
-    <section class="card"><div class="ht"><h3>Fonts</h3><p>${status ? (m.length ? `${plural(m.length, 'font')} ${m.length === 1 ? "isn't" : "aren't"} in Figma. Free look-alikes stand in.` : 'Every font is in Figma.') : 'Checking which fonts this Figma has…'}</p></div>
-      <div class="uses">${p.fonts.map((f) => `<div><span>${esc(f.name)}</span><em>${!status ? '…' : status[f.key]?.real ? 'In Figma' : esc(currentStandIn(f) ?? 'Stand-in')}</em></div>`).join('')}</div>
-      ${m.length ? '<button class="btn sm start" data-go="standins">Change stand-ins</button>' : ''}</section>
+      <p class="sub">${p.scale ? `${esc(p.scale.name)}: each step is ${p.scale.ratio}× the one before.` : 'The sizes this page uses.'}${sorted.some((s) => s.size > MAXPX) ? ` Sizes over ${MAXPX} are drawn smaller here.` : ''}</p></section>
+    <div class="label"><h2>Fonts</h2><span class="count">${plural(p.fonts.length, 'font')}</span></div>
+    <section class="card"><p class="sub">${status ? (m.length ? `${plural(m.length, 'font')} ${m.length === 1 ? "isn't" : "aren't"} in Figma. Free look-alikes stand in.` : 'Every font is in Figma.') : 'Checking which fonts this Figma has…'}</p>
+      <div class="trows">${p.fonts.map((f) => `<div class="trow"><span>${esc(f.name)}</span><em>${!status ? '…' : status[f.key]?.real ? 'In Figma' : esc(currentStandIn(f) ?? 'Stand-in')}</em></div>`).join('')}</div>
+      ${m.length ? '<button class="btn full" data-go="standins">Change stand-ins</button>' : ''}</section>
     ${createCard()}`,
     foot: createFoot(),
   };
@@ -298,17 +312,18 @@ function standinsHtml() {
   return {
     body: `${subTop('preview', '<b>Stand-ins</b>')}
     <section class="card"><div class="ht"><h3>${m.length ? `${plural(m.length, 'font')} ${m.length === 1 ? "isn't" : "aren't"} in Figma` : 'Every font is in Figma'}</h3><p>A free look-alike stands in until you install the real one. Check again swaps it in later.</p></div></section>
+    ${m.length ? `<div class="label"><h2>Not in Figma</h2><span class="count">${plural(m.length, 'font')}</span></div>` : ''}
     ${m.map((f) => {
       const st = status![f.key];
       const options = lookAlikes(f).map((o) => ({ family: o.family, score: o.score, has: !!st.standIns[o.family] }));
       const cur = currentStandIn(f);
       const uses = stylesOf(f).map(styleLabel);
       return `<section class="card fg fcard"><div class="fg-t"><b title="${esc(f.name)}">${esc(f.name)}</b>${licBadge(f.licence.type)}</div>
-        ${uses.length ? `<p class="sub">${esc(uses.join(', '))}</p>` : ''}
-        ${cur ? ddField(`s:${f.key}`, cur, options, `Stand-in for ${f.name}`) : `<p class="sub">${options.length ? `Its free look-alikes (${esc(options.slice(0, 3).map((o) => o.family).join(', '))}) are not in this Figma. A similar ${kindName(f)} font Figma has will stand in.` : 'No free look-alike found. Inter will stand in.'}</p>`}
         ${previewHtml(f)}
-        <p class="sub">${esc(f.licence.name)}. ${esc(f.licence.short)} This is a summary, not legal advice.</p>
-        ${f.getIt ? `<button class="btn sm start" data-url="${esc(f.getIt.url)}">Get it from ${esc(f.getIt.label)}${icon(ArrowUpRight01Icon, 15)}</button>` : ''}</section>`;
+        <p class="meta">${kindWord(f)} · ${uses.length ? esc(list(uses, 3)) : 'No text style'}</p>
+        ${cur ? `<div class="fl"><b>Stands in</b>${ddField(`s:${f.key}`, cur, options, `Stand-in for ${f.name}`)}</div>` : `<div class="swaprow static"><span class="k">Stands in</span><span class="v">${options.length ? `A ${kindName(f)} font` : 'Inter'}</span></div>`}
+        <p class="meta">${esc(f.licence.name)}. ${esc(f.licence.short)} This is a summary, not legal advice.</p>
+        ${f.getIt ? `<button class="btn full" data-url="${esc(f.getIt.url)}">Get it from ${esc(f.getIt.label)}${icon(ArrowUpRight01Icon, 15)}</button>` : ''}</section>`;
     }).join('')}`,
     foot: `<button class="btn pri wide" data-go="preview">Done</button>`,
   };
@@ -317,11 +332,11 @@ function standinsHtml() {
 function creatingHtml() {
   const p = Math.min(stepNow, steps.length);
   return {
-    body: `${subTop(null, `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
+    body: `${subTop(null, `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     <section class="card" aria-busy="true"><div class="ht"><h3>Creating in Figma</h3><p>Keep this window open. It takes a few seconds.</p></div>
       <div class="bar"><i style="transform:scaleX(${steps.length ? (p + (p < steps.length ? 0.5 : 0)) / steps.length : 0})"></i></div>
       <ul class="plist" role="status">${steps
-        .map((s, i) => `<li class="${i < p ? 'done' : i === p ? 'now' : ''}"><span class="pi">${i < p ? icon(Tick02Icon, 14) : i === p ? '<span class="spin"></span>' : '<i></i>'}</span>${esc(s.label)}<em>${esc(s.n)}</em></li>`)
+        .map((s, i) => `<li class="${i < p ? 'done' : i === p ? 'now' : ''}"><span class="pi">${icon(i < p ? Tick02Icon : Loading03Icon, i < p ? 10 : 14)}</span>${esc(s.label)}<em>${esc(s.n)}</em></li>`)
         .join('')}</ul></section>`,
   };
 }
@@ -330,35 +345,28 @@ function doneHtml() {
   const r = built!;
   const m = r.missing;
   return {
-    body: `${subTop('home', `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
+    body: `${subTop('home', `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${r.styles ? `${plural(r.styles, 'text style')} ${r.styles === 1 ? 'is' : 'are'} in this file` : 'Done'}</h3><p>${r.page ? 'The style guide shows each one with its font, licence and where to get it.' : 'Everything is in this file.'}</p></div>
       <div class="tiles"><div><b>${r.styles}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${r.variables}</b><span>${r.variables === 1 ? 'Variable' : 'Variables'}</span></div><div><b>${r.page ? 1 : 0}</b><span>Page</span></div></div></section>
     ${m.length ? `<section class="card"><div class="ht"><h3>${plural(m.length, 'font')} ${m.length === 1 ? 'uses a stand-in' : 'use stand-ins'}</h3><p>Install ${esc(list(m))}, then check again. Every layer using those styles updates.</p></div>${recheckBtn()}</section>` : ''}
-    <button class="rowlink" data-go="web-styles"><span class="smic">${icon(Globe02Icon)}</span><span class="t"><b>See these styles on the web</b><span>Try them on any website in Chrome</span></span>${icon(ArrowRight01Icon)}</button>`,
-    foot: `${r.page ? '<button class="btn pri wide" id="gotopage">Go to the style guide</button>' : ''}<button class="linkb" id="again">Bring another site in</button>`,
-  };
-}
-
-function buildErrorHtml() {
-  return {
-    body: `${subTop('preview', `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
-    ${alertCard("Couldn't create the styles", `${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)} If you can only view this file, duplicate it to your drafts or ask the owner for edit access.`)}
-    ${fine(InformationCircleIcon, 'Your choices are kept.')}`,
-    foot: `<button class="btn pri wide" id="build">Try again</button><button class="linkb" data-go="preview">Back to preview</button>`,
+    <button class="rowlink" data-go="web-styles"><span class="t"><b>See these styles on the web</b><span>Try them on any website in Chrome</span></span>${icon(ArrowRight01Icon)}</button>`,
+    foot: `${r.page ? '<button class="btn pri wide" id="gotopage">Go to the style guide</button>' : ''}<button class="btn sec wide" id="again">Bring another site in</button>`,
   };
 }
 
 // ------------------------------------------------------------- fix a captured page
 
 const frameCard = (sub: string, name: string) =>
-  `<section class="card"><div class="stline"><span class="smic">${icon(FrameIcon)}</span><div class="t"><small>${sub}</small><b>${esc(name)}</b></div></div></section>`;
+  `<section class="card"><div class="stline"><div class="t"><small>${sub}</small><b>${esc(name)}</b></div></div></section>`;
+const FIX_STEPS: [string, string[]] = ['How it works', ['Select a captured frame on the canvas', 'Press Find missing fonts', 'Pick a font Figma has for each']];
 
 function fixSelectHtml() {
   const has = selection.count > 0;
   return {
     body: `${subTop('home', '<b>Fix a captured page</b>')}
-    ${has ? frameCard('Selected', selection.name) : emptyCard(CursorPointer02Icon, 'Select a captured frame', "Pick a frame you brought in from the web. We'll find the fonts Figma is missing.")}
-    ${fine(InformationCircleIcon, 'Works with any text layers, including pages captured with other plugins.')}`,
+    ${has
+      ? `${frameCard('Selected', selection.name)}${fine(InformationCircleIcon, 'Works with any text layers, including pages captured with other plugins.')}`
+      : estate({ title: 'Select a captured frame', text: "Pick a frame you brought in from the web.<br>We'll find the fonts Figma is missing.", steps: FIX_STEPS })}`,
     foot: `<button class="btn pri wide" id="fixscan"${has && !scanning ? '' : ' disabled'}>${scanning ? 'Looking…' : 'Find missing fonts'}</button>`,
   };
 }
@@ -368,31 +376,32 @@ function fixHtml() {
   const card = frameCard(`Selected · ${plural(s.texts, 'text layer')}`, s.name);
   if (!s.fonts.length) {
     return {
-      body: `${subTop('fix-select', '<b>Fix a captured page</b>')}${card}${emptyCard(Tick02Icon, s.texts ? 'Nothing to fix' : 'No text here', s.texts ? 'Every font in this selection is already in Figma.' : 'The selection has no text layers.')}`,
-      foot: `<button class="btn wide" data-go="fix-select">Select another frame</button>`,
+      body: `${subTop('fix-select', '<b>Fix a captured page</b>')}${card}
+      ${estate({ title: s.texts ? 'Nothing to fix' : 'No text here', text: s.texts ? 'Every font in this frame is already in Figma.<br>Select another frame to check it.' : 'This selection has no text layers.', actions: '<button class="btn" data-go="fix-select">Select another frame</button>' })}`,
     };
   }
   const can = s.fonts.filter((f) => fixTo.get(f.family));
   return {
     body: `${subTop('fix-select', '<b>Fix a captured page</b>')}${card}
-    <div class="label"><b>Missing fonts</b><span class="count">${s.fonts.length}</span></div>
+    <div class="label"><h2>Missing fonts</h2><span class="count">${plural(s.fonts.length, 'font')}</span></div>
     ${s.fonts.map((f) => `<section class="card fg"><div class="fg-t"><b title="${esc(f.family)}">${esc(f.family)}</b>${licBadge(f.licence)}<span class="grow"></span><span class="state">${plural(f.layers, 'layer')}</span></div>
-      <p class="sub">${esc(f.styles.join(', '))}</p>
+      <p class="meta">${esc(f.styles.join(', '))}</p>
       ${f.candidates.length ? ddField(`f:${f.family}`, fixTo.get(f.family)!, f.candidates.map((c) => ({ ...c, has: true })), `Replacement for ${f.family}`) : '<p class="sub">No font in this Figma to swap in.</p>'}</section>`).join('')}
-    <section class="card"><div class="opt"><span class="smic">${icon(Link01Icon)}</span><span class="t"><b>Link to text styles</b><span>Use this file's Font Finder Plus styles where font and size match</span></span>${sw('id="link"', link, 'Link to text styles')}</div></section>`,
+    <section class="card rows">${optRow('Link to text styles', "Use this file's Font Finder Plus styles where font and size match", sw('id="link"', link, 'Link to text styles'))}</section>`,
     foot: `<button class="btn pri wide" id="fixapply"${can.length ? '' : ' disabled'}>Fix ${plural(s.layers, 'layer')}</button>`,
   };
 }
 
 function fixedHtml() {
   const r = fixResult!;
-  const rows = Object.entries(r.map).map(([from, to]) => `<div><span>${esc(from)}</span><em>${esc(to)}</em></div>`);
-  if (r.linked) rows.push(`<div><span>Linked to text styles</span><em>${r.linked}</em></div>`);
+  const pairs = Object.entries(r.map);
   return {
     body: `${subTop('fix-select', '<b>Fix a captured page</b>')}
-    <section class="card"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>Fixed ${plural(r.layers, 'layer')}</h3><p>${r.failed.length ? `${esc(list(r.failed))} could not be loaded, so some layers still miss a font.` : 'Every layer in the selection now shows a font Figma has.'} Press ${kbd('Z')} to undo.</p></div>
-      <div class="uses">${rows.join('')}</div></section>`,
-    foot: `<button class="btn wide" data-go="fix-select">Fix another frame</button>`,
+    <section class="card"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>Fixed ${plural(r.layers, 'layer')}</h3><p>${r.failed.length ? `${esc(list(r.failed))} could not be loaded, so some layers still miss a font.` : 'Every layer in the selection now shows a font Figma has.'}</p></div>
+      <div class="tiles"><div><b>${r.layers}</b><span>${r.layers === 1 ? 'Layer' : 'Layers'}</span></div><div><b>${pairs.length}</b><span>${pairs.length === 1 ? 'Font swapped' : 'Fonts swapped'}</span></div><div><b>${r.linked}</b><span>Linked</span></div></div>
+      <div class="swaps">${pairs.map(([from, to]) => `<div><span class="a">${esc(from)}</span><span class="to" role="img" aria-label="to">${icon(ArrowRight02Icon, 14)}</span><span class="b">${esc(to)}</span></div>`).join('')}</div>
+      <button class="btn full" data-go="fix-select">Fix another frame</button></section>
+    ${fine(InformationCircleIcon, `To undo, press ${kbd('Z')}`, 'mid')}`,
   };
 }
 
@@ -423,8 +432,8 @@ function webStylesHtml() {
   if (!webStyles) return { body: `${top}<section class="card"><p class="sub">Reading this file's text styles…</p></section>` };
   if (!webStyles.length) {
     return {
-      body: `${subTop('home', '<b>See it on the web</b>')}${emptyCard(TextFontIcon, 'No text styles in this file', "Bring a website's type in first, or make text styles in Figma.")}`,
-      foot: `<button class="btn pri wide" data-go="paste">${icon(ClipboardIcon, 16)}Paste from Font Finder Plus</button>`,
+      body: `${subTop('home', '<b>See it on the web</b>')}
+      ${estate({ title: 'No text styles in this file', text: "Bring a website's type in first,<br>or make text styles in Figma.", actions: '<button class="btn pri" data-go="paste">Paste from Chrome</button>', steps: ['How it works', ['Make or bring in text styles', 'Give each style a role', 'Copy it and paste it in Chrome']] })}`,
     };
   }
   return {
@@ -434,7 +443,7 @@ function webStylesHtml() {
       const paid = items.some((s) => s.paid && !s.standInFor && use.get(s.id));
       const stand = items.find((s) => s.standInFor);
       return `<section class="card fg" data-family="${esc(family)}"><div class="fg-t"><b style="font-family:${esc(cssFamily(family))}">${esc(family)}</b>${items.some((s) => s.paid && !s.standInFor) ? licBadge('commercial') : ''}</div>
-      ${stand ? `<p class="sub">Stands in for ${esc(stand.standInFor)}. Chrome gets ${esc(family)}.</p>` : ''}
+      ${stand ? `<p class="meta">Stands in for ${esc(stand.standInFor)}. Chrome gets ${esc(family)}.</p>` : ''}
       <div class="srows">${items.map((s) => `<div class="srow${use.get(s.id) ? '' : ' off'}"><button class="ck" role="checkbox" aria-checked="${!!use.get(s.id)}" aria-label="Use ${esc(s.name)}" data-use="${esc(s.id)}">${icon(Tick02Icon, 14)}</button><span class="si"><b title="${esc(s.name)}">${esc(shortName(s.name))}</b><span>${s.weight} · ${num(s.size)}/${num(s.lineHeight)}</span></span>${roleBtn(s)}</div>`).join('')}</div>
       ${paid ? `<div class="paidnote"><span class="dot"></span><span>Paid. Chrome shows ${esc(family)} only on a computer that has it installed.</span></div>` : ''}</section>`;
     }).join('')}`,
@@ -449,10 +458,10 @@ function webSiteHtml() {
   return {
     body: `${subTop('web-styles', '<b>See it on the web</b>', '<span class="count">2 of 2</span>')}
     <section class="card"><div class="ht"><h3>Pick a website</h3><p>Your own, a client's or a competitor's.</p></div>
-      <label class="field">${icon(Globe02Icon)}<input id="site" value="${esc(siteInput)}" placeholder="yoursite.com" aria-label="Website" autocomplete="off" spellcheck="false"></label>
-      ${recent.length ? `<div class="recent">${recent.map((h) => `<span class="rchip${site?.label === h ? ' on' : ''}"><button class="rp" data-site="${esc(h)}" aria-pressed="${site?.label === h}">${esc(h)}</button><button class="rx" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Cancel01Icon, 12)}</button></span>`).join('')}</div>` : ''}</section>
-    <section class="card"><div class="ht"><h3>Your type</h3><p>${plural(c.length, 'style')} in ${plural(fams.length, 'font')}.</p></div>
-      <div class="yourtype">${fams.map(([family, items]) => `<div><span class="f" style="font-family:${esc(cssFamily(family))}">${esc(family)}</span><span class="w">${esc([...new Set(items.map((s) => ROLE_LABEL[roleOf(s)]))].join(', '))}</span></div>`).join('')}</div></section>
+      <div class="fl"><b>Website</b><label class="field">${icon(Globe02Icon)}<input id="site" value="${esc(siteInput)}" placeholder="yoursite.com" aria-label="Website" autocomplete="off" spellcheck="false"></label></div>
+      ${recent.length ? `<div class="fl"><b>Recent</b><div class="recent">${recent.map((h) => `<span class="rchip${site?.label === h ? ' on' : ''}"><button class="rp" data-site="${esc(h)}" aria-pressed="${site?.label === h}">${esc(h)}</button><button class="rx" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Cancel01Icon, 12)}</button></span>`).join('')}</div></div>` : ''}</section>
+    <div class="label"><h2>Your type</h2><span class="count">${plural(c.length, 'style')}</span></div>
+    <section class="card"><div class="yourtype">${fams.map(([family, items]) => `<div><span class="w">${esc([...new Set(items.map((s) => ROLE_LABEL[roleOf(s)]))].join(', '))}</span><span class="f" style="font-family:${esc(cssFamily(family))}">${esc(family)}</span></div>`).join('')}</div></section>
     ${fine(InformationCircleIcon, 'Opening the site from here is coming later. For now, copy your type and paste it in the extension.')}`,
     foot: `<button class="btn pri wide" id="copy"${site && c.length ? '' : ' disabled'}>${icon(Copy01Icon, 16)}Copy for Chrome</button>`,
   };
@@ -461,9 +470,9 @@ function webSiteHtml() {
 function webCopiedHtml() {
   return {
     body: `${subTop('web-site', '<b>See it on the web</b>')}
-    <section class="card"><span class="bigic">${icon(Copy01Icon, 22)}</span><div class="ht"><h3>Copied</h3><p id="copied-how">In Chrome, open ${esc(copiedSite)}, click Font Finder Plus, then System → Paste type from Figma.</p></div></section>
-    ${fine(InformationCircleIcon, "Only you see it. The website doesn't change.")}`,
-    foot: `<button class="btn wide" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`,
+    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Font Finder Plus', 'System, then Paste type from Figma']] })}
+    <p class="sr" id="copied-how">In Chrome, open ${esc(copiedSite)}, click Font Finder Plus, then System → Paste type from Figma.</p>`,
+    foot: `<button class="btn sec wide" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`,
   };
 }
 
@@ -472,7 +481,7 @@ function webCopiedHtml() {
 const SCREENS: Record<Screen, () => { body: string; foot?: string }> = {
   home: homeHtml, settings: settingsHtml,
   paste: pasteHtml, pastebox: pasteBoxHtml, preview: previewHtmlScreen, system: systemHtml, standins: standinsHtml,
-  creating: creatingHtml, done: doneHtml, 'build-error': buildErrorHtml,
+  creating: creatingHtml, done: doneHtml,
   'fix-select': fixSelectHtml, fix: fixHtml, fixed: fixedHtml,
   'web-styles': webStylesHtml, 'web-site': webSiteHtml, 'web-copied': webCopiedHtml,
 };
@@ -500,6 +509,7 @@ function go(s: Screen) {
   dd = null;
   if (s === 'web-styles' && !webStyles) post({ type: 'web-styles' });
   if (s === 'paste' || s === 'pastebox') pasteError = false;
+  if (s !== 'preview' && s !== 'system' && s !== 'standins') buildError = '';
   render();
   const n = document.querySelector('.body');
   if (n) n.scrollTop = 0;
@@ -517,7 +527,7 @@ function handleText(t: string) {
     pasteError = true;
     if (screen !== 'pastebox') screen = 'paste';
     render();
-    toast('That is not from Font Finder Plus. In Chrome, click Copy for Figma first.');
+    toast('Not from Font Finder Plus');
     return;
   }
   payload = p;
@@ -536,6 +546,7 @@ function handleText(t: string) {
 function startBuild() {
   const p = payload;
   if (!p || !status) return;
+  buildError = '';
   steps = [{ id: 'fonts', label: 'Loading fonts', n: String(p.fonts.length) }];
   if (opts.variables) steps.push({ id: 'vars', label: 'Adding variables', n: String(stepCounts().vars) });
   if (opts.styles) steps.push({ id: 'styles', label: 'Making text styles', n: String(p.styles.length) });
@@ -555,7 +566,7 @@ function onProgress(msg: string) {
   const at = (id: Step['id']) => steps.findIndex((s) => s.id === id);
   let i = -1;
   if (/variables were skipped/i.test(msg)) {
-    toast(msg);
+    toast('Variables skipped');
     i = at('vars') + 1;
   } else if (/^made \d+ text style/i.test(msg)) i = at('styles') + 1;
   else if (/variable/i.test(msg)) i = at('vars');
@@ -589,7 +600,7 @@ async function pasteClick() {
     /* Figma's window usually cannot read the clipboard on a click */
   }
   if (screen === 'home') go('paste');
-  else toast(`Press ${isMac ? '⌘' : 'Ctrl'}+V to paste, or use the box.`);
+  else toast(`Press ${isMac ? '⌘' : 'Ctrl'} V to paste`);
 }
 
 /** Copy text from the plugin window. Figma's iframe allows execCommand on a click. */
@@ -622,7 +633,7 @@ async function copyForChrome() {
   const c = chosen();
   const name = payloadName(file || 'Untitled', c.map((s) => s.name));
   const json = JSON.stringify(buildWebPayload(name, site.url, webStyles, c.map((s) => ({ id: s.id, role: roleOf(s) }))));
-  if (!(await copyText(json))) return toast("Couldn't copy. Try again.");
+  if (!(await copyText(json))) return toast("Couldn't copy");
   copiedSite = site.label;
   post({ type: 'remember-site', site: site.label });
   if (screen === 'web-copied') toast('Copied again');
@@ -690,7 +701,7 @@ document.addEventListener('click', (e) => {
     const h = el.dataset.forget!;
     recent = recent.filter((x) => x !== h);
     render();
-    toast(`Removed ${h}`);
+    toast('Removed');
     return post({ type: 'forget-site', site: h });
   }
   if ((el = q('[data-site]'))) {
@@ -838,7 +849,7 @@ window.onmessage = (e: MessageEvent) => {
     if (r.standIns) standIns = r.standIns;
     stillMissing = !r.swapped && r.still.length > 0;
     webStyles = null;
-    toast(r.swapped ? `Swapped the real font into ${plural(r.swapped, 'text style')}.` : r.still.length ? `Still not installed: ${list(r.still)}.` : 'All styles already use the real fonts.');
+    toast(r.swapped ? `${plural(r.swapped, 'style')} updated` : r.still.length ? 'Still not installed' : 'Every font is real');
     if (built) built.missing = built.missing.filter((n) => r.still.includes(n));
     render();
   } else if (msg.type === 'web-styles' && Array.isArray(msg.styles)) {
@@ -875,9 +886,9 @@ window.onmessage = (e: MessageEvent) => {
     scanning = false;
     if (msg.during === 'build' || screen === 'creating') {
       buildError = String(msg.msg ?? 'Something went wrong.');
-      go('build-error');
+      go('preview');
     } else {
-      toast(`Something went wrong: ${msg.msg}`);
+      toast('Something went wrong');
       render();
     }
   }
