@@ -252,7 +252,7 @@ check('Preview shows which stand-in is used', /Stands in\s*Arimo/.test(await hnC
 check('licence badges: green only Free, amber only Paid', (await page.locator('.lic.free').first().textContent()) === 'Free' && /Paid/.test(await hnCard.locator('.lic').textContent()) && (await page.evaluate(() => getComputedStyle(document.querySelector('.lic.paid .dot')).backgroundColor)) === 'rgb(199, 119, 0)');
 await shot('preview');
 await page.click('[data-go="system"]');
-check('Type system shows the scale', /Minor second/.test(await mainText()) && (await page.locator('.trows').first().locator('.trow').count()) === payload.styles.length);
+check('Type system shows the scale', (await mainText()).includes(payload.scale.name) && (await page.locator('.trows').first().locator('.trow').count()) === payload.styles.length);
 await shot('system');
 await page.click('[data-go="standins"]');
 const hnStand = page.locator('.fcard', { hasText: 'Helvetica Neue LT Pro' });

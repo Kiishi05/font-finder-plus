@@ -608,7 +608,7 @@ try {
   const h1Now = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('h1')); return `${cs.fontSize}|${cs.lineHeight}|${cs.fontWeight}|${cs.letterSpacing}`; });
   check('Paste type from Figma applies the styles to the page', h1Now.startsWith('64px|68px|600|') && /-1\.28px/.test(h1Now), h1Now);
   const rows = await panel.$$eval('#sys-figma-paste .landed .lrow2', (rs) => rs.map((r) => `${r.querySelector('.nm b')?.textContent}:${r.querySelector('select')?.value}${r.querySelector('.rolesel span')?.textContent ?? ''}`));
-  check('Paste type from Figma shows where each style landed, as H1 and Body text', /Northwind type/.test(landed) && rows[0] === 'Display:h1· 1' && /^Body:body· \d+$/.test(rows[1]) && rows[2] === 'Spare:none', rows.join(' | '));
+  check('Paste type from Figma shows where each style landed, as H1 and Body text', /Northwind type/.test(landed) && rows[0] === 'Display:h1H1 · 1' && /^Body:bodyBody text · \d+$/.test(rows[1]) && rows[2] === 'Spare:noneNot used', rows.join(' | '));
   // Open Display and make it bigger: the page follows.
   await panel.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
   await panel.locator('#sys-figma-paste .fpedit input[type="range"]').first().evaluate((i) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '72'); i.dispatchEvent(new Event('input', { bubbles: true })); });
