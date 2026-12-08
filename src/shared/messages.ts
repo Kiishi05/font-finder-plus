@@ -100,6 +100,8 @@ export type ToExtension =
   /** From the dock on the page: open the side panel, optionally at a tab or a font. */
   | { type: 'ffp:open-panel'; view?: 'page' | 'system' | 'image' | 'detail'; select?: boolean; family?: string }
   | { type: 'ffp:close-panel-request' }
+  /** From the page: you turned Font Finder Plus off there (dock X or Esc). */
+  | { type: 'ffp:user-off' }
   | { type: 'ffp:panel-open?' }
   /** To the side panel: close yourself. */
   | { type: 'ffp:close-panel' };

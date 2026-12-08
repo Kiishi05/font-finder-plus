@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { CLASS_LABEL, SOURCE_LABEL, freeSourceOf, licenseBadge, adobeFontsUrl } from '../../shared/catalog';
 import { declarationCss } from '../../shared/css';
-import { db, saveFont } from '../../shared/db';
+import { COLLECTION_COLORS, db, saveFont } from '../../shared/db';
 import {
   Share08Icon,
   Alert02Icon,
@@ -34,7 +34,7 @@ import { Icon } from '../components/Icon';
 import { Cap, EmptyState, Gesture, KeyRow, Steps } from '../components/EmptyState';
 import { SecLabel } from '../components/Block';
 import { Tester, sampleText, type TesterState } from '../components/Tester';
-import { copyToClipboard, usePageScan, type TabState } from '../lib/hooks';
+import { copyToClipboard, usePageScan, type TabState, type ToastAction } from '../lib/hooks';
 import { usePreviewFamily } from '../lib/preview';
 import { analyzeAll } from '../lib/analyze';
 import { parseFamilyList } from '../lib/stack';
@@ -104,7 +104,7 @@ interface Props {
   onTester: (t: TesterState) => void;
   onOpen: (usage: PageFontUsage, fontId: string) => void;
   onShare: () => void;
-  toast: (m: string) => void;
+  toast: (m: string, action?: ToastAction) => void;
   /** A font the on-page dock asked to open: its details open once the page's fonts are read. */
   openFamily?: { family: string; at: number } | null;
   onOpenFamilyDone?: () => void;
@@ -237,12 +237,12 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
               tab.refresh();
             }}
           >
-            Read every site I open
+            Allow every site
           </button>
         }
       >
         <p className="presskeys">
-          Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> on any website, then point at text to see its fonts here.
+          Press <span className="kbds">{(IS_MAC ? ['Option', 'Shift', 'F'] : ['Alt', 'Shift', 'F']).map((k) => <Cap key={k} k={k} />)}</span> to read this page. Allow every site to keep it on as you browse.
         </p>
       </EmptyState>
     );
@@ -321,6 +321,31 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     }
   };
 
+  // Save all: every font on the page goes to the library, in a new collection named
+  // after the site. Undo takes back the collection and the fonts it newly saved.
+  const saveAll = async () => {
+    if (!scan?.fonts.length) return;
+    const n = await db.collections.count();
+    const colId = await db.collections.add({ name: scan.host || 'This page', color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
+    const fresh: number[] = [];
+    for (const f of scan.fonts) {
+      const rec = recordFromUsage(f, bestFileUrl(f, f.sample.fontWeight));
+      const had = await db.savedFonts.where('fontId').equals(rec.id).first();
+      const row = await saveFont(rec, scan.host, f.sample, colId);
+      if (!had && row.id != null) fresh.push(row.id);
+    }
+    toast(`Saved ${plural(scan.fonts.length, 'font')} to “${scan.host}”`, {
+      label: 'Undo',
+      run: async () => {
+        await db.savedFonts.bulkDelete(fresh);
+        for (const row of await db.savedFonts.where('collectionIds').equals(colId).toArray()) {
+          await db.savedFonts.update(row.id!, { collectionIds: row.collectionIds.filter((c) => c !== colId) });
+        }
+        await db.collections.delete(colId);
+      },
+    });
+  };
+
   const noFonts = !!scan && !scan.fonts.length;
   const asPictures = drawsTextAsPictures(scan?.url);
 
@@ -342,6 +367,9 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
             <span className="igrp">
             <button className="iconbtn sm tip" data-tip={cssCopied ? 'Copied' : 'Copy all CSS'} aria-label={cssCopied ? 'Copied' : 'Copy all CSS'} onClick={copyAll}>
               <Icon icon={cssCopied ? Tick02Icon : SourceCodeIcon} size={17} />
+            </button>
+            <button className="iconbtn sm tip" data-tip="Save all" aria-label={`Save all ${plural(scan.fonts.length, 'font')}`} onClick={saveAll}>
+              <Icon icon={Bookmark02Icon} size={17} />
             </button>
             <button className="iconbtn sm tip" data-tip="Share card" aria-label="Share card" onClick={onShare}>
               <Icon icon={Share08Icon} size={17} />

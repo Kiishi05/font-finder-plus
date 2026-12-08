@@ -171,7 +171,7 @@ try {
   });
   check('Show on page outlines the text', marks.n >= 2 && marks.onHeading, JSON.stringify(marks));
   check('Show on page counts text hidden in a closed menu', /2 hidden/.test(marks.flag), marks.flag);
-  check('hidden uses are counted in the scan', fam('Fraunces')?.hiddenCount === 2, String(fam('Fraunces')?.hiddenCount));
+  check('a font used only in hidden text (a closed menu) is not listed', !!fam('Fraunces') && !scan.fonts.some((f) => f.hiddenCount >= f.elementCount || /cursive|Hidden Only/i.test(`${f.family} ${f.declaredStacks.join(' ')}`)), scan.fonts.map((f) => `${f.family} ${f.hiddenCount}/${f.elementCount}`).join(', '));
   await panel.locator('.fcard', { hasText: 'Libre Caslon Condensed' }).locator('button[aria-label="Show Libre Caslon Condensed on the page"]').click();
   await page.waitForTimeout(300);
   const quote = await page.evaluate(() => {
@@ -983,9 +983,28 @@ try {
   await panel.waitForTimeout(400);
   check('deleting a site removes its fonts from the history', (await seenCount()) === (await panel.evaluate(async () => 0)) || !(await panel.locator('.seenrow', { hasText: '127.0.0.1' }).count()));
   await panel.locator('button[aria-label="Resume recording on 127.0.0.1"]').click().catch(() => {});
-  await panel.locator('button[aria-label="Back"]').click();
+  await sw.evaluate(async () => chrome.storage.local.set({ seenPaused: [] }));
+  // Recording does not depend on the panel's Page tab: turning the dock on in a page keeps
+  // its fonts while the panel stays on Fonts I've seen.
+  const seenBefore = await seenCount();
+  await page.goto(`http://127.0.0.1:${PORT}/page2.html?seen=1`, { waitUntil: 'networkidle' });
+  const seenTab = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.includes('seen=1'))?.id);
+  await panel.evaluate((id) => new Promise((r) => chrome.runtime.sendMessage({ type: 'ffp:inject', tabId: id, startInspecting: true }, r)), seenTab);
+  await panel.waitForFunction(async (n) => (await new Promise((r) => { const q = indexedDB.open('font-finder-plus'); q.onsuccess = () => { const t = q.result.transaction('seen').objectStore('seen').count(); t.onsuccess = () => r(t.result); }; })) > n, seenBefore, { timeout: 15000, polling: 500 }).catch(() => {});
+  check("a page you turn the dock on in is kept, whatever the panel shows", (await seenCount()) > seenBefore, `before ${seenBefore}, after ${await seenCount()}`);
+  if (await panel.locator('.seenw').count()) await panel.locator('button[aria-label="Back"]').click();
   await panel.locator('.tabs button', { hasText: 'Page' }).click();
   await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
+  // Save all, on the Page tab: every font into a collection named after the site, with Undo.
+  const cols = () => panel.evaluate(() => new Promise((r) => { const q = indexedDB.open('font-finder-plus'); q.onsuccess = () => { const t = q.result.transaction('collections').objectStore('collections').count(); t.onsuccess = () => r(t.result); }; }));
+  const saColsBefore = await cols();
+  await panel.locator('.pstatus button[aria-label^="Save all"]').click().catch(() => {});
+  await panel.waitForSelector('.toast.withact', { timeout: 4000 }).catch(() => {});
+  const saveAllToast = await panel.locator('.toast').innerText().catch(() => '');
+  const colsAfter = await cols();
+  await panel.locator('.toast .tact').click().catch(() => {});
+  await panel.waitForTimeout(400);
+  check('Save all on the Page tab keeps every font in a new collection, and Undo takes it back', /^Saved \d+ fonts? to/.test(saveAllToast) && colsAfter === saColsBefore + 1 && (await cols()) === saColsBefore, `${saveAllToast} · ${saColsBefore} → ${colsAfter} → ${await cols()}`);
 
   // Unit checks for the Use with my fonts maths and the Figma type format.
   try {

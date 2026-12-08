@@ -822,7 +822,7 @@ function SystemNotRead({ tab }: { tab: TabState }) {
             tab.refresh();
           }}
         >
-          Read every site I open
+          Allow every site
         </button>
       }
     >
