@@ -114,6 +114,16 @@ function isTucked(r: DOMRect): boolean {
   return r.right + scrollX <= 0 || r.left + scrollX >= docW;
 }
 
+/** Text drawn in a see-through colour or at size 0 (sizing helpers, text kept for screen readers). */
+function seeThrough(cs: CSSStyleDeclaration): boolean {
+  if (parseFloat(cs.fontSize) === 0) return true;
+  // Gradient text: see-through letters filled by the background.
+  if (cs.backgroundClip === 'text' || (cs as unknown as Record<string, string>).webkitBackgroundClip === 'text') return false;
+  const m = /rgba?\(([^)]+)\)/.exec(cs.color);
+  const a = m ? m[1].split(/[ ,/]+/).filter(Boolean)[3] : undefined;
+  return a != null && parseFloat(a) === 0 && (cs.webkitTextStrokeWidth === '' || parseFloat(cs.webkitTextStrokeWidth) === 0);
+}
+
 /** Hidden by a parent that clips it (closed dropdowns, carousels, collapsed panels). */
 export function isClipped(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -161,7 +171,7 @@ export async function scanPage(): Promise<PageScan> {
       combos.set(key, c);
     }
     if (c.text.length < 300) c.text += ownText(el).slice(0, 120) + ' ';
-    const isHidden = hidden.has(el) || isClipped(el);
+    const isHidden = hidden.has(el) || seeThrough(cs) || isClipped(el);
     c.els.push({ el, cs, hidden: isHidden });
     if (!isHidden) c.allHidden = false;
   }

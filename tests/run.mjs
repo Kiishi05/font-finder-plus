@@ -171,6 +171,7 @@ try {
   });
   check('Show on page outlines the text', marks.n >= 2 && marks.onHeading, JSON.stringify(marks));
   check('Show on page counts text hidden in a closed menu', /2 hidden/.test(marks.flag), marks.flag);
+  check('text in a see-through colour is not listed, gradient text is', !scan.fonts.some((f) => f.declaredStacks.join(' ').includes('Seethrough Only')) && scan.fonts.some((f) => f.declaredStacks.join(' ').includes('Gradient Visible')), scan.fonts.map((f) => f.declaredStacks.join('|')).join(', '));
   check('a font used only in hidden text (a closed menu) is not listed', !!fam('Fraunces') && !scan.fonts.some((f) => f.hiddenCount >= f.elementCount || /cursive|Hidden Only/i.test(`${f.family} ${f.declaredStacks.join(' ')}`)), scan.fonts.map((f) => `${f.family} ${f.hiddenCount}/${f.elementCount}`).join(', '));
   await panel.locator('.fcard', { hasText: 'Libre Caslon Condensed' }).locator('button[aria-label="Show Libre Caslon Condensed on the page"]').click();
   await page.waitForTimeout(300);
@@ -454,9 +455,35 @@ try {
   await page.bringToFront();
   const code = await page.locator('code').boundingBox();
   const about = await page.locator('nav a', { hasText: 'About' }).boundingBox();
+  // Pin the card on the code first (the dock may have just come back on this tab).
+  await page.waitForFunction(() => !document.getElementById('ffp-root')?.shadowRoot?.querySelector('.dock')?.hidden, null, { timeout: 5000 }).catch(() => {});
+  if (!(await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.card').classList.contains('pinned')))) {
+    await page.mouse.move(code.x + 4, code.y + 4);
+    await page.mouse.click(code.x + 5, code.y + 5);
+    await page.waitForTimeout(100);
+  }
   await page.mouse.click(about.x + 5, about.y + 5); // unpins (and the link is not followed)
   await page.waitForTimeout(100);
   check('second click unpins the card', !(await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.card').classList.contains('pinned'))));
+  // Over a frame inside the page (its text is not readable from here) the card goes away instead of staying stuck.
+  await page.locator('#frame').scrollIntoViewIfNeeded();
+  const h1b = await page.locator('#grad').boundingBox();
+  if (h1b) { await page.mouse.move(h1b.x + 20, Math.max(5, h1b.y + 10)); await page.waitForTimeout(150); }
+  const fr = await page.locator('#frame').boundingBox();
+  await page.mouse.move(fr.x + 40, fr.y + 30, { steps: 4 });
+  await page.waitForTimeout(200);
+  const frameName = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return sr.querySelector('.card').hidden ? 'hidden' : sr.querySelector('.name').textContent; });
+  check('over a frame the card says it is a canvas or embedded page, not a picture', frameName === 'Canvas or embedded page', frameName);
+  await page.evaluate(() => scrollTo(0, 0));
+  // Dragging the dock moves it on this page only: every page starts with it in the middle.
+  const grip = await page.evaluate(() => { const r = document.getElementById('ffp-root').shadowRoot.querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 200, grip.y - 150, { steps: 5 });
+  await page.mouse.up();
+  const dockSaved = await sw.evaluate(async () => (await chrome.storage.local.get('ffp:dockPos'))['ffp:dockPos']);
+  const dockMoved = await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.dock').classList.contains('moved'));
+  check('the dock can be dragged, and no position is kept for the next page (it starts in the middle)', dockMoved && !dockSaved);
   check('links are not followed while inspecting', !page.url().includes('#'));
   await page.mouse.click(code.x + 10, code.y + 6); // pins on the code
   await page.waitForTimeout(300);
@@ -791,9 +818,9 @@ try {
   await page.mouse.click(pb.x + 200, pb.y + 40);
   await page.waitForTimeout(300);
   const picCard = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return { name: sr.querySelector('.name').textContent, note: !sr.querySelector('.picnote').hidden }; });
-  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent !== 'Picture', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent.match(/^(Picture|Canvas)$/) === null, null, { timeout: 5000 }).catch(() => {});
   const picCard2 = await page.evaluate(() => { const sr = document.getElementById('ffp-root').shadowRoot; return { name: sr.querySelector('.name').textContent, note: !sr.querySelector('.picnote').hidden, button: !sr.querySelector('.identify').hidden }; });
-  check('hovering a picture with text offers to identify it', picCard2.name === 'Picture with text' && picCard2.note && picCard2.button, JSON.stringify(picCard2));
+  check('hovering a canvas with text says it is a canvas and offers to identify it', picCard2.name === 'Canvas with text' && picCard2.note && picCard2.button, JSON.stringify(picCard2));
   void picCard;
   // A picture with no text, under an empty layer (as on X): no Identify button.
   await page.mouse.click(pb.x + 200, pb.y + 40);
@@ -806,7 +833,7 @@ try {
   await page.locator('#pic').scrollIntoViewIfNeeded();
   const pb2 = await page.locator('#pic').boundingBox();
   await page.mouse.click(pb2.x + 200, pb2.y + 40);
-  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent === 'Picture with text', null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent === 'Canvas with text', null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.identify').click());
   await panel.waitForSelector('.ipic canvas', { timeout: 15000 }).catch(() => {});
   check('Identify this picture opens it in the Image tab', (await panel.locator('.ipic canvas').count()) === 1);
@@ -946,22 +973,33 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
   await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
 
-  // Phase 9: Fonts I've seen (off by default, local, searchable, pause and delete per site).
+  // Phase 9: Fonts I've seen (on by default, local, searchable, pause and delete per site).
   const seenCount = () => panel.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('font-finder-plus'); q.onsuccess = () => { try { const t = q.result.transaction('seen').objectStore('seen').count(); t.onsuccess = () => r(t.result); } catch { r(-1); } }; q.onerror = () => r(-1); })));
   // Wait for the saved fonts to load: the tiles move up when the empty state gives way to the list.
   const openSeen = async () => {
+    // From a sub page (Fonts I've seen itself), go back to the tabs first.
+    if (!(await panel.locator('.tabs button', { hasText: 'Library' }).isVisible().catch(() => false))) await panel.locator('button[aria-label="Back"]').first().click().catch(() => {});
     await panel.locator('.tabs button', { hasText: 'Library' }).click();
     await panel.waitForSelector('#lib-search', { timeout: 10000 }).catch(() => {});
     await panel.locator('.libtile', { hasText: "Fonts I've seen" }).click();
   };
+  // On by default: the page you are on is kept as soon as the panel can read it,
+  // and the open Fonts I've seen list updates without leaving it.
   await openSeen();
-  await panel.waitForSelector('#seen-off', { timeout: 5000 }).catch(() => {});
-  check("Fonts I've seen is off by default and records nothing", (await panel.locator('#seen-off').count()) === 1 && (await seenCount()) === 0, `count ${await seenCount()} · ${(await panel.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
-  await panel.locator('#seen-off button', { hasText: 'Turn on' }).click();
-  await page.goto(`http://127.0.0.1:${PORT}/page2.html`, { waitUntil: 'networkidle' });
-  await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
+  await panel.waitForSelector('.seenrow', { timeout: 5000 }).catch(() => {});
+  check("Fonts I've seen is on by default", (await panel.locator('#seen-off').count()) === 0 && (await sw.evaluate(async () => (await chrome.storage.local.get('seenDefaultOn')).seenDefaultOn)) === true);
+  // Start from an empty history, stay on Fonts I've seen and open another page: its fonts appear by themselves.
+  await panel.locator('button', { hasText: 'Delete all history' }).click();
+  await panel.locator('button.dangerfill', { hasText: 'Delete' }).click();
+  await panel.waitForFunction(() => !document.querySelector('.seenrow'), null, { timeout: 5000 }).catch(() => {});
+  await page.goto(`http://127.0.0.1:${PORT}/page2.html`, { waitUntil: 'load' });
+  const t0 = Date.now();
+  const tabS = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.includes('page2.html'))?.id);
+  if (tabS != null) await sw.evaluate(async (id) => chrome.scripting.executeScript({ target: { tabId: id }, files: ['content.js'] }).catch(() => {}), tabS);
+  await panel.waitForSelector('.seenrow', { timeout: 10000 }).catch(() => {});
+  const liveMs = Date.now() - t0;
+  check("the open Fonts I've seen list fills in within 2 seconds while you browse, without leaving it", (await panel.locator('.seenrow').count()) >= 1 && liveMs < 2000, `${await panel.locator('.seenrow').count()} rows in ${liveMs}ms, db ${await seenCount()}, text: ${(await panel.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`);
   await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
-  await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
   await panel.waitForTimeout(800);
   check('once on, the fonts of pages you read are recorded', (await seenCount()) >= 3, `count ${await seenCount()}`);
   await openSeen();

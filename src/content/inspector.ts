@@ -19,7 +19,7 @@ interface Current {
   /** The font this element showed before a swap ("Try on page", "Make it free"). */
   swappedFrom?: string;
   /** Hovering a picture (SVG drawing, image, canvas): there is no font to read. */
-  picture?: { kind: 'svg' | 'image'; el: Element; text?: 'checking' | 'yes' | 'no' | 'unknown' };
+  picture?: { kind: 'svg' | 'image' | 'canvas' | 'frame'; el: Element; text?: 'checking' | 'yes' | 'no' | 'unknown' };
 }
 
 let root: ShadowRoot | null = null;
@@ -278,7 +278,7 @@ function placeDock(x: number, y: number) {
   return { x: nx, y: ny };
 }
 
-/** Drag the dock by its grip. Where you leave it is remembered for every site. */
+/** Drag the dock by its grip. Every page starts with it in the middle; a drag moves it on this page. */
 function initDockDrag() {
   const grip = $<HTMLElement>('.grip');
   let start: { px: number; py: number; x: number; y: number } | null = null;
@@ -296,12 +296,6 @@ function initDockDrag() {
   const end = () => {
     if (!start) return;
     start = null;
-    const r = $<HTMLElement>('.dock').getBoundingClientRect();
-    try {
-      chrome.storage.local.set({ [DOCK_KEY]: { x: r.left / innerWidth, y: r.top / innerHeight } });
-    } catch {
-      /* not available in tests */
-    }
   };
   grip.addEventListener('pointerup', end);
   grip.addEventListener('pointercancel', end);
@@ -317,17 +311,6 @@ function initDockDrag() {
       /* not available in tests */
     }
   });
-}
-
-function restoreDock() {
-  try {
-    chrome.storage.local.get(DOCK_KEY, (v) => {
-      const pos = v?.[DOCK_KEY] as { x: number; y: number } | undefined;
-      if (pos) requestAnimationFrame(() => placeDock(pos.x * innerWidth, pos.y * innerHeight));
-    });
-  } catch {
-    /* not available in tests */
-  }
 }
 
 /** Ask the background to open the side panel (it must do it at once, while the click still counts). */
@@ -466,11 +449,18 @@ async function copyText(text: string) {
 
 /** A picture rather than text: an SVG drawing without real text, an image, a canvas or a video. */
 function pictureOf(el: Element): Current['picture'] | undefined {
+  // Drawn on a canvas, or another page shown inside this one: there is no text here to read.
+  if (el instanceof HTMLIFrameElement || el.tagName === 'FRAME' || el.tagName === 'EMBED' || el.tagName === 'OBJECT') return { kind: 'frame', el };
+  if (el instanceof HTMLCanvasElement) return { kind: 'canvas', el };
   const svg = el.closest('svg');
   if (svg && !svg.querySelector('text')) return { kind: 'svg', el: svg };
-  if (el instanceof HTMLImageElement || el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement || el instanceof HTMLPictureElement) return { kind: 'image', el };
+  if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLPictureElement) return { kind: 'image', el };
   // A box showing a background image and no text (common on social sites).
-  if (!(el.textContent ?? '').trim() && /url\(/.test(getComputedStyle(el).backgroundImage)) return { kind: 'image', el };
+  // Not a whole page or canvas background, though: that is the page, not a picture on it.
+  if (!(el.textContent ?? '').trim() && /url\(/.test(getComputedStyle(el).backgroundImage)) {
+    const r = el.getBoundingClientRect();
+    if (r.width * r.height < innerWidth * innerHeight * 0.5) return { kind: 'image', el };
+  }
   return undefined;
 }
 
@@ -620,19 +610,33 @@ function renderCard() {
   $<HTMLElement>('.rows').hidden = !!pic;
   $<HTMLElement>('.chip').hidden = !!pic;
   const name = $<HTMLElement>('.name');
-  if (pic) {
-    const t = pic.text ?? 'unknown';
-    $<HTMLElement>('.picnote p').textContent =
-      t === 'checking' ? 'Checking this picture for text…'
-        : t === 'no' ? 'No text found in this picture, so there is no font here.'
-          : t === 'yes' ? 'The text here is part of a picture, so its font cannot be read from the page. Identify it to find the font.'
-            : 'This picture could not be checked for text. If it has text, right-click it and choose Identify the font in this image.';
-    $<HTMLElement>('.identify').hidden = t !== 'yes';
-    name.textContent = t === 'yes' ? 'Picture with text' : t === 'no' ? 'Picture, no text' : 'Picture';
+  if (pic?.kind === 'frame') {
+    $<HTMLElement>('.picnote p').textContent = 'This part is a canvas or another page shown inside this one, so its fonts can\'t be read from here. Identify it from a picture instead.';
+    $<HTMLElement>('.identify').hidden = false;
+    name.textContent = 'Canvas or embedded page';
     name.style.fontFamily = '"FFP Geist", system-ui';
     name.style.fontWeight = '600';
     name.style.fontStyle = 'normal';
-    $<HTMLElement>('.meta').textContent = pic.kind === 'svg' ? 'SVG drawing' : 'Image';
+    $<HTMLElement>('.meta').textContent = 'No text to read';
+    $<HTMLElement>('.fallback').hidden = true;
+    renderPinState();
+    return;
+  }
+  if (pic) {
+    const t = pic.text ?? 'unknown';
+    const cv = pic.kind === 'canvas';
+    $<HTMLElement>('.picnote p').textContent =
+      t === 'checking' ? `Checking this ${cv ? 'canvas' : 'picture'} for text…`
+        : t === 'no' ? `No text found in this ${cv ? 'canvas' : 'picture'}, so there is no font here.`
+          : t === 'yes' ? cv ? 'This text is drawn on a canvas, so its font can\'t be read from the page. Identify it to find the font.' : 'The text here is part of a picture, so its font cannot be read from the page. Identify it to find the font.'
+            : cv ? 'Fonts on a canvas can\'t be read from the page. If it has text, identify it from a picture.' : 'This picture could not be checked for text. If it has text, right-click it and choose Identify the font in this image.';
+    $<HTMLElement>('.identify').hidden = cv ? t === 'no' || t === 'checking' : t !== 'yes';
+    const word = cv ? 'Canvas' : 'Picture';
+    name.textContent = t === 'yes' ? `${word} with text` : t === 'no' ? `${word}, no text` : word;
+    name.style.fontFamily = '"FFP Geist", system-ui';
+    name.style.fontWeight = '600';
+    name.style.fontStyle = 'normal';
+    $<HTMLElement>('.meta').textContent = pic.kind === 'svg' ? 'SVG drawing' : cv ? 'Drawn on a canvas, not text' : 'Image';
     $<HTMLElement>('.fallback').hidden = true;
     renderPinState();
     return;
@@ -768,7 +772,7 @@ function show(el: Element) {
     return;
   }
   current = infoFor(el);
-  if (current.picture) checkPictureText(current.picture);
+  if (current.picture && current.picture.kind !== 'frame') checkPictureText(current.picture);
   saved = false;
   copiedRow = null;
   const card = $<HTMLElement>('.card');
@@ -830,7 +834,29 @@ function onMove(e: MouseEvent) {
     rafPending = false;
     const el = targetAt(lastMouse.x, lastMouse.y);
     if (el) show(el);
+    // Nothing to read under the pointer: the card goes instead of staying behind.
+    else if (current) clearCard();
   });
+}
+
+/** Hide the card and outline while the pointer is over nothing readable (it comes back on text). */
+function clearCard() {
+  if (pinned) return;
+  current = null;
+  $<HTMLElement>('.card').hidden = true;
+  $<HTMLElement>('.hl').hidden = true;
+}
+
+/** The pointer left the page, or went into a frame inside it, where this page hears no more moves. */
+function onOut(e: MouseEvent) {
+  if (paused || pinned) return;
+  const to = e.relatedTarget as Element | null;
+  if (!to) return clearCard();
+  // Into a frame: this page hears no more moves, so say now that it can't be read.
+  if (to instanceof HTMLIFrameElement || to.tagName === 'FRAME') {
+    lastMouse = { x: e.clientX, y: e.clientY };
+    show(to);
+  }
 }
 
 
@@ -911,7 +937,6 @@ export async function start() {
   paused = false;
   $<HTMLElement>('.dock').hidden = false;
   setPaused(false);
-  restoreDock();
   addEventListener('keydown', onKey, true);
   try {
     chrome.storage.local.get(COACH_KEY, (v) => {
@@ -928,6 +953,7 @@ export async function start() {
   loadUiFonts();
   loadFaceMap();
   addEventListener('mousemove', onMove, true);
+  addEventListener('mouseout', onOut, true);
   addEventListener('click', onClick, true);
   addEventListener('mousedown', block, true);
   addEventListener('mouseup', block, true);
@@ -947,6 +973,7 @@ export function stop() {
   pinned = false;
   current = null;
   removeEventListener('mousemove', onMove, true);
+  removeEventListener('mouseout', onOut, true);
   removeEventListener('click', onClick, true);
   removeEventListener('mousedown', block, true);
   removeEventListener('mouseup', block, true);

@@ -3,7 +3,7 @@ import { ArrowUp01Icon, Settings01Icon, SidebarRightIcon } from '../shared/icons
 import type { PageFontUsage } from '../shared/types';
 import { Icon } from './components/Icon';
 import { DEFAULT_TESTER, type TesterState } from './components/Tester';
-import { useActiveTab, useSettings, useToast } from './lib/hooks';
+import { useActiveTab, useRecordCurrentPage, useSettings, useToast } from './lib/hooks';
 import { FontDetail } from './views/FontDetail';
 import { LibraryView } from './views/LibraryView';
 import { PageView } from './views/PageView';
@@ -46,6 +46,7 @@ export function App() {
   const [settings, updateSettings] = useSettings();
   const tab = useActiveTab();
   const [toast, showToast, hideToast] = useToast();
+  useRecordCurrentPage(tab.tabId, tab.ping?.url, !!tab.ping, settings.seenEnabled);
   const [tester, setTester] = useState<TesterState>(DEFAULT_TESTER);
   const [libTester, setLibTester] = useState<TesterState>({ ...DEFAULT_TESTER, mode: 'names', size: 36 });
 
@@ -127,7 +128,9 @@ export function App() {
   const lastTab = useRef<number | null | undefined>(undefined);
   useEffect(() => {
     const host = tab.ping?.host ?? null;
-    const moved = lastTab.current !== undefined && (tab.tabId !== lastTab.current || host !== lastHost.current);
+    // While a page loads its site reads as none for a moment: that is not a move.
+    if (host == null && tab.tabId === lastTab.current) return;
+    const moved = lastTab.current !== undefined && (tab.tabId !== lastTab.current || (lastHost.current != null && host !== lastHost.current));
     // Right-click "Identify the font in this image" on another tab opens Image, not Page.
     if (moved && Date.now() - pendingAt.current > 3000) setView({ name: 'page' });
     lastTab.current = tab.tabId;

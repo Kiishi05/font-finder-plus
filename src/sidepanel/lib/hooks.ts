@@ -64,7 +64,11 @@ export function useActiveTab(): TabState {
       }
       // A new page loaded in this tab. The background worker starts the dock on it
       // when Chrome allows; the panel then hears from the page.
-      if (info.status === 'complete') check(id);
+      // The page script may still be starting: ask again shortly until it answers.
+      if (info.status === 'complete') {
+        check(id);
+        for (const ms of [250, 600, 1200, 2500]) setTimeout(() => { if (tabRef.current === id) check(id); }, ms);
+      }
     };
     const onMsg = (msg: ToExtension, sender: chrome.runtime.MessageSender) => {
       if (sender.tab?.id !== tabRef.current) return;
@@ -96,6 +100,38 @@ export function useActiveTab(): TabState {
 
 // One scan per tab and address, shared by the Page and System tabs.
 const scanCache = new Map<string, PageScan>();
+// One read per page at a time: the Page tab and Fonts I've seen share it.
+const inflight = new Map<string, Promise<ScanReply | null>>();
+function scanOnce(tabId: number, key: string): Promise<ScanReply | null> {
+  let p = inflight.get(key);
+  if (!p) {
+    p = sendToTab<ScanReply>(tabId, { type: 'ffp:scan' }, 30000).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return p;
+}
+
+/**
+ * Fonts I've seen: read the page you are on as soon as Font Finder Plus can
+ * reach it, whichever view the panel shows, and keep its fonts.
+ */
+export function useRecordCurrentPage(tabId: number | null, url: string | undefined, reachable: boolean, enabled: boolean) {
+  useEffect(() => {
+    if (tabId == null || !url || !reachable || !enabled) return;
+    const key = `${tabId}|${url}|0`;
+    const cached = scanCache.get(key);
+    if (cached) {
+      recordSeen(cached).catch(() => undefined);
+      return;
+    }
+    scanOnce(tabId, key).then((r) => {
+      if (!r?.ok) return;
+      scanCache.set(key, r.scan);
+      remember(tabId, r.scan);
+      recordSeen(r.scan).catch(() => undefined);
+    });
+  }, [tabId, url, reachable, enabled]);
+}
 const systemCache = new Map<string, SystemScan>();
 
 /** Keep each tab's latest scan for this browser session, for Compare. */
@@ -117,7 +153,7 @@ export function usePageScan(tabId: number | null, ready: boolean, url: string | 
     if (tabId == null || !ready) return;
     setLoading(true);
     setError(null);
-    const r = await sendToTab<ScanReply>(tabId, { type: 'ffp:scan' }, 30000);
+    const r = version ? await sendToTab<ScanReply>(tabId, { type: 'ffp:scan' }, 30000) : await scanOnce(tabId, `${tabId}|${url}|0`);
     setLoading(false);
     if (!r) setError('No answer. Reload the page');
     else if (!r.ok) setError(r.error);

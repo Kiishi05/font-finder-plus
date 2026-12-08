@@ -97,6 +97,7 @@ const activeTab = new Map<number, number>();
 chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   const prev = activeTab.get(windowId);
   activeTab.set(windowId, tabId);
+  chrome.tabs.get(tabId).then((t) => recordTab(tabId, t.url), () => undefined);
   if (!(await isOn(windowId))) return;
   if (prev != null && prev !== tabId) {
     sendToTab(prev, { type: 'ffp:inspect', on: false }, 500);
@@ -124,8 +125,8 @@ async function recordTab(tabId: number, url: string | undefined) {
   if (s.seenPaused.includes(host)) return;
   recording.add(tabId);
   try {
-    // Give the page a moment to load its fonts.
-    await new Promise((r) => setTimeout(r, 1500));
+    // A short moment for the page's web fonts to arrive.
+    await new Promise((r) => setTimeout(r, 300));
     const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
     // Not read yet: only with access to every site may it read the page by itself.
     if (!ping) {
@@ -151,6 +152,8 @@ chrome.runtime.onConnect.addListener((port) => {
   if (!m) return;
   const windowId = Number(m[1]);
   openPanels.add(windowId);
+  // Opening the panel reads the page you are on for Fonts I've seen.
+  chrome.tabs.query({ active: true, windowId }).then(([t]) => { if (t?.id != null) recordTab(t.id, t.url); }, () => undefined);
   // An open side panel means Font Finder Plus is on in this window.
   setOn(windowId, true);
   tellTabs(windowId, true);
