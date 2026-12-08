@@ -1,7 +1,7 @@
 import { recordSeen } from '../../shared/seen';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sendToExtension, sendToTab, type PingReply, type ScanReply, type ToExtension } from '../../shared/messages';
-import { DEFAULT_SETTINGS, getSettings, hasAllSitesAccess, onSettingsChanged, setSettings, type Settings } from '../../shared/settings';
+import { sendToTab, type PingReply, type ScanReply, type ToExtension } from '../../shared/messages';
+import { DEFAULT_SETTINGS, getSettings, onSettingsChanged, setSettings, type Settings } from '../../shared/settings';
 import type { ElementFontInfo, PageScan, SystemScan } from '../../shared/types';
 
 export interface TabState {
@@ -46,18 +46,9 @@ export function useActiveTab(): TabState {
     tabRef.current = id;
     setTabId(id);
     setPinned(null);
-    // Switching tabs moves the inspector: off in the tab you left, on in the
-    // tab you opened (when the extension may run there).
-    if (!forced && prev != null && id != null && prev !== id) {
-      sendToTab(prev, { type: 'ffp:inspect', on: false }, 500);
-      sendToTab(prev, { type: 'ffp:highlight', key: null }, 500);
-      const p = await sendToTab<PingReply>(id, { type: 'ffp:ping' }, 600);
-      if (p) {
-        if (!p.inspecting) await sendToTab(id, { type: 'ffp:inspect', on: true });
-      } else if (await hasAllSitesAccess()) {
-        await sendToExtension({ type: 'ffp:inject', tabId: id, startInspecting: true });
-      }
-    }
+    // Switching tabs moves the dock (off in the tab you left, on in the tab you
+    // opened): the background worker does that, panel open or not.
+    void prev;
     check(id);
   }, [check]);
 
@@ -71,15 +62,9 @@ export function useActiveTab(): TabState {
         setInspecting(false);
         setPinned(null);
       }
-      if (info.status === 'complete') {
-        // A new page loaded in this tab. With access to all sites, read it right
-        // away; otherwise the panel explains what to click.
-        (async () => {
-          const p = await sendToTab<PingReply>(id, { type: 'ffp:ping' }, 600);
-          if (!p && (await hasAllSitesAccess())) await sendToExtension({ type: 'ffp:inject', tabId: id, startInspecting: true });
-          check(id);
-        })();
-      }
+      // A new page loaded in this tab. The background worker starts the dock on it
+      // when Chrome allows; the panel then hears from the page.
+      if (info.status === 'complete') check(id);
     };
     const onMsg = (msg: ToExtension, sender: chrome.runtime.MessageSender) => {
       if (sender.tab?.id !== tabRef.current) return;

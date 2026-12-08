@@ -1,6 +1,6 @@
 import { CLASS_LABEL, SOURCE_LABEL, googleFamily, licenseBadge } from '../shared/catalog';
 import { declarationCss, lineHeightLabel, rgbToHex, round, weightLabel } from '../shared/css';
-import { Bookmark02Icon, LibBookmarkAddIcon as BookmarkAdd02Icon, Cancel01Icon, Copy01Icon, CursorPointer01Icon, PinIcon, RulerIcon, ScanImageIcon, SidebarRightIcon, SysTextFontIcon as TextFontIcon, Tick02Icon, iconSvg } from '../shared/icons';
+import { Bookmark02Icon, Cancel01Icon, Copy01Icon, CursorPointer01Icon, PinIcon, RulerIcon, ScanImageIcon, SidebarRightIcon, SysTextFontIcon as TextFontIcon, Tick02Icon, iconSvg } from '../shared/icons';
 import type { ElementFontInfo } from '../shared/types';
 import { pictureContext } from './context';
 import { OWN_FONT_PREFIX, elementLabel, facesFor, familyCss, fontFacts, loadFaceMap, measureMetrics, resolveRendered, roleOf, type Rendered } from './detect';
@@ -170,7 +170,6 @@ function ensureUi() {
       <button class="db" data-dock="area" aria-label="Read a picture or an area">${iconSvg(ScanImageIcon, 20)}<span class="tip">Read a picture or an area</span></button>
       <button class="db" data-dock="fonts" aria-label="Every font on this page">${iconSvg(TextFontIcon, 20)}<span class="tip">Every font on this page</span></button>
       <button class="db" data-dock="system" aria-label="Type system">${iconSvg(RulerIcon, 20)}<span class="tip">Type system</span></button>
-      <button class="db" data-dock="save" aria-label="Save the font">${iconSvg(BookmarkAdd02Icon, 20)}<span class="tip">Save the font<span class="k">S</span></span></button>
       <span class="sep"></span>
       <button class="db" data-dock="panel" aria-label="Side panel" aria-pressed="false">${iconSvg(SidebarRightIcon, 20)}<span class="tip">Open the side panel</span></button>
       <button class="db stop" data-dock="off" aria-label="Turn off">${iconSvg(Cancel01Icon, 20)}<span class="tip">Turn off<span class="k">Esc</span></span></button>
@@ -239,10 +238,6 @@ function ensureUi() {
       case 'system':
         openPanel({ view: 'system' });
         break;
-      case 'save':
-        if (current && !current.picture) saveCurrent();
-        else flashTip(b, 'Point at some text first');
-        break;
       case 'panel':
         if (panelOpen) chrome.runtime.sendMessage({ type: 'ffp:close-panel-request' }, () => void chrome.runtime.lastError);
         else openPanel({});
@@ -250,6 +245,7 @@ function ensureUi() {
       case 'off':
         // The X closes Font Finder Plus completely: the dock and the side panel.
         if (panelOpen) chrome.runtime.sendMessage({ type: 'ffp:close-panel-request' }, () => void chrome.runtime.lastError);
+        userOff();
         stop();
         break;
     }
@@ -387,7 +383,7 @@ async function saveCurrent() {
   saved = !!reply?.ok;
   if (saved) $('.save').innerHTML = `${iconSvg(Bookmark02Icon, 15, 1.5, true)}<span>Saved</span>`;
   if (!$<HTMLElement>('.foot').hidden) flashButton('.save', saved ? 'Saved' : 'Could not save');
-  else flashTip($('.db[data-dock="save"]'), saved ? `${current.info.displayName ?? current.info.family} saved` : 'Could not save');
+  else flashTip($('.db[data-dock="inspect"]'), saved ? `${current.info.displayName ?? current.info.family} saved` : 'Could not save');
 }
 
 // ------------------------------------------------------------------ tips
@@ -880,7 +876,10 @@ function onKey(e: KeyboardEvent) {
     // Chrome leaves full screen with Esc: never turn off then.
     if (document.fullscreenElement) return;
     if (pinned) setPinned(false);
-    else stop();
+    else {
+      userOff();
+      stop();
+    }
     e.preventDefault();
     return;
   }
@@ -935,6 +934,11 @@ export async function start() {
   addEventListener('scroll', onScroll, true);
   document.documentElement.style.setProperty('cursor', 'crosshair', 'important');
   onStateChange(true);
+}
+
+/** You turned it off on the page: it stops following you to other pages and tabs. */
+function userOff() {
+  chrome.runtime.sendMessage({ type: 'ffp:user-off' }, () => void chrome.runtime.lastError);
 }
 
 export function stop() {

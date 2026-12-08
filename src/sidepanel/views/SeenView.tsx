@@ -2,12 +2,12 @@
 // Search it ("serif", "mono free", "stripe"), pause it per site, delete a site
 // or everything.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CLASS_LABEL, licenseBadge } from '../../shared/catalog';
 import { db } from '../../shared/db';
-import { ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, Delete02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, Delete02Icon, Globe02Icon, PauseIcon, PlayIcon, Search01Icon } from '../../shared/icons';
 import { clearSeen, deleteSeenSite, searchSeen, seenSites, setPaused, type SeenGroup } from '../../shared/seen';
-import type { Settings } from '../../shared/settings';
+import { hasAllSitesAccess, requestAllSitesAccess, type Settings } from '../../shared/settings';
 import { Block } from '../components/Block';
 import { EmptyState, Steps } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
@@ -45,7 +45,15 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
     update({ seenPaused: list });
     toast(list.includes(h) ? `Paused on ${h}` : `Recording again on ${h}`);
   };
-  const turnOff = () => { update({ seenEnabled: false }); toast("Fonts I've seen is off"); };
+  // With access to every site, each page you open is kept (in the background).
+  // Without it, only the pages you read with Font Finder Plus.
+  const [access, setAccess] = useState<boolean | null>(null);
+  useEffect(() => { hasAllSitesAccess().then(setAccess); }, []);
+  const allowAll = async () => {
+    const ok = await requestAllSitesAccess();
+    setAccess(ok);
+    if (ok) toast("Keeping fonts from every site you open");
+  };
   const hostPaused = !!host && paused.includes(host);
 
   const top = (
@@ -75,27 +83,33 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
     );
   }
 
-  const recbar = host && (
+  // The page in this tab, once read, is being kept; without access to every site,
+  // that is the only way pages are kept, so the card offers it instead.
+  const recbar = host ? (
     <section className="section seenrec">
       <i className={`recdot${hostPaused ? ' off' : ''}`} />
       <span className="grow">{hostPaused ? 'Paused on' : 'Recording on'} <b>{host}</b></span>
-      <button className="btn sm2" aria-label={hostPaused ? `Resume recording on ${host}` : `Pause recording on ${host}`} onClick={() => togglePause(host)}>
+      <button className="btn sm2 tip tipr" data-tip={hostPaused ? `Keep fonts from ${host} again` : `Stop keeping fonts from ${host}`} aria-label={hostPaused ? `Resume recording on ${host}` : `Pause recording on ${host}`} onClick={() => togglePause(host)}>
         <Icon icon={hostPaused ? PlayIcon : PauseIcon} size={16} />{hostPaused ? 'Resume' : 'Pause'}
       </button>
     </section>
-  );
+  ) : access === false ? (
+    <section className="section seenrec seenask">
+      <span className="eic"><Icon icon={Globe02Icon} size={18} /></span>
+      <span className="grow"><b>Only pages you read are kept</b><span>Allow every site to keep fonts as you browse</span></span>
+      <button className="btn sm2" onClick={allowAll}>Allow</button>
+    </section>
+  ) : null;
 
   if (count === 0) {
     return (
       <div className="libv lbw seenw">
         {top}
         {recbar}
-        <EmptyState
-          drawing="plain"
-          title="Nothing recorded yet"
-          actions={<button className="btn" onClick={turnOff}>Turn off</button>}
-        >
-          <p>Browse as usual. The fonts on pages you<br />read will show up here.</p>
+        <EmptyState drawing="plain" title="Nothing recorded yet">
+          {access === false
+            ? <p>Read a site with Font Finder Plus<br />and its fonts show up here.</p>
+            : <p>Browse as usual. The fonts on pages<br />you open show up here.</p>}
         </EmptyState>
       </div>
     );
@@ -169,11 +183,8 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
       <Block title="History">
         {!confirm ? (
           <>
-          <p className="lbtext">Kept only in this browser on this computer. Nothing is sent anywhere.</p>
-          <div className="lbacts">
-            <button className="btn" onClick={turnOff}>Turn off</button>
-            <button className="btn lbdel" onClick={() => setConfirm(true)} disabled={!count}><Icon icon={Delete02Icon} size={16} />Delete all</button>
-          </div>
+          <p className="lbtext">Kept only in this browser on this computer. Nothing is sent anywhere. To stop keeping fonts, turn it off in Settings.</p>
+          <button className="btn wide lbdel" onClick={() => setConfirm(true)} disabled={!count}><Icon icon={Delete02Icon} size={16} />Delete all history</button>
           </>
         ) : (
           <div className="lbconfirm" role="alert">

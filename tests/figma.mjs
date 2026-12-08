@@ -206,7 +206,7 @@ const home = await mainText();
 check('Home: file bar, two doors, Fix row and a stand-in note', /This file Northwind type/.test(home) && /Bring a website's type in/.test(home) && /Paste from Font Finder Plus/.test(home) && /See your type on the web/.test(home) && /Fix a captured page/.test(home) && /2 text styles use a stand-in/.test(home) && (await page.locator('#recheck').count()) === 1 && (await page.locator('[data-go="settings"]').count()) === 1, home.slice(0, 200));
 const headGap = await page.evaluate(() => { const h = document.querySelector('.ht h3'); const p = h.nextElementSibling; return Math.round(p.getBoundingClientRect().top - h.getBoundingClientRect().bottom); });
 const sizes = await page.evaluate(() => ({ card: getComputedStyle(document.querySelector('.card')).borderRadius, btn: document.querySelector('#recheck').getBoundingClientRect().height, sq: document.querySelector('.sqbtn').getBoundingClientRect().height }));
-check('cards have 18px corners, headings sit 6px from their text, buttons are 38px', sizes.card === '18px' && headGap === 6 && sizes.btn === 38 && sizes.sq === 38, `${sizes.card} gap ${headGap} btn ${sizes.btn} sq ${sizes.sq}`);
+check('cards have 16px corners, headings sit 6px from their text, buttons are 40px', sizes.card === '16px' && headGap === 6 && sizes.btn === 40 && sizes.sq === 40, `${sizes.card} gap ${headGap} btn ${sizes.btn} sq ${sizes.sq}`);
 await shot('home');
 await page.click('#recheck');
 check('Check again asks the plugin', await waitSent((m) => m.type === 'recheck'));
@@ -326,7 +326,7 @@ check('picking Not used unticks the style', (await page.locator('[data-use][aria
 await page.locator('.srow', { hasText: 'Heading 2' }).locator('.rolebtn').click();
 await page.click('[data-role][data-value="h2"]');
 await page.click('#web-next');
-check('Pick a site: a 44px field and recent sites as chips', (await page.locator('.field').evaluate((e) => e.getBoundingClientRect().height)) === 44 && (await page.locator('.rchip').count()) === 2 && (await page.locator('#copy').isDisabled()));
+check('Pick a site: a 40px field and recent sites as chips', (await page.locator('.field').evaluate((e) => e.getBoundingClientRect().height)) === 40 && (await page.locator('.rchip').count()) === 2 && (await page.locator('#copy').isDisabled()));
 await page.fill('#site', 'ledgerly.example/pricing');
 check('a typed site enables Copy for Chrome', !(await page.locator('#copy').isDisabled()) && /Copy for Chrome/.test(await page.textContent('#copy')));
 await shot('web-site');

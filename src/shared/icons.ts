@@ -119,3 +119,4 @@ export {
   ComputerIcon as SysComputerIcon,
 } from '@hugeicons/core-free-icons';
 // end System tab redesign icons
+export { Globe02Icon } from '@hugeicons/core-free-icons';

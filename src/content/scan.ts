@@ -161,8 +161,9 @@ export async function scanPage(): Promise<PageScan> {
       combos.set(key, c);
     }
     if (c.text.length < 300) c.text += ownText(el).slice(0, 120) + ' ';
-    c.els.push({ el, cs, hidden: hidden.has(el) });
-    if (!hidden.has(el)) c.allHidden = false;
+    const isHidden = hidden.has(el) || isClipped(el);
+    c.els.push({ el, cs, hidden: isHidden });
+    if (!isHidden) c.allHidden = false;
   }
 
   await settleLazyFonts([...combos.values()]);
@@ -179,8 +180,9 @@ export async function scanPage(): Promise<PageScan> {
       iconFonts.add(cleanFamilyName(parseFamilyList(combo.fontFamily)[0] ?? r.family));
       continue;
     }
-    // Invisible text whose font has not been added yet (sites often add it on scroll): not evidence of a failure.
-    if (combo.allHidden && r.fellBackFrom.length) continue;
+    // Text nobody can see right now (closed menus, collapsed panels, screen-reader-only text):
+    // its font is not one you see on the page, so it is not listed.
+    if (combo.allHidden) continue;
     const key = fontKey(r);
     let f = fonts.get(key);
     if (!f) {
@@ -235,7 +237,7 @@ export async function scanPage(): Promise<PageScan> {
     for (const { el, cs, hidden: isHidden } of combo.els) {
       elementCount++;
       f.elementCount++;
-      if (isHidden || isClipped(el)) f.hiddenCount++;
+      if (isHidden) f.hiddenCount++;
       const role: Role = roleOf(el);
       f.roles[role] = (f.roles[role] ?? 0) + 1;
       const size = parseFloat(cs.fontSize);

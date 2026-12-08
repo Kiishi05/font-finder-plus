@@ -1135,9 +1135,9 @@ try {
       await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="inspect"]').classList.add('saytip'));
       await cap(page, F, 2, 'Dock · Tooltip showing', OP);
       await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="inspect"]').classList.remove('saytip'));
-      await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="save"]').classList.add('saytip'));
-      await cap(page, F, 2.1, 'Dock · Tooltip on Save the font', OP);
-      await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="save"]').classList.remove('saytip'));
+      await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="system"]').classList.add('saytip'));
+      await cap(page, F, 2.1, 'Dock · Tooltip on Type system', OP);
+      await shadowEval(page, (sr) => sr.querySelector('.db[data-dock="system"]').classList.remove('saytip'));
     });
     const h1 = await page.locator('h1').boundingBox();
     await step(F, 'Tips', async () => {
@@ -1287,7 +1287,7 @@ if (want('Figma plugin')) {
     const paste = (t) => page.evaluate((x) => { const dt = new DataTransfer(); dt.setData('text/plain', x); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }, t);
     const dark = (on) => page.evaluate((d) => document.documentElement.classList.toggle('figma-dark', d), on);
     // The window scrolls inside; grow it so the whole screen shows, then snapshot.
-    const shotP = async (order, state, { keepToast = false, withDark = false } = {}) => {
+    const shotP = async (order, state, { keepToast = false, withDark = true } = {}) => {
       if (!keepToast) await page.evaluate(() => { document.getElementById('toast').hidden = true; });
       for (const theme of withDark ? ['light', 'dark'] : ['light']) {
         await dark(theme === 'dark');

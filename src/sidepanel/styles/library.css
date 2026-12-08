@@ -415,3 +415,10 @@
 @media (hover: hover) and (pointer: fine) { .lbw .lbsubtop .backbtn.bdel:hover { background: var(--red-soft); color: var(--red-text); } }
 /* Font pills a full board can't take */
 .lbw .addpills .fpill:disabled { opacity: 0.4; cursor: default; }
+
+/* ===== Fonts I've seen: access card ===== */
+.lbw .seenask { align-items: center; }
+.lbw .seenask .eic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--dchip); color: var(--ink); }
+.lbw .seenask .grow { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
+.lbw .seenask .grow b { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; }
+.lbw .seenask .grow span { font: 400 12px/16px var(--ui); color: var(--ddesc); }

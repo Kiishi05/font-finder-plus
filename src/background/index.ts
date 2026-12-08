@@ -4,6 +4,9 @@ import { googleFamily } from '../shared/catalog';
 import { saveFont } from '../shared/db';
 import { arrayBufferToBase64, sendToTab, type PingReply, type ToExtension } from '../shared/messages';
 import { recordFromInfo, sampleFromInfo } from '../shared/records';
+import { recordSeen } from '../shared/seen';
+import { getSettings } from '../shared/settings';
+import type { PageScan } from '../shared/types';
 
 const MENU_ID = 'ffp-inspect';
 const IMAGE_MENU_ID = 'ffp-identify-image';
@@ -42,7 +45,100 @@ async function toggleInspector(tabId: number, forceOn?: boolean) {
   if (!state.ok) return state;
   const on = forceOn ?? !state.inspecting;
   await sendToTab(tabId, { type: 'ffp:inspect', on });
+  const windowId = await chrome.tabs.get(tabId).then((t) => t.windowId, () => null);
+  if (windowId != null) await setOn(windowId, on);
   return { ok: true, inspecting: on };
+}
+
+// ------------------------------------------------------------------ on as you browse
+// Once you turn Font Finder Plus on in a window, it stays on as you move between
+// tabs and open new pages, until you turn it off (the icon, the dock's X, Esc or
+// closing the side panel). Chrome only lets it start by itself on sites it may
+// read: every site once you allow it, otherwise only the page you clicked it on.
+
+const onKey = (windowId: number) => `on:${windowId}`;
+async function isOn(windowId: number): Promise<boolean> {
+  const st = await chrome.storage.session.get(onKey(windowId)).catch(() => ({}) as Record<string, unknown>);
+  return !!st[onKey(windowId)];
+}
+async function setOn(windowId: number, on: boolean) {
+  await chrome.storage.session.set({ [onKey(windowId)]: on }).catch(() => undefined);
+}
+
+/** Missing access to a site (normal without "every site"); the side panel offers it. */
+const NO_ACCESS = /must request permission|cannot access contents of url|permission to access/i;
+
+/** Start the dock in a tab, when Chrome lets the extension run there. Quiet when it cannot. */
+async function followInto(tabId: number) {
+  const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
+  if (ping) {
+    if (!ping.inspecting) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
+    return;
+  }
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  } catch (err) {
+    const msg = String(err);
+    if (NO_ACCESS.test(msg)) {
+      await chrome.storage.session.set({ [`needsAccess:${tabId}`]: true }).catch(() => undefined);
+      return;
+    }
+    const url = await chrome.tabs.get(tabId).then((t) => t.url, () => undefined);
+    const fileAccess = await chrome.extension.isAllowedFileSchemeAccess().catch(() => false);
+    await chrome.storage.session.set({ [`injectError:${tabId}`]: explainInjectError(msg, url, fileAccess) }).catch(() => undefined);
+    return;
+  }
+  await chrome.storage.session.remove([`injectError:${tabId}`, `needsAccess:${tabId}`]).catch(() => undefined);
+  await sendToTab(tabId, { type: 'ffp:inspect', on: true });
+}
+
+// The tab you were on in each window, to turn the dock off there when you switch away.
+const activeTab = new Map<number, number>();
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  const prev = activeTab.get(windowId);
+  activeTab.set(windowId, tabId);
+  if (!(await isOn(windowId))) return;
+  if (prev != null && prev !== tabId) {
+    sendToTab(prev, { type: 'ffp:inspect', on: false }, 500);
+    sendToTab(prev, { type: 'ffp:highlight', key: null }, 500);
+  }
+  followInto(tabId);
+});
+
+// ------------------------------------------------------------------ Fonts I've seen
+// With "Keep fonts I've seen" on and access to every site, each page you open is
+// read in the background and its fonts kept, whether or not the panel is open.
+// Without access to every site, only the pages you read are kept.
+
+const recording = new Set<number>();
+async function recordTab(tabId: number, url: string | undefined) {
+  if (!url || !/^https?:/i.test(url) || recording.has(tabId)) return;
+  const s = await getSettings();
+  if (!s.seenEnabled) return;
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return;
+  }
+  if (s.seenPaused.includes(host)) return;
+  recording.add(tabId);
+  try {
+    // Give the page a moment to load its fonts.
+    await new Promise((r) => setTimeout(r, 1500));
+    const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
+    // Not read yet: only with access to every site may it read the page by itself.
+    if (!ping) {
+      if (!(await chrome.permissions.contains({ origins: ['<all_urls>'] }))) return;
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+    }
+    const r = await sendToTab<{ ok: boolean; scan?: PageScan }>(tabId, { type: 'ffp:scan' }, 30000);
+    if (r?.ok && r.scan) await recordSeen(r.scan);
+  } catch {
+    // A page Chrome keeps extensions off: nothing to keep.
+  } finally {
+    recording.delete(tabId);
+  }
 }
 
 // Windows whose side panel is open (the panel keeps a port connected).
@@ -55,6 +151,8 @@ chrome.runtime.onConnect.addListener((port) => {
   if (!m) return;
   const windowId = Number(m[1]);
   openPanels.add(windowId);
+  // An open side panel means Font Finder Plus is on in this window.
+  setOn(windowId, true);
   tellTabs(windowId, true);
   port.onDisconnect.addListener(async () => {
     openPanels.delete(windowId);
@@ -67,6 +165,7 @@ chrome.runtime.onConnect.addListener((port) => {
     const kept = keepDock.get(windowId);
     keepDock.delete(windowId);
     if (kept && Date.now() - kept < 3000) return;
+    await setOn(windowId, false);
     const tabs = await chrome.tabs.query({ windowId });
     for (const t of tabs) if (t.id != null) sendToTab(t.id, { type: 'ffp:inspect', on: false }, 500);
   });
@@ -92,8 +191,12 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 // A new page in a tab: forget any "cannot read this page" message from the last one.
-chrome.tabs.onUpdated.addListener((tabId, info) => {
-  if (info.status === 'loading') chrome.storage.session.remove(`injectError:${tabId}`).catch(() => undefined);
+// Once it has loaded, the dock follows you onto it and Fonts I've seen keeps its fonts.
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status === 'loading') chrome.storage.session.remove([`injectError:${tabId}`, `needsAccess:${tabId}`]).catch(() => undefined);
+  if (info.status !== 'complete') return;
+  if (tab.active && (await isOn(tab.windowId))) await followInto(tabId);
+  recordTab(tabId, tab.url);
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -168,6 +271,14 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
     case 'ffp:inject':
       toggleInspector(msg.tabId, msg.startInspecting).then(reply);
       return true;
+    case 'ffp:inspector-state':
+      // You turned the dock on in a page: that page counts as read for Fonts I've seen.
+      if (msg.on && sender.tab?.id != null) recordTab(sender.tab.id, sender.tab.url);
+      return false;
+    case 'ffp:user-off':
+      if (sender.tab?.windowId != null) setOn(sender.tab.windowId, false);
+      reply({ ok: true });
+      return false;
   }
   void sender;
   return false;
