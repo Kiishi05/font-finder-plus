@@ -122,6 +122,16 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   const online = useOnline();
   const [cssCopied, flashCss] = useFlash();
   const [errCopied, flashErr] = useFlash();
+  // Save all shows filled once every font on the page is in the collection named after this site.
+  const pageIds = (scan?.fonts ?? []).map((f) => fontId(f.family, f.source));
+  const allSaved = useLiveQuery(async () => {
+    if (!pageIds.length || !scan?.host) return false;
+    const cols = (await db.collections.toArray()).filter((c) => c.name === scan.host).map((c) => c.id!);
+    if (!cols.length) return false;
+    const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
+    const inSite = new Set(rows.filter((r) => r.collectionIds.some((c) => cols.includes(c))).map((r) => r.fontId));
+    return inSite.size >= new Set(pageIds).size;
+  }, [pageIds.join('|'), scan?.host]) ?? false;
 
   useEffect(() => {
     hasAllSitesAccess().then(setCanInject);
@@ -325,6 +335,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   // after the site. Undo takes back the collection and the fonts it newly saved.
   const saveAll = async () => {
     if (!scan?.fonts.length) return;
+    if (allSaved) return toast(`Every font here is already in “${scan.host}”`);
     const n = await db.collections.count();
     const colId = await db.collections.add({ name: scan.host || 'This page', color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
     const fresh: number[] = [];
@@ -368,8 +379,8 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
             <button className="iconbtn sm tip" data-tip={cssCopied ? 'Copied' : 'Copy all CSS'} aria-label={cssCopied ? 'Copied' : 'Copy all CSS'} onClick={copyAll}>
               <Icon icon={cssCopied ? Tick02Icon : SourceCodeIcon} size={17} />
             </button>
-            <button className="iconbtn sm tip" data-tip="Save all" aria-label={`Save all ${plural(scan.fonts.length, 'font')}`} onClick={saveAll}>
-              <Icon icon={Bookmark02Icon} size={17} />
+            <button className="iconbtn sm tip" aria-pressed={allSaved} data-tip={allSaved ? 'All saved' : 'Save all'} aria-label={allSaved ? `All ${plural(scan.fonts.length, 'font')} are saved` : `Save all ${plural(scan.fonts.length, 'font')}`} onClick={saveAll}>
+              <Icon icon={Bookmark02Icon} size={17} filled={allSaved} />
             </button>
             <button className="iconbtn sm tip" data-tip="Share card" aria-label="Share card" onClick={onShare}>
               <Icon icon={Share08Icon} size={17} />

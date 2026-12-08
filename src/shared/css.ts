@@ -86,6 +86,29 @@ function paintRgba(color: string): [number, number, number, number] | null {
   }
 }
 
+/** [r, g, b, a] for any CSS colour (a from 0 to 1), or null. */
+export function colorParts(color: string): number[] | null {
+  const m = color.match(/^\s*rgba?\(([^)]+)\)\s*$/);
+  const parts = m ? m[1].split(/[\s,/]+/).filter(Boolean).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : Number(v))) : null;
+  if (parts && !parts.some((n) => Number.isNaN(n))) return parts.length === 3 ? [...parts, 1] : parts;
+  const p = paintRgba(color);
+  return p ? [...p] : null;
+}
+
+/**
+ * The colour you actually see: a see-through text colour mixed onto the background behind it
+ * (as an eyedropper in Figma would pick it), as rgb().
+ */
+export function seenColor(color: string, background: string | null, opacity = 1): string {
+  const fg = colorParts(color);
+  if (!fg) return color;
+  const bg = (background && colorParts(background)) || [255, 255, 255, 1];
+  const a = (fg[3] ?? 1) * opacity;
+  if (a >= 1) return `rgb(${fg[0]}, ${fg[1]}, ${fg[2]})`;
+  const mix = (i: number) => Math.round(fg[i] * a + bg[i] * (1 - a));
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
+}
+
 export function rgbToHex(color: string): string {
   const m = color.match(/^\s*rgba?\(([^)]+)\)\s*$/);
   let parts: number[] | null = m ? m[1].split(/[\s,/]+/).filter(Boolean).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : Number(v))) : null;

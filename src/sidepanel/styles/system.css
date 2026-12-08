@@ -631,3 +631,9 @@
 .svw .figpaste .fpmissing { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
 .svw .figpaste .fpmissing .btn.sm { height: 28px; padding: 0 10px; gap: 4px; font: 500 12px/14px var(--ui); }
 .svw .figpaste .fpwl { font: 400 12px/16px var(--ui); color: var(--ddesc); margin: 4px 0 -2px; }
+/* Pasted styles 4px further apart; the "Not in your styles" list has no lines */
+.svw .figpaste .landed { gap: 4px; }
+.svw .figpaste .fpmissing .lrow2 { border-top: 0; padding: 6px 0; }
+.svw .figpaste .fpmh { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
+.svw .figpaste .fpmh b { font: 500 13px/18px var(--ui); color: var(--ink); }
+.svw .figpaste .fpmh .inf { display: inline-grid; place-items: center; color: var(--ddesc); }

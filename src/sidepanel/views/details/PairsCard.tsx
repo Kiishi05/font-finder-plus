@@ -37,7 +37,7 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
           <Icon icon={ArrowDown01Icon} size={16} className={all ? 'flip' : undefined} />{all ? 'Show fewer' : `Show all ${pairs.length}`}
         </button>
       )}
-      {pairs.length > 0 && <p className="dnote">Suggestions, not rules: a contrasting style, a similar x-height ratio, and well-made, widely used free families.</p>}
+      {pairs.length > 0 && <p className="dnote">Proven pairings come first, then free families with a contrasting style and a similar x-height. Suggestions, not rules.</p>}
     </Block>
   );
 }

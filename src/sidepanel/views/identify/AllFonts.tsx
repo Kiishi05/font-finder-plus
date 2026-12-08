@@ -332,16 +332,18 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   );
   const foot = (
     <>
-      {hiddenCount > 0 && !pending && `${hiddenCount} more ${hiddenCount === 1 ? 'bit' : 'bits'} of text could not be read clearly enough to compare, so ${hiddenCount === 1 ? 'it is' : 'they are'} left out. `}
-      Matched on this computer against Google Fonts and Fontshare{samePage ? ' and the fonts this page uses' : ''}. A paid font gets its closest free look-alike, not its name, unless the name is written in the picture.
+      {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
+      Matched on this computer with free fonts{samePage ? ' and this page\'s fonts' : ''}. A paid font shows its closest free look-alike unless its name is in the picture.
     </>
   );
   const cards = (
     <>
       {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
-      {blocks.map((b, i) => left(i) || !isRep(i) ? null : (
-        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j) && isRep(j)).length} block={b} places={groupOf(i).length} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => { const next = { ...pick }; for (const j of groupOf(i)) next[j] = f; setPick(next); }} onOpen={open} toast={toast} />
+      {/* Cards appear once the lines are grouped by font, so the list never jumps from several cards to one. */}
+      {!groups && blocks.length > 0 && <section className="section ires blockcard"><p className="iwhy">Comparing letters in {blocks.length === 1 ? 'the text' : `${blocks.length} parts of the picture`}…</p></section>}
+      {groups && blocks.map((b, i) => left(i) || !isRep(i) ? null : (
+        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j) && isRep(j)).length} block={b} members={groupOf(i).filter((j) => !left(j)).map((j) => blocks[j]).sort((x, y) => x.box.y0 - y.box.y0)} places={groupOf(i).length} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => { const next = { ...pick }; for (const j of groupOf(i)) next[j] = f; setPick(next); }} onOpen={open} toast={toast} />
       ))}
     </>
   );
@@ -360,7 +362,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
 }
 
 /** The block cut out of the picture, and the colour around its letters (for the box it sits in). */
-function crop(image: HTMLCanvasElement, b: TextBlock['box']): { url: string; bg: string; dark: boolean } {
+function crop(image: HTMLCanvasElement, b: TextBlock['box'], only?: { x0: number; y0: number; x1: number; y1: number }[]): { url: string; bg: string; dark: boolean } {
   const pad = 4;
   const x = Math.max(0, b.x0 - pad), y = Math.max(0, b.y0 - pad);
   const w = Math.min(image.width - x, b.x1 - b.x0 + pad * 2), h = Math.min(image.height - y, b.y1 - b.y0 + pad * 2);
@@ -373,6 +375,22 @@ function crop(image: HTMLCanvasElement, b: TextBlock['box']): { url: string; bg:
   const px = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]].map(([cx, cy]) => [...ctx.getImageData(cx, cy, 1, 1).data.slice(0, 3)]);
   const mid = [0, 1, 2].map((k) => px.map((p) => p[k]).sort((p, q) => p - q)[1]);
   const luma = (0.299 * mid[0] + 0.587 * mid[1] + 0.114 * mid[2]) / 255;
+  // Only these lines: anything else inside the box (a word beside them, another line) is painted over
+  // with the background, so the crop shows exactly the text that was matched.
+  if (only?.length) {
+    const keep = document.createElement('canvas');
+    keep.width = c.width;
+    keep.height = c.height;
+    const k = keep.getContext('2d')!;
+    k.fillStyle = `rgb(${mid.join(',')})`;
+    k.fillRect(0, 0, keep.width, keep.height);
+    for (const r of only) {
+      const rx = Math.max(0, r.x0 - 3 - x), ry = Math.max(0, r.y0 - 3 - y);
+      const rw = Math.min(c.width - rx, r.x1 - r.x0 + 6), rh = Math.min(c.height - ry, r.y1 - r.y0 + 6);
+      if (rw > 0 && rh > 0) k.drawImage(c, rx, ry, rw, rh, rx, ry, rw, rh);
+    }
+    return { url: keep.toDataURL('image/png'), bg: `rgb(${mid.join(',')})`, dark: luma < 0.5 };
+  }
   return { url: c.toDataURL('image/png'), bg: `rgb(${mid.join(',')})`, dark: luma < 0.5 };
 }
 
@@ -465,11 +483,12 @@ function NamedCard({ n, where, onOpen, image, toast }: { n: NamedFont; where: 'p
   );
 }
 
-function BlockCard({ i, block, places = 1, image, result, named, picked, onPick, onOpen, toast }: {
-  i: number; block: TextBlock; places?: number; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
+function BlockCard({ i, block, members, places = 1, image, result, named, picked, onPick, onOpen, toast }: {
+  i: number; block: TextBlock; members?: TextBlock[]; places?: number; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
   picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void;
 }) {
-  const thumb = useMemo(() => crop(image, block.box), [image, block]);
+  // Every place in the picture this card covers (up to three), top to bottom, each showing only its own lines.
+  const thumbs = useMemo(() => (members?.length ? members : [block]).slice(0, 3).map((b) => crop(image, b.box, b.lines.map((l) => l.line.bbox))), [image, block, members]);
   const m = result?.matches.find((x) => x.family === picked) ?? result?.matches[0] ?? null;
   const g = useGoogleFontReady(m && !m.onPage ? m.family : null);
   const sample = block.text.slice(0, 60);
@@ -535,7 +554,7 @@ function BlockCard({ i, block, places = 1, image, result, named, picked, onPick,
   // A: a card like the best match: your picture, the font, your text in it large, then actions.
   return (
     <section className="section ires blockcard ihero" aria-label={`Text style ${i + 1}`}>
-      <div className="ipicstrip"><span className="from" style={{ background: thumb.bg }}><img src={thumb.url} alt="This line in your picture" /></span></div>
+      <div className="ipicstrip">{thumbs.map((t, k) => <span key={k} className="from" style={{ background: t.bg }}><img src={t.url} alt={thumbs.length > 1 ? `Place ${k + 1} in your picture` : 'This text in your picture'} /></span>)}</div>
       <div className="ihbody">
         {head}
         {!result && <p className="iwhy">Comparing letters…</p>}

@@ -1058,8 +1058,11 @@ try {
   await panel.waitForSelector('.toast.withact', { timeout: 4000 }).catch(() => {});
   const saveAllToast = await panel.locator('.toast').innerText().catch(() => '');
   const colsAfter = await cols();
+  await panel.waitForSelector('.pstatus button[aria-label^="All "][aria-pressed="true"]', { timeout: 4000 }).catch(() => {});
+  const filled = await panel.locator('.pstatus button[aria-pressed="true"][aria-label^="All "]').count();
   await panel.locator('.toast .tact').click().catch(() => {});
   await panel.waitForTimeout(400);
+  check('once saved, the Save all bookmark is filled', filled === 1);
   check('Save all on the Page tab keeps every font in a new collection, and Undo takes it back', /^Saved \d+ fonts? to/.test(saveAllToast) && colsAfter === saColsBefore + 1 && (await cols()) === saColsBefore, `${saveAllToast} · ${saColsBefore} → ${colsAfter} → ${await cols()}`);
 
   // Unit checks for the Use with my fonts maths and the Figma type format.

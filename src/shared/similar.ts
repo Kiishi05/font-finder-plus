@@ -194,46 +194,123 @@ const PARTNERS: Record<Classification, Classification[]> = {
 };
 
 /**
- * Suggested pairs. The usual rules: contrast in style (a serif with a sans),
- * similar x-height so the two sit well together on a line, and well-made,
- * widely used families. These are suggestions, not rules.
+ * Pairings designers use again and again (heading font, then body fonts), from type
+ * specimens and the Google Fonts pairing guides. These come first: a proven pair beats
+ * a measured guess.
+ */
+const PROVEN: [string, string[]][] = [
+  ['Playfair Display', ['Source Sans 3', 'Lato', 'Inter']],
+  ['Merriweather', ['Open Sans', 'Source Sans 3']],
+  ['Montserrat', ['Merriweather', 'Lora', 'Open Sans', 'Hind']],
+  ['Oswald', ['Open Sans', 'Lato', 'Roboto']],
+  ['Bebas Neue', ['Montserrat', 'Open Sans', 'Lato']],
+  ['Anton', ['Roboto', 'Open Sans']],
+  ['Poppins', ['Lora', 'Open Sans', 'Inter']],
+  ['Raleway', ['Merriweather', 'Lora', 'Open Sans']],
+  ['Fraunces', ['Inter', 'Work Sans', 'DM Sans']],
+  ['DM Serif Display', ['DM Sans', 'Inter']],
+  ['Libre Baskerville', ['Source Sans 3', 'Lato']],
+  ['Cormorant Garamond', ['Montserrat', 'Lato', 'Proza Libre']],
+  ['EB Garamond', ['Lato', 'Inter', 'Work Sans']],
+  ['Abril Fatface', ['Poppins', 'Lato', 'Open Sans']],
+  ['Space Grotesk', ['Inter', 'IBM Plex Sans']],
+  ['Archivo Black', ['Archivo', 'Roboto']],
+  ['Instrument Serif', ['Inter', 'Instrument Sans', 'Geist']],
+  ['Newsreader', ['Inter']],
+  ['Bricolage Grotesque', ['Inter', 'DM Sans']],
+  ['Syne', ['Inter']],
+  ['Young Serif', ['Inter']],
+  ['Prata', ['Lato']],
+  ['Libre Caslon Display', ['Libre Caslon Text', 'Inter']],
+  ['Libre Franklin', ['Libre Baskerville']],
+  ['Work Sans', ['Crimson Pro', 'Lora']],
+  ['Karla', ['Spectral']],
+  ['Inter', ['Source Serif 4', 'Merriweather']],
+  ['Lato', ['Merriweather']],
+  ['Open Sans', ['Lora', 'Merriweather']],
+  ['Roboto', ['Roboto Slab', 'Lora']],
+];
+
+/** "IBM Plex Serif" and "IBM Plex Sans" share a base: superfamilies drawn to work together. */
+const baseName = (f: string) => f.replace(/(\s+(Sans|Serif|Slab|Display|Text|Mono|Pro|SC|\d+))+$/i, '').trim();
+
+/**
+ * Suggested pairs, in order of how sure we are:
+ * 1. A sister family from the same superfamily (IBM Plex Sans with IBM Plex Serif).
+ * 2. A proven pairing designers use widely.
+ * 3. A measured match among the most used families: contrast in style (a serif with a
+ *    sans), a similar x-height so the two sit well on a line.
+ * Body partners are always text faces with regular and bold weights; heading partners are
+ * families made for headings or strong enough at large sizes.
  */
 export function pairsFor(target: Shape, cls: Classification, opts: { exclude?: string; limit?: number; usedAs?: 'heading' | 'body' | null } = {}): Pair[] {
   const list = load();
+  const byName = new Map(list.map((e) => [e.family.toLowerCase(), e]));
   const xr = target.x / target.cap;
   // The partner takes the other role. How the page uses the font decides first (a body font gets a
   // heading partner); with no page, its style decides (display and script fonts are headings).
-  const role: Pair['role'] = opts.usedAs === 'body' ? 'heading' : opts.usedAs === 'heading' ? 'body' : cls === 'display' || cls === 'script' ? 'body' : cls === 'sans' ? 'heading' : 'body';
-  // Body text needs a text face: no display or script fonts, nothing all-caps, condensed or very heavy.
-  // Headings can take a display font.
+  // A font that cannot set paragraphs (all caps, condensed, very heavy: Bebas Neue, Anton) is a heading font.
+  const headingOnly = cls === 'display' || cls === 'script' || xr >= 0.85 || target.w < 0.46 || (target.stem != null && target.stem >= 0.14);
+  const role: Pair['role'] = opts.usedAs === 'body' && !headingOnly ? 'heading' : opts.usedAs === 'heading' || headingOnly ? 'body' : cls === 'sans' ? 'heading' : 'body';
   const partners = (PARTNERS[cls] ?? PARTNERS.unknown).filter((c) => role === 'heading' || c === 'serif' || c === 'sans');
+  const weights = (f: string) => googleFamily(f)?.w ?? [];
+  // Body text needs a text face: no display or script fonts, nothing all-caps, condensed or very heavy,
+  // with a regular and a bold weight to set paragraphs and their emphasis.
   const textFace = (e: Entry) =>
     !/\b(Condensed|Compressed|Narrow|Display|Poster|Stencil|Inline|Outline|Shadow|Decorative|Caps|SC)\b/.test(e.family) &&
+    (e.c === 'serif' || e.c === 'sans') &&
     e.shape.x / e.shape.cap < 0.85 && // real lowercase: in all-caps fonts (Bebas Neue, Cinzel) it is small caps
     e.shape.asc > 0.65 && // ascenders taller than the x-height, as body text needs
     e.shape.w > 0.46 && // not condensed (Oswald, Rajdhani, Barlow Condensed)
-    (e.shape.stem == null || (e.shape.stem >= 0.06 && e.shape.stem < 0.14)); // neither hairline nor heavy (Anton)
+    (e.shape.stem == null || (e.shape.stem >= 0.06 && e.shape.stem < 0.14)) && // neither hairline nor heavy (Anton)
+    (e.source === 'fontshare' || (weights(e.family).includes('400') && weights(e.family).includes('700')));
+  // A heading partner: a display or serif made for large sizes, or any family with a bold weight.
+  const headingFace = (e: Entry) => e.c !== 'mono' && e.c !== 'script' && (e.c === 'display' || weights(e.family).some((w) => Number(w) >= 600));
+  const fits = (e: Entry) => (role === 'body' ? textFace(e) : headingFace(e));
+  const self = (opts.exclude ?? '').toLowerCase();
   const out: Pair[] = [];
-  const firstWords = new Set<string>();
+  const taken = new Set<string>();
+  // Proven pairs skip the heading test (Instrument Serif has one weight and is still a fine heading),
+  // but a body partner must always be able to set paragraphs.
+  const add = (e: Entry | undefined, reason: string, proven = false) => {
+    if (!e || out.length >= (opts.limit ?? 6)) return;
+    const k = e.family.toLowerCase();
+    if (k === self || taken.has(k) || (proven && role === 'heading' ? false : !fits(e))) return;
+    taken.add(k);
+    out.push({ family: e.family, role, reason });
+  };
+  const kindOf = (e: Entry) => (e.c === 'serif' ? 'serif' : e.c === 'sans' ? 'sans' : e.c);
+  // 1. Sister families.
+  if (self) {
+    const base = baseName(opts.exclude!).toLowerCase();
+    for (const e of list) {
+      if (e.family.toLowerCase() !== self && baseName(e.family).toLowerCase() === base && e.c !== cls && e.p <= 1500) {
+        add(e, `From the same type family as ${opts.exclude}, drawn to work together.`);
+      }
+    }
+  }
+  // 2. Proven pairings, in the direction the role asks for.
+  if (self) {
+    for (const [heading, bodies] of PROVEN) {
+      if (role === 'body' && heading.toLowerCase() === self) for (const b of bodies) add(byName.get(b.toLowerCase()), `A proven pairing: ${opts.exclude} headings with ${b} body text are used together widely.`, true);
+      if (role === 'heading' && bodies.some((b) => b.toLowerCase() === self)) add(byName.get(heading.toLowerCase()), `A proven pairing: ${heading} headings with ${opts.exclude} body text are used together widely.`, true);
+    }
+  }
+  // 3. A measured match among the most used, well-made families.
   const candidates = list
-    .filter((e) => partners.includes(e.c) && e.family !== opts.exclude && e.p <= 400 && (role === 'heading' || textFace(e)))
+    .filter((e) => partners.includes(e.c) && e.p <= 150 && fits(e))
     .map((e) => {
       const ex = e.shape.x / e.shape.cap;
       const fit = Math.abs(ex - xr) * 8 + Math.abs(e.shape.w - target.w) * 2;
-      return { e, fit: fit + e.p / 400 };
+      return { e, fit: fit + e.p / 150 };
     })
     .sort((a, b) => a.fit - b.fit);
+  const firstWords = new Set(out.map((p) => p.family.split(' ')[0]));
   for (const { e } of candidates) {
     const fw = e.family.split(' ')[0];
     if (firstWords.has(fw)) continue;
     firstWords.add(fw);
-    const kind = e.c === 'serif' ? 'serif' : e.c === 'sans' ? 'sans' : e.c;
-    out.push({
-      family: e.family,
-      role,
-      reason: `A ${kind} for ${role === 'body' ? 'body text' : 'headings'}, with a similar x-height ratio so the two sit well together.`,
-    });
-    if (out.length >= (opts.limit ?? 6)) break;
+    add(e, `A ${kindOf(e)} for ${role === 'body' ? 'body text' : 'headings'}, with a similar x-height ratio so the two sit well together.`);
   }
   return out;
 }

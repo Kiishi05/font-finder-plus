@@ -1,5 +1,27 @@
 import { CLASS_LABEL, SOURCE_LABEL, googleFamily, licenseBadge } from '../shared/catalog';
-import { declarationCss, lineHeightLabel, rgbToHex, round, weightLabel } from '../shared/css';
+import { colorParts, declarationCss, lineHeightLabel, rgbToHex, round, seenColor, weightLabel } from '../shared/css';
+
+/** The first solid background behind an element (see-through layers mixed in), or white. */
+function backgroundBehind(el: Element): string {
+  const layers: number[][] = [];
+  for (let p: Element | null = el; p; p = p.parentElement) {
+    const c = colorParts(getComputedStyle(p).backgroundColor);
+    if (c && c[3] > 0) {
+      layers.push(c);
+      if (c[3] >= 1) break;
+    }
+  }
+  let rgb = [255, 255, 255];
+  for (const c of layers.reverse()) rgb = rgb.map((v, i) => Math.round(c[i] * c[3] + v * (1 - c[3])));
+  return `rgb(${rgb.join(', ')})`;
+}
+
+/** The element's own opacity times its parents'. */
+function opacityOf(el: Element): number {
+  let o = 1;
+  for (let p: Element | null = el; p && o > 0.01; p = p.parentElement) o *= Number(getComputedStyle(p).opacity) || 1;
+  return o;
+}
 import { Bookmark02Icon, Cancel01Icon, Copy01Icon, CursorPointer01Icon, PinIcon, RulerIcon, ScanImageIcon, SidebarRightIcon, SysTextFontIcon as TextFontIcon, Tick02Icon, iconSvg } from '../shared/icons';
 import type { ElementFontInfo } from '../shared/types';
 import { pictureContext } from './context';
@@ -37,9 +59,15 @@ let onStateChange: (on: boolean) => void = () => {};
 let paused = false;
 /** Whether the side panel is open in this window (told by the background). */
 let panelOpen = false;
-/** First-run tips above the dock: 0 point, 1 pin, 2 copy, 3 done. Kept in chrome.storage.local. */
+/**
+ * Tips above the dock for new users: 0 point, 1 pin, 2 copy, 3 done. They show the first
+ * three times the dock is turned on, then never again. COACH_KEY 3 means "never show"
+ * (after three runs, or the tips' X). COACH_RUNS counts the runs.
+ */
 let coachStep = 3;
 const COACH_KEY = 'ffp:coachStep';
+const COACH_RUNS = 'ffp:coachRuns';
+const COACH_MAX_RUNS = 3;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const $ = <T extends Element>(sel: string) => root!.querySelector(sel) as T;
@@ -219,7 +247,7 @@ function ensureUi() {
   });
   $('.cx').addEventListener('click', (e) => {
     e.stopPropagation();
-    advanceCoach(3);
+    hideCoachForGood();
   });
   $('.dock').addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button[data-dock]') as HTMLButtonElement | null;
@@ -252,8 +280,9 @@ function ensureUi() {
   });
   initDockDrag();
   chrome.storage?.onChanged?.addListener((changes, area) => {
-    if (area === 'local' && COACH_KEY in changes) {
-      coachStep = Number(changes[COACH_KEY].newValue ?? 0);
+    // Hidden for good in another tab (its X): hide here too.
+    if (area === 'local' && COACH_KEY in changes && Number(changes[COACH_KEY].newValue) >= 3) {
+      coachStep = 3;
       renderCoach();
     }
   });
@@ -389,9 +418,12 @@ function renderCoach() {
 /** When the current tip appeared: each tip stays up long enough to read before the next replaces it. */
 let coachShownAt = 0;
 let coachTimer = 0;
-const COACH_MIN_MS = 2200;
+let coachIdle = 0;
+const COACH_MIN_MS = 1200;
+/** A tip nobody acts on fades on to the next after this long, so none lingers. */
+const COACH_IDLE_MS = 5000;
 
-/** Move the tips on to a step (never back). Step 3 hides them for good. */
+/** Move the tips on to a step (never back). Step 3 hides them for this run. */
 function advanceCoach(to: number) {
   if (coachStep >= to) return;
   // Pointing at text right away would skip step 1 before anyone could read it: wait out the rest of its time.
@@ -401,14 +433,25 @@ function advanceCoach(to: number) {
     coachTimer = window.setTimeout(() => advanceCoach(to), wait);
     return;
   }
-  coachStep = to;
-  coachShownAt = to < 3 ? Date.now() : 0;
+  showCoachStep(to);
+}
+
+function showCoachStep(step: number) {
+  coachStep = step;
+  coachShownAt = step < 3 ? Date.now() : 0;
+  clearTimeout(coachIdle);
+  if (step < 3) coachIdle = window.setTimeout(() => showCoachStep(coachStep + 1), COACH_IDLE_MS);
+  renderCoach();
+}
+
+/** The tips' X: never show them again. */
+function hideCoachForGood() {
   try {
-    chrome.storage.local.set({ [COACH_KEY]: to });
+    chrome.storage.local.set({ [COACH_KEY]: 3 });
   } catch {
     /* not available in tests */
   }
-  renderCoach();
+  showCoachStep(3);
 }
 
 function setPaused(on: boolean) {
@@ -554,7 +597,7 @@ function infoFor(el: Element): Current {
     parentSize,
     lineHeight: cs.lineHeight,
     letterSpacing: cs.letterSpacing,
-    color: cs.color,
+    color: seenColor(cs.color, backgroundBehind(el), opacityOf(el)),
     capHeight: m.cap ? round(m.cap, 1) : null,
     xHeight: m.x ? round(m.x, 1) : null,
     licenseType: facts.licenseType,
@@ -952,10 +995,11 @@ export async function start() {
   setPaused(false);
   addEventListener('keydown', onKey, true);
   try {
-    chrome.storage.local.get(COACH_KEY, (v) => {
-      coachStep = Number(v?.[COACH_KEY] ?? 0);
-      coachShownAt = coachStep < 3 ? Date.now() : 0;
-      renderCoach();
+    chrome.storage.local.get([COACH_KEY, COACH_RUNS], (v) => {
+      const runs = Number(v?.[COACH_RUNS] ?? 0);
+      if (Number(v?.[COACH_KEY] ?? 0) >= 3 || runs >= COACH_MAX_RUNS) return showCoachStep(3);
+      chrome.storage.local.set({ [COACH_RUNS]: runs + 1 });
+      showCoachStep(0);
     });
   } catch {
     coachStep = 3;

@@ -367,7 +367,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
       )}
       {mode === 'done' && clip && result && (
         <div className="fpbody">
-          <p className="fpnote">On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'} Open a style to change its size or weight and see it here as you go.</p>
+          <p className="fpnote">On this page now{missed ? `. ${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on.` : ', every style found a place.'} Open a style to change it.</p>
           <div className="landed">
             {styles.map((s, i) => {
               const a = landed(s);
@@ -404,10 +404,10 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
           </div>
           {offer.length > 0 && (
             <div className="fpmissing">
-              <p className="fpnote">This page also has text your styles leave out. Add a style for it to fill out your type system.</p>
+              <div className="fpmh"><b>Not in your styles</b><span className="tip tipr inf" data-tip="This page has text your styles leave out. Add a style for it to fill out your type system." aria-label="This page has text your styles leave out. Add a style for it to fill out your type system." tabIndex={0}><Icon icon={InformationCircleIcon} size={14} /></span></div>
               {offer.map((r) => (
                 <div key={r} className="lrow2">
-                  <span className="nm"><b>{roleName(r)}</b><small>{counts[r]} on this page, in the site's own style</small></span>
+                  <span className="nm"><b>{roleName(r)}</b><small>{counts[r]} on this page</small></span>
                   <button className="btn sm" onClick={() => { const list = [...styles, fillIn(r, styles, counts)]; edit(list); setOpenRow(list.length - 1); }}><Icon icon={PlusSignIcon} size={14} />Add</button>
                 </div>
               ))}
