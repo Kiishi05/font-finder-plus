@@ -30,6 +30,40 @@ interface BlockResult {
   corrected?: { name: NamedFont; read: string };
 }
 
+/**
+ * Most designs use one or two fonts. Lines whose closest fonts agree are the same font: each line's
+ * best match sits near the top of the other's list. Returns groups of block indexes.
+ */
+export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[]): number[][] {
+  const parent = lists.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const scoreIn = (l: ImageMatch[], fam: string) => l.find((m) => m.family === fam)?.score ?? 0;
+  const near = (a: ImageMatch[], b: ImageMatch[]) => {
+    const ta = a[0], tb = b[0];
+    if (!ta || !tb || ta.score === 0 || tb.score === 0) return false;
+    if (ta.family === tb.family) return true;
+    // Each one's best is close to the top of the other's list.
+    if (scoreIn(b, ta.family) >= tb.score - 6 && scoreIn(a, tb.family) >= ta.score - 6) return true;
+    // Or they share most of their five closest fonts.
+    const fa = new Set(a.slice(0, 5).map((m) => m.family));
+    return b.slice(0, 5).filter((m) => fa.has(m.family)).length >= 3;
+  };
+  for (let i = 0; i < lists.length; i++) {
+    for (let j = i + 1; j < lists.length; j++) {
+      const a = lists[i], b = lists[j];
+      if (!a || !b || fixed[i] || fixed[j]) continue;
+      if (near(a, b)) parent[find(j)] = find(i);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  lists.forEach((_, i) => {
+    const g = groups.get(find(i)) ?? [];
+    g.push(i);
+    groups.set(find(i), g);
+  });
+  return [...groups.values()];
+}
+
 let free: string[] | null = null;
 /** Names of the free fonts we can draw (Google Fonts and Fontshare). */
 const freeNames = () => (free ??= [...allGoogleFamilies(), ...allFreeFonts().filter((f) => f.s === 'fontshare').map((f) => f.name)]);
@@ -112,6 +146,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     return all.filter((n, i) => all.findIndex((m) => squash(m.name) === squash(n.name)) === i);
   }, [lines, blocks, postNames]);
   const [results, setResults] = useState<(BlockResult | null)[]>([]);
+  // Blocks set in the same font, shown as one card. Null until every block is matched.
+  const [groups, setGroups] = useState<number[][] | null>(null);
   const [pick, setPick] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   // The collection Save all made, once it has saved.
@@ -124,10 +160,12 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   useEffect(() => {
     let live = true;
     setResults(blocks.map(() => null));
+    setGroups(null);
     setSavedTo(null);
     (async () => {
       const extra = pageScan ? await pageFontFiles(pageScan.fonts, tabId) : [];
       const out: BlockResult[] = [];
+      const lists: ImageMatch[][] = [];
       for (let i = 0; i < blocks.length; i++) {
         const glyphs = cutGlyphs(image, blocks[i].lines, {});
         const all = glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
@@ -182,14 +220,31 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         const r: BlockResult = { matches, letters: glyphs.length, verdict, nameCheck, corrected };
         if (!live) return;
         out.push(r);
+        lists.push(ranked);
         setResults((prev) => prev.map((x, j) => (j === i ? r : x)));
       }
       if (!live) return;
+      // Lines in the same font become one: matched again with all their letters, which is more accurate.
+      const fixedBlock = blocks.map((b, i) => !!out[i]?.nameCheck || !!out[i]?.corrected || !!names.find((n) => b.lines.some((l) => l.index === n.line)));
+      const found = sameFontGroups(lists, fixedBlock);
+      for (const g of found) {
+        if (g.length < 2) continue;
+        const glyphs = cutGlyphs(image, g.flatMap((i) => blocks[i].lines), {});
+        const all = glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        if (!live) return;
+        if (!all.length) continue;
+        const matches = all.slice(0, 4);
+        const r: BlockResult = { matches, letters: glyphs.length, verdict: imageVerdict(matches.map((m) => m.score), glyphs.length) };
+        for (const i of g) out[i] = r;
+      }
+      setResults([...out]);
+      setGroups(found);
       const best = out
         .map((r, i) => ({ m: r.matches[0], b: blocks[i] }))
         .filter(({ m }) => m && m.score > 0)
         .map(({ m, b }) => ({ family: m.family, bold: m.bold, score: m.score, reason: m.reason, text: b.text, size: b.size }))
-        .sort((x, y) => y.score - x.score);
+        .sort((x, y) => y.score - x.score)
+        .filter((x, i, a) => a.findIndex((y) => y.family === x.family) === i);
       doneRef.current?.(best);
     })();
     return () => {
@@ -261,8 +316,12 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const pending = results.some((r) => r === null);
   // Blocks where nothing could be compared (unreadable bits) are left out of the list.
   const left = (i: number) => !!results[i] && results[i]!.matches.every((m) => m.score === 0) && !nameOf(blocks[i]);
-  const shownCount = blocks.filter((_, i) => !left(i)).length;
-  const hiddenCount = blocks.length - shownCount;
+  // One card per font: the block with the biggest text stands for the others set in the same font.
+  const groupOf = (i: number) => groups?.find((g) => g.includes(i)) ?? [i];
+  const repOf = (g: number[]) => [...g].sort((a, b) => blocks[b].size - blocks[a].size || a - b)[0];
+  const isRep = (i: number) => repOf(groupOf(i)) === i;
+  const shownCount = blocks.filter((_, i) => !left(i) && isRep(i)).length;
+  const hiddenCount = blocks.filter((_, i) => left(i)).length;
   const total = shownCount + inPost.length + loose.length;
 
   // Save all: only once every line is matched and there is something to save; then it shows where they went.
@@ -281,8 +340,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     <>
       {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
-      {blocks.map((b, i) => left(i) ? null : (
-        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j)).length} block={b} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => setPick({ ...pick, [i]: f })} onOpen={open} toast={toast} />
+      {blocks.map((b, i) => left(i) || !isRep(i) ? null : (
+        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j) && isRep(j)).length} block={b} places={groupOf(i).length} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => { const next = { ...pick }; for (const j of groupOf(i)) next[j] = f; setPick(next); }} onOpen={open} toast={toast} />
       ))}
     </>
   );
@@ -290,7 +349,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   // A: one card per text style, like the best match; the note at the end.
   return (
     <div className="iresults ivA" id="allfonts" hidden={hidden}>
-      <Block title="Fonts in this picture" info={`Each line of text is matched on its own, against free fonts${samePage ? ' and the fonts this page uses' : ''}.`} count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead" bare>
+      <Block title="Fonts in this picture" info={`Lines set in the same font are matched together, against free fonts${samePage ? ' and the fonts this page uses' : ''}.`} count={`${total} ${total === 1 ? 'font' : 'fonts'}`} className="ireshead" bare>
         {headExtra}
         <div className="iblocksa">{cards}</div>
       </Block>
@@ -406,8 +465,8 @@ function NamedCard({ n, where, onOpen, image, toast }: { n: NamedFont; where: 'p
   );
 }
 
-function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toast }: {
-  i: number; block: TextBlock; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
+function BlockCard({ i, block, places = 1, image, result, named, picked, onPick, onOpen, toast }: {
+  i: number; block: TextBlock; places?: number; image: HTMLCanvasElement; result: BlockResult | null; named: NamedFont | null;
   picked: string | null; onPick: (f: string) => void; onOpen: (name: string) => void; toast: (m: string) => void;
 }) {
   const thumb = useMemo(() => crop(image, block.box), [image, block]);
@@ -482,7 +541,7 @@ function BlockCard({ i, block, image, result, named, picked, onPick, onOpen, toa
         {!result && <p className="iwhy">Comparing letters…</p>}
         {result && !m && <p className="iwhy">Too few letters could be cut out to compare. Joined-up script lettering often cannot be split into letters.</p>}
         {result && m && css && <div className="ispec isample" dir="auto" style={{ fontFamily: css, fontWeight: m.bold ? 700 : 400 }}>{sample}</div>}
-        {status && <p className="iwhy">{status}</p>}
+        {status && <p className="iwhy">{status}{places > 1 ? ` Used in ${places} places in the picture, so their letters were compared together.` : ''}</p>}
       </div>
       {others.length > 0 && m && (
         <div className="chips" role="radiogroup" aria-label={`Matches for text style ${i + 1}`}>

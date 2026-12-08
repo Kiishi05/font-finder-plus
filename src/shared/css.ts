@@ -69,10 +69,32 @@ export function weightLabel(w: string): string {
   return name ? `${w} ${name}` : w;
 }
 
+/** Any CSS colour (oklab, oklch, lab, color(...), named) as r, g, b, alpha, by painting one pixel. */
+let px: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null = null;
+function paintRgba(color: string): [number, number, number, number] | null {
+  try {
+    if (!px) px = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }) : document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!px) return null;
+    px.clearRect(0, 0, 1, 1);
+    px.fillStyle = '#000';
+    px.fillStyle = color;
+    px.fillRect(0, 0, 1, 1);
+    const d = px.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  } catch {
+    return null;
+  }
+}
+
 export function rgbToHex(color: string): string {
-  const m = color.match(/rgba?\(([^)]+)\)/);
-  if (!m) return color;
-  const [r, g, b, a] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  const m = color.match(/^\s*rgba?\(([^)]+)\)\s*$/);
+  let parts: number[] | null = m ? m[1].split(/[\s,/]+/).filter(Boolean).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : Number(v))) : null;
+  if (!parts || parts.some((n) => Number.isNaN(n))) {
+    const p = paintRgba(color);
+    if (!p) return color;
+    parts = p[3] === 1 ? p.slice(0, 3) : p;
+  }
+  const [r, g, b, a] = parts;
   const hex = '#' + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('').toUpperCase();
   return a !== undefined && a < 1 ? `${hex} · ${Math.round(a * 100)}%` : hex;
 }

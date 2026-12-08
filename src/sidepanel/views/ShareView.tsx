@@ -18,8 +18,8 @@ export function ShareView({ fontId, onBack, toast, from = 'Details' }: { fontId:
   const theme = usePanelDark() ? 'light' : 'dark';
   const [text, setText] = useState('The quick brown fox jumps over the lazy dog');
   const [watermark, setWatermark] = useState(true);
-  const [prevOpen, setPrevOpen] = useState(true);
-  const [cardOpen, setCardOpen] = useState(true);
+  const prevOpen = true;
+  const cardOpen = true;
   const [copied, setCopied] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -70,7 +70,7 @@ export function ShareView({ fontId, onBack, toast, from = 'Details' }: { fontId:
       ) : (
         <>
           <div className="secgroup">
-            <SecLabel title="Preview" open={prevOpen} onToggle={() => setPrevOpen(!prevOpen)} />
+            <SecLabel title="Preview" open />
             {prevOpen && (
               <section className="section shareprev">
                 <canvas ref={canvas} className="cardcanvas" aria-label={`Share card for ${name}`} />
@@ -78,7 +78,7 @@ export function ShareView({ fontId, onBack, toast, from = 'Details' }: { fontId:
             )}
           </div>
           <div className="secgroup">
-            <SecLabel title="Card" open={cardOpen} onToggle={() => setCardOpen(!cardOpen)} />
+            <SecLabel title="Card" open />
             {cardOpen && (
               <section className="section fcardctl">
                 <div className="seg shareseg" role="group" aria-label="Size">

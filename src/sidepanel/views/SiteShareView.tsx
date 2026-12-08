@@ -23,9 +23,9 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
   const [size, setSize] = useState<CardSize>('landscape');
   // The card is the panel's opposite: a dark card on the light panel, a light card on the dark one.
   const theme = usePanelDark() ? 'light' : 'dark';
-  const [cardOpen, setCardOpen] = useState(true);
-  const [fontsOpen, setFontsOpen] = useState(true);
-  const [sizeOpen, setSizeOpen] = useState(true);
+  const cardOpen = true;
+  const fontsOpen = true;
+  const sizeOpen = true;
   const [watermark, setWatermark] = useState(true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
@@ -85,7 +85,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
       ) : (
         <>
           <div className="secgroup">
-            <SecLabel title="Fonts used on web" open={cardOpen} onToggle={() => setCardOpen(!cardOpen)} count={`${SIZES[size][0]} × ${SIZES[size][1]}`} />
+            <SecLabel title="Fonts used on web" open count={`${SIZES[size][0]} × ${SIZES[size][1]}`} />
             {cardOpen && (
               <section className="section shareprev">
                 <canvas ref={canvas} className={`cardcanvas ${size}`} aria-label={`Fonts used on ${scan.host}`} />
@@ -93,7 +93,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
             )}
           </div>
           <div className="secgroup">
-            <SecLabel title="Fonts on the card" info="Pick up to 4 fonts to show on the card." open={fontsOpen} onToggle={() => setFontsOpen(!fontsOpen)} count="4 per card" />
+            <SecLabel title="Fonts on the card" info="Pick up to 4 fonts to show on the card." open count="4 per card" />
             {fontsOpen && (
               <section className="section">
                 <div className="chips shchips">
@@ -111,7 +111,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
             )}
           </div>
           <div className="secgroup">
-            <SecLabel title="Size" open={sizeOpen} onToggle={() => setSizeOpen(!sizeOpen)} />
+            <SecLabel title="Size" open />
             {sizeOpen && (
               <section className="section">
                 <div className="seg shareseg" role="group" aria-label="Size">

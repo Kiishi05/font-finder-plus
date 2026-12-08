@@ -204,11 +204,19 @@ export function pairsFor(target: Shape, cls: Classification, opts: { exclude?: s
   // The partner takes the other role. How the page uses the font decides first (a body font gets a
   // heading partner); with no page, its style decides (display and script fonts are headings).
   const role: Pair['role'] = opts.usedAs === 'body' ? 'heading' : opts.usedAs === 'heading' ? 'body' : cls === 'display' || cls === 'script' ? 'body' : cls === 'sans' ? 'heading' : 'body';
-  const partners = PARTNERS[cls] ?? PARTNERS.unknown;
+  // Body text needs a text face: no display or script fonts, nothing all-caps, condensed or very heavy.
+  // Headings can take a display font.
+  const partners = (PARTNERS[cls] ?? PARTNERS.unknown).filter((c) => role === 'heading' || c === 'serif' || c === 'sans');
+  const textFace = (e: Entry) =>
+    !/\b(Condensed|Compressed|Narrow|Display|Poster|Stencil|Inline|Outline|Shadow|Decorative|Caps|SC)\b/.test(e.family) &&
+    e.shape.x / e.shape.cap < 0.85 && // real lowercase: in all-caps fonts (Bebas Neue, Cinzel) it is small caps
+    e.shape.asc > 0.65 && // ascenders taller than the x-height, as body text needs
+    e.shape.w > 0.46 && // not condensed (Oswald, Rajdhani, Barlow Condensed)
+    (e.shape.stem == null || (e.shape.stem >= 0.06 && e.shape.stem < 0.14)); // neither hairline nor heavy (Anton)
   const out: Pair[] = [];
   const firstWords = new Set<string>();
   const candidates = list
-    .filter((e) => partners.includes(e.c) && e.family !== opts.exclude && e.p <= 400)
+    .filter((e) => partners.includes(e.c) && e.family !== opts.exclude && e.p <= 400 && (role === 'heading' || textFace(e)))
     .map((e) => {
       const ex = e.shape.x / e.shape.cap;
       const fit = Math.abs(ex - xr) * 8 + Math.abs(e.shape.w - target.w) * 2;

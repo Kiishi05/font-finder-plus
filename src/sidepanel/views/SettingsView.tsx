@@ -50,18 +50,25 @@ export function SettingsView({ settings, update, toast, onBack }: Props) {
     hasAllSitesAccess().then(setAccess);
   }, []);
 
-  const testKey = async () => {
+  /** Asks Google whether the key works. True only when it does. */
+  const testKey = async (): Promise<boolean> => {
     setTest({ state: 'testing' });
     try {
       const res = await fetch(`https://www.googleapis.com/webfonts/v1/webfonts?key=${encodeURIComponent(key.trim())}&sort=alpha`);
       if (!res.ok) {
         setTest({ state: 'error', text: res.status === 400 || res.status === 403 ? 'Google did not accept this key. Check that the Web Fonts Developer API is turned on for it.' : `Google answered ${res.status}.` });
-        return;
+        return false;
       }
       const json = await res.json();
-      setTest({ state: 'ok', text: `The key works. The live list has ${(json.items?.length ?? 0).toLocaleString('en-GB')} families.` });
+      if (!Array.isArray(json.items) || !json.items.length) {
+        setTest({ state: 'error', text: 'Google answered, but sent no fonts for this key.' });
+        return false;
+      }
+      setTest({ state: 'ok', text: `The key works. The live list has ${json.items.length.toLocaleString('en-GB')} families.` });
+      return true;
     } catch {
       setTest({ state: 'error', text: 'Could not reach Google Fonts. Check your connection.' });
+      return false;
     }
   };
 
@@ -184,18 +191,23 @@ export function SettingsView({ settings, update, toast, onBack }: Props) {
             </div>
           )}
           <div className="pair">
-            <button className="btn" disabled={!key.trim() || test.state === 'testing'} onClick={testKey}>
+            <button className="btn" disabled={!key.trim() || test.state === 'testing'} onClick={() => void testKey()}>
               {test.state === 'testing' ? 'Testing…' : 'Test key'}
             </button>
             <button
               className="btn primary"
-              disabled={!key.trim() && !saved}
-              onClick={() => {
+              disabled={(!key.trim() && !saved) || test.state === 'testing'}
+              onClick={async () => {
+                // Only a key Google accepts is saved: a wrong one would quietly break the live list.
+                if (key.trim() && !(await testKey())) {
+                  toast('Key not saved');
+                  return;
+                }
                 update({ googleFontsApiKey: key.trim() });
                 toast(key.trim() ? 'Key saved' : 'Key removed');
               }}
             >
-              {key.trim() || !saved ? 'Save key' : 'Remove key'}
+              {test.state === 'testing' ? 'Checking…' : key.trim() || !saved ? 'Save key' : 'Remove key'}
             </button>
           </div>
         </div>

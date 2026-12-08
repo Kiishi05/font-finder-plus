@@ -22,7 +22,7 @@ export function PairsCard({ id, shape, loading, classification, name, fontCss, e
   return (
     <Block id={id} title={forBody ? 'Pair with a body font' : 'Pair with a heading font'} info={`Fonts that go well with ${name}, shown with ${name} as the ${forBody ? 'headings' : 'body text'}.`} count={pairs.length > 0 ? `${pairs.length} fonts` : undefined}>
       {!shape && <p className="sub">{loading ? 'Measuring the font…' : 'The font could not be measured, so pairs cannot be suggested.'}</p>}
-      {shape && !pairs.length && <p className="sub">No pairs to suggest for this font.</p>}
+      {shape && !pairs.length && <p className="sub">No free font pairs well with this one. Its style is unusual, so it may work best on its own.</p>}
       {pairs.length > 0 && (
         <div className="dinners">
           {(all ? pairs : pairs.slice(0, FIRST)).map((p, i) => {

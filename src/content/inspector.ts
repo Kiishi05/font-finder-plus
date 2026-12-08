@@ -386,10 +386,23 @@ function renderCoach() {
   c.querySelector('.ctext')!.innerHTML = COACH_TEXT()[coachStep];
 }
 
+/** When the current tip appeared: each tip stays up long enough to read before the next replaces it. */
+let coachShownAt = 0;
+let coachTimer = 0;
+const COACH_MIN_MS = 2200;
+
 /** Move the tips on to a step (never back). Step 3 hides them for good. */
 function advanceCoach(to: number) {
   if (coachStep >= to) return;
+  // Pointing at text right away would skip step 1 before anyone could read it: wait out the rest of its time.
+  const wait = coachShownAt ? COACH_MIN_MS - (Date.now() - coachShownAt) : 0;
+  if (wait > 0) {
+    clearTimeout(coachTimer);
+    coachTimer = window.setTimeout(() => advanceCoach(to), wait);
+    return;
+  }
   coachStep = to;
+  coachShownAt = to < 3 ? Date.now() : 0;
   try {
     chrome.storage.local.set({ [COACH_KEY]: to });
   } catch {
@@ -941,6 +954,7 @@ export async function start() {
   try {
     chrome.storage.local.get(COACH_KEY, (v) => {
       coachStep = Number(v?.[COACH_KEY] ?? 0);
+      coachShownAt = coachStep < 3 ? Date.now() : 0;
       renderCoach();
     });
   } catch {

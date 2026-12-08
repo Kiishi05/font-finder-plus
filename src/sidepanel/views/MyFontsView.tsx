@@ -145,7 +145,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
     <div className="mfv mfw">
       <SubTop step={step} onBack={back} />
       {step === 1 && (
-        <Block id="mf-pick" title="Pick your fonts" info="Choose a heading and a body font from your Library, Google Fonts or this computer. A mono font is optional." count={`${[fonts.heading, fonts.body, fonts.mono].filter(Boolean).length} of 3`}>
+        <Block fixed id="mf-pick" title="Pick your fonts" info="Choose a heading and a body font from your Library, Google Fonts or this computer. A mono font is optional." count={`${[fonts.heading, fonts.body, fonts.mono].filter(Boolean).length} of 3`}>
           <p className="sub">Tap a slot to choose from your Library, Google Fonts or this computer.</p>
           <div className="slots">
             {(['heading', 'body', 'mono'] as Slot[]).map((slot) => (
@@ -164,7 +164,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
       )}
       {step === 2 && (
         <>
-          <Block title="Your fonts" info="The fonts your styles use. Change one to try another." className="mfchosen">
+          <Block fixed title="Your fonts" info="The fonts your styles use. Change one to try another." className="mfchosen">
             {(['heading', 'body', 'mono'] as Slot[]).filter((s) => s !== 'mono' || fonts.mono).map((slot) => (
               <div key={slot} className="chosen">
                 <span className="aa" style={{ fontFamily: cssOf.get(fonts[slot]!.id) }} aria-hidden="true">Aa</span>
@@ -173,13 +173,13 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
               </div>
             ))}
           </Block>
-          <Block title="See it on this page" info="Shows your fonts and sizes on the website in this tab. Turn it off to put the page back.">
+          <Block fixed title="See it on this page" info="Shows your fonts and sizes on the website in this tab. Turn it off to put the page back.">
             <div className="pvrow">
               <span className="t"><b id="mf-onpage-label">{onPage ? 'Showing on this page' : 'Show my fonts on this page'}</b><span>Turn it off to put the page back.</span></span>
               <button className="switch" role="switch" aria-checked={onPage} aria-labelledby="mf-onpage-label" onClick={togglePage} />
             </div>
           </Block>
-          <Block id="mf-styles" title="Your styles" info="Each value is worked out from the fonts' real proportions. Tap Edit to change one." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
+          <Block fixed id="mf-styles" title="Your styles" info="Each value is worked out from the fonts' real proportions. Tap Edit to change one." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
             <p className="sub">Each value is worked out from the fonts' real proportions. Tap Edit to change one.</p>
             <div className="mfrows">
               {(allStyles ? rows : rows.slice(0, FIRST_STYLES)).map((r) => (
@@ -466,7 +466,7 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
   };
   const first = rows[0];
   return (
-    <Block id="mf-export" title="Export" info="Copy your styles as CSS or Tailwind, or paste them into the Font Finder Plus Figma plugin." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
+    <Block fixed id="mf-export" title="Export" info="Copy your styles as CSS or Tailwind, or paste them into the Font Finder Plus Figma plugin." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
       <div className="lab">
         <span id="mf-names">Style names</span>
         <div className="seg" role="group" aria-labelledby="mf-names">

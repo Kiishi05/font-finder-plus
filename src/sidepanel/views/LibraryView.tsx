@@ -554,12 +554,12 @@ function CollectionEditor({ editor: e, onChange, all, original, onDone, onBack }
           ))}
         </div>
       </Block>
-      <Block fixed title="Fonts in this collection" count={`${n} added`}>
+      {all.length > 0 && <Block fixed title="Fonts in this collection" count={`${n} added`}>
         <div className="chips addpills">
           {all.map(({ s, f }) => <FontPill key={s.id} rec={f} on={e.picks.has(s.id!)} onClick={() => toggle(s.id!)} />)}
         </div>
         {n > 0 && <button className="btn wide" onClick={() => set({ picks: new Set() })}>Clear all</button>}
-      </Block>
+      </Block>}
       <button className="btn primary wide stickysave" disabled={!e.name.trim()} onClick={save}>
         {isNew ? `Create collection${n ? ` with ${fontsWord(n)}` : ''}` : 'Save changes'}
       </button>

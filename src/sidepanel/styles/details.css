@@ -479,3 +479,5 @@
 /* Variable axes: bar sliders (components/BarSlider) */
 .dvar .axes { gap: 8px; }
 .dview .axis.bslider { font: 500 13px/18px var(--ui); letter-spacing: -0.01em; color: var(--ink); }
+.dview .dfiles > .devintro { margin: 0; font-size: 13px; line-height: 18px; color: var(--ddesc); }
+.dview .devintro code { font-family: var(--mono); font-size: 12px; }

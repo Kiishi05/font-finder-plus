@@ -31,7 +31,7 @@ function rangeLabel(r: string | null): string | null {
   if (/U\+0370|U\+0384/.test(R)) return 'Greek';
   if (/U\+0100-02BA|U\+0100-024F|U\+0259/.test(R)) return 'Latin extended';
   if (/U\+0000-00FF/.test(R)) return 'Latin';
-  return 'One alphabet range';
+  return null;
 }
 
 /** The end of a long file name, so the part that differs shows. */
@@ -47,13 +47,16 @@ export function FilesCard({ files, toast }: { files: FaceFile[]; toast: (m: stri
   const shown = all ? withUrl : withUrl.slice(0, 6);
   return (
     <div className="devrows dfiles">
+      <p className="sub devintro">The font files this page downloads. Copy a file's link to open it in a new tab and download it, or to use it in your own CSS <code>@font-face</code>.</p>
       {shown.map((f, i) => {
         const p = parts(f.url!);
-        const meta = [`Weight ${f.weight}${f.style !== 'normal' ? ` ${f.style}` : ''}`, rangeLabel(f.unicodeRange), f.format ? FORMAT[f.format.toLowerCase()] ?? f.format : null, f.status === 'error' ? 'Failed to load' : null].filter(Boolean).join(' · ');
+        const weight = String(f.weight).trim().replace(/\s+/, '–');
+        const title = [`Weight ${weight}`, f.style !== 'normal' ? 'italic' : null, rangeLabel(f.unicodeRange)].filter(Boolean).join(' · ');
+        const meta = [f.format ? FORMAT[f.format.toLowerCase()] ?? f.format : null, p.host || null, f.status === 'error' ? 'Failed to load' : null].filter(Boolean).join(' · ');
         return (
           <div key={`${f.url}-${i}`} className="devrow">
-            <div className="dvk dvfile"><b title={p.file || f.url!}>{shortName(p.file || f.url!.slice(0, 60))}</b><span>{meta}</span></div>
-            <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={16} ariaLabel="Copy file address" tip="Copy address" text={f.url!} onFail={() => toast('Could not copy the address')} />
+            <div className="dvk dvfile"><b>{title}</b><span title={p.file || f.url!}>{meta}{p.file ? ` · ${shortName(p.file)}` : ''}</span></div>
+            <CopyButton className="iconbtn sm" icon={Copy01Icon} iconSize={16} ariaLabel="Copy file link" tip="Copy link" text={f.url!} onFail={() => toast('Could not copy the link')} />
           </div>
         );
       })}

@@ -249,7 +249,7 @@ export async function drawBoard(canvas: HTMLCanvasElement, o: BoardOptions): Pro
   // Measure first: each font's name size and text lines decide the height.
   const blocks = o.fonts.map((f) => {
     const at = (sz: number) => `${f.style} ${f.weight} ${sz}px ${f.css}`;
-    const size = fit(m, at, f.name, inner, 32 * k, 14 * k, 1);
+    const size = fit(m, at, f.name, inner, 26 * k, 12 * k, 1);
     m.font = at(small);
     const lines = o.text.trim() ? wrap(m, o.text.trim(), inner, 3) : [];
     const h = 32 * k + (lines.length ? 6 * k + lines.length * 20 * k : 0) + 16 * k + cap;
