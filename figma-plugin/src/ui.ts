@@ -113,15 +113,15 @@ const licBadge = (type: string | null | undefined) => {
 const kbd = (k: string) => `<span class="kbds"><span class="kbd">${isMac ? '⌘' : 'Ctrl'}</span><span class="kbd">${k}</span></span>`;
 const fine = (ic: unknown, text: string) => `<p class="fine">${icon(ic, 14)}<span>${text}</span></p>`;
 const privacy = fine(SecurityLockIcon, 'Nothing leaves your computer. This plugin makes no network requests.');
-const fileTop = () => `<div class="topbar"><div class="fileid"><small>This file</small><b>${esc(file || 'Untitled')}</b></div><button class="sqbtn" data-go="settings" aria-label="Settings">${icon(Settings02Icon)}</button></div>`;
+const fileTop = () => `<div class="topbar file"><div class="fileid"><small>This file</small><b>${esc(file || 'Untitled')}</b></div><button class="sqbtn" data-go="settings" aria-label="Settings">${icon(Settings02Icon)}</button></div>`;
 const subTop = (back: Screen | null, crumb: string, right = '') =>
-  `<div class="topbar"><button class="sqbtn white" ${back ? `data-go="${back}"` : 'disabled'} aria-label="Back">${icon(ArrowLeft01Icon)}</button><span class="crumb">${crumb}</span>${right}</div>`;
+  `<div class="topbar"><button class="sqbtn white" ${back ? `data-go="${back}"` : 'disabled'} aria-label="Back">${icon(ArrowLeft01Icon)}</button><span class="crumb">${crumb}</span>${right || '<span aria-hidden="true"></span>'}</div>`;
 const dropZone = (wait = false) =>
-  `<button class="drop${wait ? ' wait' : ''}" id="paste" aria-label="Paste from Font Finder Plus"><span class="ic">${icon(ClipboardIcon, 22)}</span><b>${wait ? 'Waiting for your paste' : 'Paste from Font Finder Plus'}</b><span>Press ${kbd('V')} anywhere in this window</span></button>`;
+  `<button class="drop${wait ? ' wait' : ''}" id="paste" aria-label="Paste from Font Finder Plus"><span class="ic">${icon(ClipboardIcon, 16)}</span><span class="dt"><b>${wait ? 'Waiting for your paste' : 'Paste from Font Finder Plus'}</b><span>Press ${kbd('V')} anywhere in this window</span></span></button>`;
 const alertCard = (title: string, text: string, extra = '') =>
   `<section class="card"><div class="alert" role="alert"><span class="ai">${icon(Alert02Icon)}</span><div class="t"><b>${title}</b><p>${text}</p>${extra}</div></div></section>`;
 const emptyCard = (ic: unknown, title: string, text: string) =>
-  `<section class="card"><div class="empty"><span class="ic">${icon(ic, 20)}</span><b>${title}</b><p>${text}</p></div></section>`;
+  `<section class="card"><div class="empty"><span class="ic">${icon(ic, 18)}</span><span class="et"><b>${title}</b><p>${text}</p></span></div></section>`;
 const recheckBtn = () => `<button class="btn full" id="recheck"${checking ? ' disabled' : ''}>${icon(RefreshIcon, 16)}${checking ? 'Checking…' : 'Check again'}</button>`;
 const sw = (attr: string, on: boolean, label: string) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}></button>`;
 
@@ -188,15 +188,18 @@ function settingsHtml() {
   const host = payload?.site.host ?? 'example.com';
   return {
     body: `${subTop('home', '<b>Settings</b>')}
-    <section class="card"><h3>When creating</h3><div class="opts">
+    <div class="label"><h2>When creating</h2></div>
+    <section class="card"><div class="opts">
       <div class="opt"><span class="t"><b>Variables</b><span>${settings.variables ? 'On' : 'Off'} by default</span></span>${sw('data-def="variables"', settings.variables, 'Variables on by default')}</div>
       <div class="opt"><span class="t"><b>Style guide page</b><span>${settings.specimen ? 'On' : 'Off'} by default</span></span>${sw('data-def="specimen"', settings.specimen, 'Style guide page on by default')}</div></div></section>
-    <section class="card"><div class="ht"><h3>Name text styles</h3><p>Like <b>${settings.naming === 'site' ? `${esc(host)}/Headings/H1` : 'Headings/Heading 1'}</b></p></div>
+    <div class="label"><h2>Name text styles</h2></div>
+    <section class="card"><div class="ht"><p>Like <b>${settings.naming === 'site' ? `${esc(host)}/Headings/H1` : 'Headings/Heading 1'}</b></p></div>
       <div class="seg" role="group" aria-label="Name text styles"><button data-naming="site" aria-pressed="${settings.naming === 'site'}">By site and tag</button><button data-naming="role" aria-pressed="${settings.naming === 'role'}">By role</button></div></section>
-    <section class="card"><div class="ht"><h3>Recent websites</h3><p>Used by See it on the web.</p></div>
+    <div class="label"><h2>Recent websites</h2></div>
+    <section class="card"><div class="ht"><p>Used by See it on the web.</p></div>
       ${recent.length
         ? `<div class="sitelist">${recent.map((h) => `<div><span>${esc(h)}</span><button class="ib" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Delete02Icon, 15)}</button></div>`).join('')}</div>
-      <button class="linkb redlink" id="clear-sites">Clear all</button>`
+      <button class="linkb redlink" id="clear-sites">${icon(Delete02Icon, 16)}Delete all</button>`
         : '<p class="sub">None yet.</p>'}</section>
     ${privacy}`,
   };
@@ -248,8 +251,8 @@ const createCard = () => {
     ['variables', VariableIcon, 'Variables', 'Sizes and line heights, linked to the styles'],
     ['specimen', BookOpen01Icon, 'Style guide page', 'Every font, its licence and where to get it'],
   ];
-  return `<section class="card"><h3>Create</h3><div class="opts">${rows
-    .map(([k, ic, t, s]) => `<div class="opt"><span class="smic">${icon(ic)}</span><span class="t"><b>${t}</b><span>${s}</span></span>${sw(`data-opt="${k}"`, opts[k], t)}</div>`)
+  return `<div class="label"><h2>Create</h2></div><section class="card"><div class="opts">${rows
+    .map(([k, , t, s]) => `<div class="opt"><span class="t"><b>${t}</b><span>${s}</span></span>${sw(`data-opt="${k}"`, opts[k], t)}</div>`)
     .join('')}</div></section>`;
 };
 const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>Create in Figma</button>`;
@@ -259,12 +262,12 @@ function previewHtmlScreen() {
   const r = ready();
   const order = [...p.fonts].sort((a, b) => stylesOf(b).length - stylesOf(a).length);
   return {
-    body: `${subTop('home', `Page / <b>${esc(p.site.host)}</b>`)}
+    body: `${subTop('home', `<span>Page /</span><b>${esc(p.site.host)}</b>`)}
     <section class="card"><div class="stline"><div class="t"><small>Captured page</small><b>${esc(p.site.host)}</b></div><span class="count">${plural(p.fonts.length, 'font')}</span></div>
       <div class="meter" role="img" aria-label="${status ? `${r.length} of ${p.fonts.length} fonts are in Figma` : 'Checking'}"><i style="transform:scaleX(${status ? r.length / Math.max(1, p.fonts.length) : 0})"></i></div>
       <p class="sub">${status ? `${r.length} of ${p.fonts.length} fonts are in Figma.${r.length < p.fonts.length ? ' Free look-alikes stand in for the rest.' : ''}` : 'Checking which fonts this Figma has…'}</p>
       ${p.scale ? `<button class="btn sm start" data-go="system">See the type system</button>` : ''}</section>
-    <div class="label"><b>By font</b><span class="count">${plural(p.styles.length, 'style')}</span></div>
+    <div class="label"><h2>By font</h2><span class="count">${plural(p.styles.length, 'style')}</span></div>
     <div class="fonts">${order.map(fontGroup).join('')}</div>
     ${createCard()}`,
     foot: createFoot(),
@@ -277,7 +280,7 @@ function systemHtml() {
   const sorted = [...p.styles].sort((a, b) => b.size - a.size);
   const m = missing();
   return {
-    body: `${subTop('preview', `System / <b>${esc(p.site.host)}</b>`)}
+    body: `${subTop('preview', `<span>System /</span><b>${esc(p.site.host)}</b>`)}
     <section class="card"><div class="stline"><div class="t"><small>Type system</small><b>${p.scale ? `${esc(p.scale.name)} · ${p.scale.ratio}` : 'Sizes'}</b></div><span class="count">${plural(sorted.length, 'step')}</span></div>
       <div class="scale">${sorted.map((s) => {
         const f = byKey.get(s.fontKey);
@@ -317,7 +320,7 @@ function standinsHtml() {
 function creatingHtml() {
   const p = Math.min(stepNow, steps.length);
   return {
-    body: `${subTop(null, `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
+    body: `${subTop(null, `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     <section class="card" aria-busy="true"><div class="ht"><h3>Creating in Figma</h3><p>Keep this window open. It takes a few seconds.</p></div>
       <div class="bar"><i style="transform:scaleX(${steps.length ? (p + (p < steps.length ? 0.5 : 0)) / steps.length : 0})"></i></div>
       <ul class="plist" role="status">${steps
@@ -330,7 +333,7 @@ function doneHtml() {
   const r = built!;
   const m = r.missing;
   return {
-    body: `${subTop('home', `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
+    body: `${subTop('home', `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${r.styles ? `${plural(r.styles, 'text style')} ${r.styles === 1 ? 'is' : 'are'} in this file` : 'Done'}</h3><p>${r.page ? 'The style guide shows each one with its font, licence and where to get it.' : 'Everything is in this file.'}</p></div>
       <div class="tiles"><div><b>${r.styles}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${r.variables}</b><span>${r.variables === 1 ? 'Variable' : 'Variables'}</span></div><div><b>${r.page ? 1 : 0}</b><span>Page</span></div></div></section>
     ${m.length ? `<section class="card"><div class="ht"><h3>${plural(m.length, 'font')} ${m.length === 1 ? 'uses a stand-in' : 'use stand-ins'}</h3><p>Install ${esc(list(m))}, then check again. Every layer using those styles updates.</p></div>${recheckBtn()}</section>` : ''}
@@ -341,7 +344,7 @@ function doneHtml() {
 
 function buildErrorHtml() {
   return {
-    body: `${subTop('preview', `Page / <b>${esc(payload?.site.host ?? '')}</b>`)}
+    body: `${subTop('preview', `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     ${alertCard("Couldn't create the styles", `${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)} If you can only view this file, duplicate it to your drafts or ask the owner for edit access.`)}
     ${fine(InformationCircleIcon, 'Your choices are kept.')}`,
     foot: `<button class="btn pri wide" id="build">Try again</button><button class="linkb" data-go="preview">Back to preview</button>`,
@@ -375,7 +378,7 @@ function fixHtml() {
   const can = s.fonts.filter((f) => fixTo.get(f.family));
   return {
     body: `${subTop('fix-select', '<b>Fix a captured page</b>')}${card}
-    <div class="label"><b>Missing fonts</b><span class="count">${s.fonts.length}</span></div>
+    <div class="label"><h2>Missing fonts</h2><span class="count">${s.fonts.length}</span></div>
     ${s.fonts.map((f) => `<section class="card fg"><div class="fg-t"><b title="${esc(f.family)}">${esc(f.family)}</b>${licBadge(f.licence)}<span class="grow"></span><span class="state">${plural(f.layers, 'layer')}</span></div>
       <p class="sub">${esc(f.styles.join(', '))}</p>
       ${f.candidates.length ? ddField(`f:${f.family}`, fixTo.get(f.family)!, f.candidates.map((c) => ({ ...c, has: true })), `Replacement for ${f.family}`) : '<p class="sub">No font in this Figma to swap in.</p>'}</section>`).join('')}
