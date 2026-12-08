@@ -4,6 +4,7 @@ import { clearRenderCache, fontKey, facesFor, fontFacts, isGeneric, loadFaceMap,
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
 export const MAX_ELEMENTS = 6000;
+const MAX_HIDDEN = 3000;
 const SVG_TEXT = new Set(['TEXT', 'TSPAN', 'TEXTPATH']);
 
 /**
@@ -90,14 +91,23 @@ export function textElements(): { els: Element[]; hidden: Set<Element>; truncate
     },
   });
   let truncated = false;
+  // Text not drawn at all right now (a closed sidebar, menu or tab panel). It still uses the
+  // page's fonts, so it is kept as hidden, with its own limit so it never crowds out what you see.
+  let notDrawn = 0;
   while (walker.nextNode()) {
     const el = walker.currentNode.parentElement!;
     if (set.has(el)) continue;
-    if (set.size >= MAX_ELEMENTS) {
+    if (set.size - notDrawn >= MAX_ELEMENTS) {
       truncated = true;
       break;
     }
-    if (!el.getClientRects().length) continue;
+    if (!el.getClientRects().length) {
+      if (notDrawn >= MAX_HIDDEN) continue;
+      notDrawn++;
+      hidden.add(el);
+      set.add(el);
+      continue;
+    }
     // Text that is transparent or hidden right now (often waiting to animate in on scroll).
     const ev = el as Element & { checkVisibility?: (o: object) => boolean };
     if (ev.checkVisibility && !ev.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) hidden.add(el);
@@ -162,7 +172,6 @@ export async function scanPage(): Promise<PageScan> {
   const combos = new Map<string, Combo>();
   for (const el of els) {
     const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden') continue;
     const ff = familyOf(el, cs);
     const key = `${ff}|${cs.fontWeight}|${cs.fontStyle}`;
     let c = combos.get(key);
@@ -171,7 +180,7 @@ export async function scanPage(): Promise<PageScan> {
       combos.set(key, c);
     }
     if (c.text.length < 300) c.text += ownText(el).slice(0, 120) + ' ';
-    const isHidden = hidden.has(el) || seeThrough(cs) || isClipped(el);
+    const isHidden = hidden.has(el) || cs.visibility === 'hidden' || seeThrough(cs) || isClipped(el);
     c.els.push({ el, cs, hidden: isHidden });
     if (!isHidden) c.allHidden = false;
   }
@@ -190,9 +199,8 @@ export async function scanPage(): Promise<PageScan> {
       iconFonts.add(cleanFamilyName(parseFamilyList(combo.fontFamily)[0] ?? r.family));
       continue;
     }
-    // Text nobody can see right now (closed menus, collapsed panels, screen-reader-only text):
-    // its font is not one you see on the page, so it is not listed.
-    if (combo.allHidden) continue;
+    // Text nobody can see right now (closed menus, collapsed panels) still counts: the font
+    // is part of the site. It is listed after the fonts you can see, marked as hidden.
     const key = fontKey(r);
     let f = fonts.get(key);
     if (!f) {
@@ -273,7 +281,7 @@ export async function scanPage(): Promise<PageScan> {
       f.sizes.sort((a, b) => b - a);
       return f;
     })
-    .sort((a, b) => b.elementCount - a.elementCount);
+    .sort((a, b) => b.elementCount - b.hiddenCount - (a.elementCount - a.hiddenCount) || b.elementCount - a.elementCount);
 
   rememberLoadedFamilies();
   knownStacks = new Set(combos.keys());

@@ -17,7 +17,7 @@ function isPdf(): boolean {
 import { SHAPE_TEXT, shapeFromCanvas } from '../shared/shape';
 import { elementsForIssue, scanSystem } from './system';
 import { activeSwaps, swapFont, unswap, varyFont } from './swap';
-import { applyType, pageTypeMetrics } from './applytype';
+import { applyType, pageTypeMetrics, roleCounts } from './applytype';
 
 declare global {
   interface Window {
@@ -178,6 +178,9 @@ if (!window.__ffpLoaded) {
         return false;
       case 'ffp:highlight':
         reply({ ok: true, ...highlightKey(msg.key, msg.label) });
+        return false;
+      case 'ffp:role-counts':
+        reply({ ok: true, counts: roleCounts() });
         return false;
       case 'ffp:apply-type':
         applyType(Array.isArray(msg.styles) ? msg.styles : [], !!msg.on)

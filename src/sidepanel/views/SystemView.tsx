@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { googleFamily } from '../../shared/catalog';
-import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip } from '../../shared/figmatype';
+import { figmaTypeToApply, parseFigmaType, type FigmaTypeClip, type FigmaTypeStyle } from '../../shared/figmatype';
+import type { TypeRole } from '../../shared/messages';
+import { BarSlider } from '../components/BarSlider';
 import {
   Alert02Icon, ArrowReloadHorizontalIcon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, Target02Icon, Tick02Icon,
-  SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
+  SysArrowReloadIcon, PlusSignIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToExtension, sendToTab, type ApplyTypeReply } from '../../shared/messages';
 import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
@@ -185,13 +187,76 @@ function ScaleRow({ s, font, tabId, ideal, diff, far }: { s: NamedStyle; font: P
 
 // ------------------------------------------------------------- paste type from Figma
 
+/** Where a style goes on the page, named the way designs and code name text. */
+const ROLE_OPTS: [TypeRole, string][] = [
+  ['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['h4', 'H4'], ['h5', 'H5'], ['h6', 'H6'],
+  ['body', 'Body text'], ['small', 'Small text'], ['caption', 'Caption'], ['button', 'Button'], ['link', 'Link'], ['nav', 'Menu'], ['label', 'Labels'],
+  ['none', 'Not used'],
+];
+const roleName = (r: string) => ROLE_OPTS.find(([k]) => k === r)?.[1] ?? r.toUpperCase();
+/** Kinds of text worth offering when the page has them and the pasted styles do not. */
+const OFFER: TypeRole[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'body', 'small', 'caption', 'button', 'link'];
+const LEVELS: TypeRole[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'body'];
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** A starting style for a kind of text the pasted styles leave out, fitted between its neighbours. */
+function fillIn(role: TypeRole, styles: FigmaTypeStyle[], onPage: Record<string, number>): FigmaTypeStyle {
+  const at = (r: TypeRole) => styles.find((s) => s.role === r);
+  const body = at('body');
+  const k = LEVELS.indexOf(role);
+  let size: number;
+  let near: FigmaTypeStyle | undefined;
+  if (k >= 0) {
+    // Only the levels this page uses (or your styles have) count as steps: a page with H1, H2 and
+    // body text puts H2 halfway between them on a type scale, not five levels down.
+    const present = LEVELS.filter((r) => r === role || r === 'body' || at(r) || (onPage[r] ?? 0) > 0);
+    const pk = present.indexOf(role);
+    let ai = pk - 1;
+    while (ai >= 0 && !at(present[ai])) ai--;
+    let bi = pk + 1;
+    while (bi < present.length && !at(present[bi])) bi++;
+    const above = ai >= 0 ? at(present[ai]) : undefined;
+    const below = bi < present.length ? at(present[bi]) : undefined;
+    const lo = below?.size ?? 16;
+    if (above) size = lo * Math.pow(above.size / lo, (bi - pk) / (bi - ai));
+    else size = lo * Math.pow(1.25, bi - pk);
+    near = role === 'body' ? below ?? above : above ?? below;
+  } else {
+    const base = body?.size ?? 16;
+    size = role === 'small' || role === 'caption' ? base * 0.8125 : role === 'button' ? base * 0.875 : base;
+    near = body ?? styles[0];
+  }
+  size = Math.round(size);
+  const heading = role.startsWith('h');
+  return {
+    name: roleName(role),
+    role,
+    family: (heading ? near : body ?? near)?.family ?? 'Inter',
+    weight: heading ? near?.weight ?? 600 : role === 'button' ? 500 : 400,
+    size,
+    lineHeight: Math.round(size * (heading ? 1.2 : 1.5)),
+    letterSpacing: 0,
+  };
+}
+
+function weightsOf(family: string): number[] {
+  const w = googleFamily(family)?.w?.filter((x) => !x.endsWith('i')).map(Number) ?? [];
+  return w.length ? w : [300, 400, 500, 600, 700, 800];
+}
+
 function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: string) => void }) {
   const [mode, setMode] = useState<'idle' | 'field' | 'busy' | 'done'>('idle');
   const [clip, setClip] = useState<FigmaTypeClip | null>(null);
+  // The styles as you edit them on the page (sizes, weights, roles, added levels).
+  const [styles, setStyles] = useState<FigmaTypeStyle[]>([]);
   const [result, setResult] = useState<ApplyTypeReply | null>(null);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [openRow, setOpenRow] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
   const owner = useAppliedOwner(tabId);
   const field = useRef<HTMLInputElement>(null);
+  const faces = useRef(new Map<string, Promise<Awaited<ReturnType<typeof swapFaces>> | null>>());
+  const timer = useRef<number>();
   useEffect(() => {
     if (mode === 'field') field.current?.focus();
   }, [mode]);
@@ -199,6 +264,23 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   useEffect(() => {
     if (mode === 'done' && owner !== 'figma') setMode('idle');
   }, [owner, mode]);
+
+  /** Put these styles on the page. Google fonts are fetched once by the panel, so the page's security rules cannot block them. */
+  const put = async (list: FigmaTypeStyle[]): Promise<ApplyTypeReply | null> => {
+    if (tabId == null) return null;
+    const c: FigmaTypeClip = { ffp: 'figma-type', v: 1, name: clip?.name ?? '', styles: list };
+    const base = figmaTypeToApply(c, (fam) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined));
+    const withFaces = await Promise.all(base.map(async (st) => {
+      const gf = st.family ? googleFamily(st.family) : null;
+      if (!gf) return st;
+      if (!faces.current.has(gf.family)) faces.current.set(gf.family, swapFaces(gf.family).catch(() => null));
+      const f = await faces.current.get(gf.family);
+      return f ? { ...st, family: gf.family, faces: f, generic: gf.c === 'serif' ? 'serif' : gf.c === 'mono' ? 'monospace' : 'sans-serif' } : st;
+    }));
+    const r = await applyToPage(tabId, 'figma', withFaces);
+    if (r?.ok) setResult(r);
+    return r;
+  };
 
   const apply = async (text: string) => {
     const c = parseFigmaType(text);
@@ -210,27 +292,26 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     if (tabId == null) return;
     setBad(false);
     setClip(c);
+    setStyles(c.styles);
+    setOpenRow(null);
     setMode('busy');
-    const styles = figmaTypeToApply(c, (fam) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined));
-    // Google fonts: the panel fetches the files, so the page's security rules cannot block them.
-    const withFaces = await Promise.all(styles.map(async (st) => {
-      const gf = st.family ? googleFamily(st.family) : null;
-      if (!gf) return st;
-      try {
-        return { ...st, family: gf.family, faces: await swapFaces(gf.family), generic: gf.c === 'serif' ? 'serif' : gf.c === 'mono' ? 'monospace' : 'sans-serif' };
-      } catch {
-        return st;
-      }
-    }));
-    const r = await applyToPage(tabId, 'figma', withFaces);
+    const r = await put(c.styles);
     if (!r?.ok) {
       toast('No answer. Reload the page');
       setMode('idle');
       return;
     }
-    setResult(r);
+    const rc = await sendToTab<{ ok: boolean; counts: Record<string, number> }>(tabId, { type: 'ffp:role-counts' }, 5000);
+    setCounts(rc?.ok ? rc.counts : {});
     setMode('done');
   };
+  /** Change styles and show them on the page a moment later (sliders send many changes). */
+  const edit = (list: FigmaTypeStyle[]) => {
+    setStyles(list);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => put(list), 120);
+  };
+  const change = (i: number, patch: Partial<FigmaTypeStyle>) => edit(styles.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const start = async () => {
     setBad(false);
     try {
@@ -242,6 +323,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     setMode('field');
   };
   const undo = async () => {
+    window.clearTimeout(timer.current);
     if (tabId != null) await undoOnPage(tabId);
     setMode('idle');
     setResult(null);
@@ -249,7 +331,10 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   };
 
   const open = mode !== 'idle';
-  const missed = result ? result.applied.filter((a) => !a.count).length : 0;
+  const landed = (s: FigmaTypeStyle) => (s.role === 'none' ? null : result?.applied.find((x) => x.name === s.name && x.role === s.role) ?? null);
+  const missed = styles.filter((s) => s.role !== 'none' && !landed(s)?.count).length;
+  const used = new Set(styles.map((s) => s.role));
+  const offer = OFFER.filter((r) => !used.has(r) && (counts[r] ?? 0) > 0);
   // Like For developers: the grey row stays; what it opens sits below it.
   return (
     <div className="figpaste" id="sys-figma-paste">
@@ -282,19 +367,52 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
       )}
       {mode === 'done' && clip && result && (
         <div className="fpbody">
-          <p className="fpnote">On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'}</p>
+          <p className="fpnote">On this page now. {missed ? `${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on here.` : 'Every style found a place.'} Open a style to change its size or weight and see it here as you go.</p>
           <div className="landed">
-            {clip.styles.map((s, i) => {
-              const a = s.role === 'none' ? null : result.applied.find((x) => x.name === s.name && x.role === s.role);
+            {styles.map((s, i) => {
+              const a = landed(s);
+              const isOpen = openRow === i;
               return (
-                <div key={i} className="lrow2">
-                  <span className="nm"><b>{s.name}</b><small>{s.family} {s.weight} · {s.size}px</small></span>
-                  <span className={`where${a?.count ? ' on' : ''}`}>{!a ? 'Not applied' : a.count ? `${s.role === 'body' ? 'Body text' : s.role === 'label' ? 'Labels' : s.role.toUpperCase()} · ${a.count}` : `No ${s.role === 'body' ? 'body text' : s.role} here`}</span>
+                <div key={i} className={`lrow2 ed${isOpen ? ' open' : ''}`}>
+                  <button className="nm" aria-expanded={isOpen} onClick={() => setOpenRow(isOpen ? null : i)}>
+                    <b>{s.name}</b><small>{s.family} {s.weight} · {r1(s.size)}px</small>
+                  </button>
+                  <label className={`where rolesel${a?.count ? ' on' : ''}`}>
+                    <span aria-hidden="true">{roleName(s.role)}{s.role === 'none' ? '' : ` · ${a?.count ?? 0}`}</span>
+                    <select aria-label={`Where ${s.name} goes`} value={s.role} onChange={(e) => change(i, { role: e.target.value as TypeRole })}>
+                      {ROLE_OPTS.filter(([k]) => k !== 'label' || s.role === 'label').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                    <Icon icon={ArrowDown01Icon} size={12} />
+                  </label>
                   {a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
+                  {a && a.count === 0 && <span className="warnnote">No {roleName(s.role).toLowerCase()} on this page. Pick another place for it.</span>}
+                  {isOpen && (
+                    <div className="fpedit">
+                      <BarSlider name="Size" value={s.size} min={8} max={120} step={1} shown={`${r1(s.size)}px`} label={`${s.name} size`} onChange={(v) => change(i, { size: v, lineHeight: s.lineHeight ? Math.round((s.lineHeight / s.size) * v) : null })} />
+                      <BarSlider name="Line height" value={s.lineHeight ?? Math.round(s.size * 1.2)} min={Math.round(s.size * 0.9)} max={Math.round(s.size * 2.2)} step={1} shown={`${s.lineHeight ?? Math.round(s.size * 1.2)}px`} label={`${s.name} line height`} onChange={(v) => change(i, { lineHeight: v })} />
+                      <BarSlider name="Letter spacing" value={Math.round(s.letterSpacing * 1000) / 10} min={-10} max={20} step={0.5} shown={`${Math.round(s.letterSpacing * 1000) / 10}%`} label={`${s.name} letter spacing`} onChange={(v) => change(i, { letterSpacing: v / 100 })} />
+                      <span className="fpwl">Weight</span>
+                      <div className="fpweights" role="radiogroup" aria-label={`${s.name} weight`}>
+                        {weightsOf(s.family).map((w) => <button key={w} role="radio" aria-checked={s.weight === w} className="wchip" onClick={() => change(i, { weight: w })}>{w}</button>)}
+                      </div>
+                      {clip.styles[i] && JSON.stringify(clip.styles[i]) !== JSON.stringify(s) && <button className="linkbtn" onClick={() => change(i, clip.styles[i])}>Back to the Figma values</button>}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
+          {offer.length > 0 && (
+            <div className="fpmissing">
+              <p className="fpnote">This page also has text your styles leave out. Add a style for it to fill out your type system.</p>
+              {offer.map((r) => (
+                <div key={r} className="lrow2">
+                  <span className="nm"><b>{roleName(r)}</b><small>{counts[r]} on this page, in the site's own style</small></span>
+                  <button className="btn sm" onClick={() => { const list = [...styles, fillIn(r, styles, counts)]; edit(list); setOpenRow(list.length - 1); }}><Icon icon={PlusSignIcon} size={14} />Add</button>
+                </div>
+              ))}
+            </div>
+          )}
           <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
         </div>
       )}
@@ -334,7 +452,7 @@ function readabilityChecks(system: SystemScan, styles: NamedStyle[]): Check[] {
   const smallest = m?.smallest ?? (styles.length ? Math.min(...styles.map((s) => s.size)) : null);
   add('small', 'Small text', smallest != null ? `${fmtN(smallest, 1)}px` : '–', issue('tiny'), 'No tiny text', `The smallest text is ${smallest != null ? fmtN(smallest, 1) : '?'}px. Text under 12px is hard to read for many people.`, 'm:small');
   add('length', 'Line length', m?.perLine ? `${m.perLine} ch` : '–', issue('long', 'short'), 'Comfortable line length', m?.perLine ? `Paragraph lines run to about ${m.perLine} characters. Between 45 and 80 is easy to follow.` : 'No long paragraphs to measure.', m?.perLine ? 'm:length' : null);
-  add('body', 'Body size', body ? `${fmtN(body.size, 1)}px` : '–', issue('bodysize'), 'Body text is 16px or bigger', body ? `Body text is ${fmtN(body.size, 1)}px. 16px or more is easy to read on screens.` : 'No body text found.', body ? `style:${body.id}` : null);
+  add('body', 'Body size', body ? `${fmtN(body.size, 1)}px` : '–', issue('bodysize'), 'Body text is a comfortable size', body ? (body.size >= 16 ? `Body text is ${fmtN(body.size, 1)}px. 16px or more reads well on any screen.` : `Body text is ${fmtN(body.size, 1)}px. That reads well on a desktop screen. On phones, 16px is usual.`) : 'No body text found.', body ? `style:${body.id}` : null);
   add('lh', 'Line height', body?.lh != null ? fmtN(body.lh) : body ? 'normal' : '–', issue('tight', 'loose'), 'Comfortable line height', body?.lh != null ? `Body line height is ${fmtN(body.lh)}. Around 1.4 to 1.6 is comfortable for paragraphs.` : 'Body text uses the font\'s normal line height.', body ? `style:${body.id}` : null);
   const thin = m?.thinnest ?? null;
   add('thin', 'Thin text', thin == null ? '–' : thin >= 400 ? '400+' : String(thin), issue('thin'), 'No thin text', thin == null ? 'No small text to check.' : `Small text uses weight ${thin} or heavier. Light weights fade at small sizes.`, 'm:thin');
@@ -366,7 +484,7 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: x.show, label: x.title });
     setOn(!!r?.shown);
     if (r?.shown) window.setTimeout(() => setOn(false), 6000);
-    if (r && !r.shown && !r.cleared) toast('Not visible on the page');
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? 'This text is in a hidden part of the page, like a closed menu. Open it, then try again.' : 'Not on the page any more. Read the page again to update.');
   };
   const detail = (x: Check) => (
     <div className="tdet" aria-live="polite">
@@ -400,6 +518,12 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
         ))}
       </div>
       {detail(c)}
+      {system.viewportWidth ? (
+        <p className="dnote">
+          Checked at this window's width, {system.viewportWidth}px.
+          {system.viewportWidth < 1024 ? ' The side panel makes the page narrower, so this site may be showing its tablet layout and text sizes. Make the browser window wider, then read the page again, to check its desktop sizes.' : ''}
+        </p>
+      ) : null}
     </Block>
   );
 }

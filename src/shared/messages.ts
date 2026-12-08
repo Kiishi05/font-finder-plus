@@ -27,7 +27,8 @@ export type ToContent =
   /** Set type styles on the page (Use with my fonts, Paste type from Figma). `on: false` puts the page back. */
   | { type: 'ffp:apply-type'; styles: ApplyTypeStyle[]; on: boolean }
   /** Measure fonts the way this page draws them (x-height, cap height, extents, width). */
-  | { type: 'ffp:type-metrics'; fonts: { family: string; weight: string; style: string }[] };
+  | { type: 'ffp:type-metrics'; fonts: { family: string; weight: string; style: string }[] }
+  | { type: 'ffp:role-counts' };
 
 /** Where a style goes on the page: a heading level, body text, labels... `none` is not applied. */
 export type TypeRole = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'display' | 'lead' | 'body' | 'small' | 'label' | 'caption' | 'button' | 'link' | 'nav' | 'code' | 'none';

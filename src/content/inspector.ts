@@ -976,7 +976,7 @@ export async function start() {
   onStateChange(true);
 }
 
-/** You turned it off on the page: it stops following you to other pages and tabs. */
+/** You closed it on this page: it stays closed in this tab, and stays on in your other tabs. */
 function userOff() {
   chrome.runtime.sendMessage({ type: 'ffp:user-off' }, () => void chrome.runtime.lastError);
 }

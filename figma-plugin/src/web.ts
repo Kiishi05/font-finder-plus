@@ -3,15 +3,25 @@
 // code.ts (reads the styles) and ui.ts (builds the copied text), and tested.
 import { weightOfStyle } from './match';
 
-/** The roles the extension knows. The window offers all but h3. */
-export type Role = 'h1' | 'h2' | 'h3' | 'body' | 'label' | 'none';
+/** Where a style goes on a web page, named the way designs and code name text. */
+export type Role = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'body' | 'small' | 'caption' | 'button' | 'link' | 'nav' | 'label' | 'none';
 export const ROLES: [Role, string][] = [
-  ['h1', 'Main heading'],
-  ['h2', 'Other headings'],
-  ['body', 'Paragraphs'],
-  ['label', 'Buttons and menu'],
+  ['h1', 'H1'],
+  ['h2', 'H2'],
+  ['h3', 'H3'],
+  ['h4', 'H4'],
+  ['h5', 'H5'],
+  ['h6', 'H6'],
+  ['body', 'Body text'],
+  ['small', 'Small text'],
+  ['caption', 'Caption'],
+  ['button', 'Button'],
+  ['link', 'Link'],
+  ['nav', 'Menu'],
   ['none', 'Not used'],
 ];
+/** Roles that start a new group in the menu (a line above them). */
+export const ROLE_BREAKS = new Set<Role>(['body', 'button', 'none']);
 
 export type FigmaLineHeight = { unit: 'AUTO' } | { unit: 'PIXELS' | 'PERCENT'; value: number };
 export type FigmaLetterSpacing = { unit: 'PIXELS' | 'PERCENT'; value: number };
@@ -71,55 +81,95 @@ export const weightFromStyle = (style: string) => weightOfStyle(style);
 
 const last = (name: string) => name.split('/').pop()!.trim();
 
+const HEADINGS: Role[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+const isHeading = (r: Role | null) => !!r && HEADINGS.includes(r);
+
 /** A role from the style's name alone, or null when the name says nothing. */
 export function roleFromName(name: string): Role | null {
   // Look at the last part first ("Headings/Caption" is a caption), then the whole path.
   for (const part of [last(name), name]) {
     const n = part.toLowerCase().replace(/[_\-.]+/g, ' ');
-    if (/\b(caption|footnote|overline|eyebrow|kicker|legal|fine ?print|quote|blockquote|code|mono|pre|kbd)\b/.test(n)) return 'none';
-    if (/\b(button|btn|cta|label|menu|nav|navigation|tab|tag|chip|badge|link)s?\b/.test(n)) return 'label';
-    if (/\b(h1|display|hero|headline|jumbo|title)\b|heading ?(1|xl|xxl|large)\b|main heading/.test(n)) return 'h1';
-    if (/\b(h[2-6]|subtitle|subheading|subhead|section)\b|heading|header/.test(n)) return 'h2';
+    if (/\b(code|mono|pre|kbd)\b/.test(n)) return 'none';
+    const h = /\bh ?([1-6])\b|heading ?([1-6])\b/.exec(n);
+    if (h) return `h${h[1] ?? h[2]}` as Role;
+    if (/\b(caption|footnote|legal|fine ?print)s?\b/.test(n)) return 'caption';
+    if (/\b(overline|eyebrow|kicker|label|tag|chip|badge|small|meta)s?\b/.test(n)) return 'small';
+    if (/\b(button|btn|cta)s?\b/.test(n)) return 'button';
+    if (/\b(menu|nav|navigation|tab)s?\b/.test(n)) return 'nav';
+    if (/\blinks?\b/.test(n)) return 'link';
+    if (/\b(display|hero|headline|jumbo|title)\b|main heading/.test(n)) return 'h1';
+    if (/\b(subtitle|subheading|subhead|section|heading|header)s?\b/.test(n)) return 'h2';
+    if (/\b(quote|blockquote)\b/.test(n)) return 'none';
     if (/\b(body|paragraph|text|copy|lede|lead|intro|p|regular|base|default|article|content)\b/.test(n)) return 'body';
   }
   return null;
 }
 
-/** A role from the size alone, compared with the other styles. */
-function roleFromSize(size: number, largest: number): Role {
-  if (size >= 28 && size >= largest) return 'h1';
-  if (size >= 20) return 'h2';
-  if (size >= 14) return 'body';
-  return 'label';
-}
+/** Names with an exact level (H2, Heading 3) are sure; "Display" or "Heading" alone is a guess. */
+const exactLevel = (name: string) => [last(name), name].some((p) => /\bh ?[1-6]\b|heading ?[1-6]\b/.test(p.toLowerCase().replace(/[_\-.]+/g, ' ')));
+/** A variant for small screens ("Mobile/H1", "H1 Tablet"). */
+const smallScreen = (name: string) => /\b(mobile|tablet|phone|small screen)\b/i.test(name.replace(/[_\-./]+/g, ' '));
+const largeScreen = (name: string) => /\b(desktop|large screen|web)\b/i.test(name.replace(/[_\-./]+/g, ' '));
 
 /**
- * Guess a role for each style: from its name when the name says, else from its size.
- * Only the largest unnamed style becomes the main heading, and only when no style is
- * named like one.
+ * Guess a role for each style, as a designer would set up a page:
+ * - When the file has desktop and mobile versions, the desktop ones are used.
+ * - Each role goes to one style only (the first one); its other versions, like a
+ *   second weight of the same heading, start as "Not used".
+ * - Styles named with an exact level (H1, Heading 2) keep it. Other headings
+ *   (Display, unnamed big text) fill the levels left, largest first.
  */
 export function guessRoles(styles: { name: string; size: number }[]): Role[] {
-  const named = styles.map((s) => roleFromName(s.name));
-  const hasH1 = named.includes('h1');
-  const unnamed = styles.filter((_, i) => named[i] === null).map((s) => s.size);
-  const largest = Math.max(0, ...unnamed);
-  let h1Given = hasH1;
-  return styles.map((s, i) => {
-    if (named[i]) return named[i]!;
-    let r = roleFromSize(s.size, largest);
-    if (r === 'h1') {
-      if (h1Given) r = 'h2';
-      h1Given = true;
-    }
-    return r;
-  });
+  const both = styles.some((s) => smallScreen(s.name)) && styles.some((s) => largeScreen(s.name) || !smallScreen(s.name));
+  const out: Role[] = styles.map(() => 'none');
+  const live = styles.map((s, i) => ({ s, i })).filter(({ s }) => !(both && smallScreen(s.name)));
+  const named = new Map(live.map(({ s, i }) => [i, roleFromName(s.name)]));
+  const taken = new Set<Role>();
+  const give = (i: number, r: Role) => {
+    if (r === 'none' || taken.has(r)) return false;
+    taken.add(r);
+    out[i] = r;
+    return true;
+  };
+  // 1. Exact heading levels from the names.
+  for (const { s, i } of live) if (isHeading(named.get(i)!) && exactLevel(s.name)) give(i, named.get(i)!);
+  // 2. Other headings: named like one, or big unnamed text. Largest first into the free levels,
+  //    one style per size, and never above a level that is already larger.
+  const loose = live
+    .filter(({ s, i }) => out[i] === 'none' && ((isHeading(named.get(i)!) && !exactLevel(s.name)) || (named.get(i) == null && s.size >= 20)))
+    .sort((a, b) => b.s.size - a.s.size);
+  const levelSize = (r: Role) => styles[out.findIndex((x) => x === r)]?.size;
+  const seenSizes = new Set<number>();
+  for (const { s, i } of loose) {
+    if (seenSizes.has(Math.round(s.size))) continue;
+    // The first free level whose neighbours keep sizes in order (H1 largest).
+    const free = HEADINGS.find((r, k) => {
+      if (taken.has(r)) return false;
+      const above = HEADINGS.slice(0, k).map(levelSize).filter((x): x is number => x != null);
+      const below = HEADINGS.slice(k + 1).map(levelSize).filter((x): x is number => x != null);
+      return above.every((x) => x >= s.size) && below.every((x) => x <= s.size);
+    });
+    if (free && give(i, free)) seenSizes.add(Math.round(s.size));
+  }
+  // 3. Body text: the named body style closest to 16px; then smaller text.
+  const bodies = live.filter(({ i }) => out[i] === 'none' && (named.get(i) === 'body' || (named.get(i) == null && styles[i].size >= 14 && styles[i].size < 20)));
+  const body = [...bodies].sort((a, b) => Math.abs(a.s.size - 16) - Math.abs(b.s.size - 16))[0];
+  if (body) give(body.i, 'body');
+  // 4. Everything else named for a role takes it when it is still free.
+  for (const { s, i } of live) {
+    if (out[i] !== 'none') continue;
+    const r = named.get(i);
+    if (r && !isHeading(r) && r !== 'body') give(i, r);
+    else if (r == null && s.size < 14) give(i, 'small');
+  }
+  return out;
 }
 
 /** A role for a style the user just ticked: never "none". */
 export function roleWhenTicked(s: { name: string; size: number }): Role {
   const r = roleFromName(s.name);
   if (r && r !== 'none') return r;
-  return s.size >= 20 ? 'h2' : s.size >= 14 ? 'body' : 'label';
+  return s.size >= 28 ? 'h2' : s.size >= 20 ? 'h3' : s.size >= 14 ? 'body' : 'small';
 }
 
 /** The name the payload carries: the styles' shared top folder, else the file's name. */

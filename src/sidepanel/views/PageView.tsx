@@ -534,7 +534,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
     // The outlines fade on the page after 6 seconds; match that here.
     if (r?.shown) outlineTimer.current = window.setTimeout(() => setOutlined(false), 6000);
     window.dispatchEvent(new CustomEvent('ffp-outline', { detail: r?.shown ? f.key : null }));
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is hidden on the page` : `${name} is not on the page`);
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is only in a hidden part of the page, like a closed menu or sidebar. Open it, then try again.` : `${name} is not on the page`);
   };
 
 
@@ -580,7 +580,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       )}
       <div className="fmeta">
         <span className="grow">
-          <span title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', plural(f.elementCount, 'element')].join(' · ')}</span>
+          <span title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', plural(f.elementCount, 'element'), f.hiddenCount >= f.elementCount ? 'Hidden right now' : null].filter(Boolean).join(' · ')}</span>
         </span>
         <button className="go btn-details" aria-label={`Details for ${name}`} onClick={() => onOpen(f, id)}>
           Details<Icon icon={ArrowRight01Icon} size={14} />

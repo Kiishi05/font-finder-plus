@@ -60,6 +60,14 @@ const hex = (c: [number, number, number]) => '#' + c.map((v) => Math.round(v).to
 
 // ------------------------------------------------------------- scan
 
+/** Drawn larger or smaller than its CSS size (a transform scale on a parent, as in product mock-ups). */
+function isScaled(el: Element): boolean {
+  const h = (el as HTMLElement).offsetHeight;
+  if (!h) return false;
+  const ratio = el.getBoundingClientRect().height / h;
+  return ratio < 0.9 || ratio > 1.1;
+}
+
 export function scanSystem(): SystemScan {
   const { els, hidden } = textElements();
   const styles = new Map<string, TextStyle>();
@@ -92,7 +100,11 @@ export function scanSystem(): SystemScan {
   for (const el of els) {
     const text = ownText(el);
     if (!text || isIconText(text)) continue;
+    // Styles and checks only count text you can see: screen-reader-only text, closed menus
+    // and collapsed panels are not part of the type system you look at.
+    if (hidden.has(el)) continue;
     const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) < 6 || isClipped(el)) continue;
     const r = resolveRendered(familyOf(el, cs), cs.fontWeight, cs.fontStyle, text);
     const fontKey = keyOf(r);
     const size = Math.round(parseFloat(cs.fontSize) * 100) / 100;
@@ -139,8 +151,10 @@ export function scanSystem(): SystemScan {
     st.roles[role] = (st.roles[role] ?? 0) + 1;
     if (st.sample.length < 60) st.sample = (st.sample ? st.sample + ' ' : '') + text.slice(0, 60);
 
-    // Readability checks only look at text you can see.
-    if (hidden.has(el) || isClipped(el)) continue;
+    // Readability checks skip pictures of an interface drawn with real text: shrunk or enlarged
+    // mock-ups and decorations hidden from screen readers are not text you are meant to read.
+    if (el.closest('[aria-hidden="true"]') || isScaled(el)) continue;
+
     const weight = Number(cs.fontWeight) || 400;
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
 
@@ -180,7 +194,8 @@ export function scanSystem(): SystemScan {
       const blh = bcs.lineHeight === 'normal' ? bsize * 1.2 : parseFloat(bcs.lineHeight);
       const lines = Math.max(1, Math.round(block.getBoundingClientRect().height / blh));
       if (full.length > 80) {
-        if (bsize < 16) flag('bodysize', 'tip', 'Body text under 16px', '16px or larger is easier to read on screens, especially on phones.', block, full);
+        // 14 to 16px reads well on a desktop screen; under 14px is small for paragraphs anywhere.
+        if (bsize < 14) flag('bodysize', 'warn', 'Paragraph text under 14px', 'Paragraphs under 14px are hard to read for many people. 14 to 16px is comfortable on a desktop screen, and 16px is usual on phones.', block, full);
         const ratio = blh / bsize;
         if (lines >= 2 && ratio < 1.3) flag('tight', 'warn', 'Tight line height in paragraphs', 'Paragraphs read best with line height around 1.4 to 1.6 times the text size.', block, full);
         if (lines >= 2 && ratio > 2) flag('loose', 'tip', 'Very loose line height', 'Line height above 2 can make lines feel disconnected.', block, full);
@@ -232,6 +247,7 @@ export function scanSystem(): SystemScan {
     issues,
     dev: devInfo(),
     measures,
+    viewportWidth: innerWidth,
   };
 }
 

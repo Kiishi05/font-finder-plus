@@ -315,6 +315,8 @@ export interface SystemScan {
   dev: DevInfo;
   /** Older content scripts may not send it. */
   measures?: SystemMeasures;
+  /** Width of the page when checked, in CSS px (the side panel makes it narrower). */
+  viewportWidth?: number;
 }
 
 /** A specimen board: a set of saved fonts shown together (Library, Boards). */

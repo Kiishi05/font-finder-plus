@@ -609,3 +609,25 @@
 .svw .tile .st, .svw .tdet .st { background: #FFFFFF; }
 :root[data-theme='dark'] .svw .tile .st, :root[data-theme='dark'] .svw .tdet .st { background: var(--card); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .svw .tile .st, :root:not([data-theme='light']) .svw .tdet .st { background: var(--card); } }
+
+/* Paste type from Figma: change each style on the page (role, size, weight) and add missing ones */
+.svw .figpaste .lrow2.ed { padding: 6px 0; }
+.svw .figpaste .lrow2 button.nm { all: unset; display: flex; flex-direction: column; gap: 0; min-width: 0; cursor: pointer; border-radius: 6px; }
+.svw .figpaste .lrow2 button.nm:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.svw .figpaste .lrow2 button.nm b { font: 500 13px/18px var(--ui); color: var(--ink); overflow-wrap: anywhere; }
+.svw .figpaste .lrow2 button.nm small { font: 400 12px/18px var(--ui); color: var(--ddesc); }
+.svw .figpaste .rolesel { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.svw .figpaste .rolesel { font: 400 12px/14px var(--ui); }
+/* The menu sits invisibly over the chip, so the chip is only as wide as its words. */
+.svw .figpaste .rolesel select { position: absolute; inset: 0; width: 100%; opacity: 0; appearance: none; border: 0; margin: 0; cursor: pointer; font: 400 13px var(--ui); }
+.svw .figpaste .rolesel select:focus-visible { outline: none; }
+.svw .figpaste .rolesel:focus-within { box-shadow: 0 0 0 2px var(--ink); }
+.svw .figpaste .rolesel svg { width: 12px; height: 12px; color: var(--ddesc); }
+.svw .figpaste .fpedit { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 6px; }
+.svw .figpaste .fpweights { display: flex; flex-wrap: wrap; gap: 6px; }
+.svw .figpaste .wchip { height: 28px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--dchip); color: var(--ddesc); font: 400 12px/14px var(--mono); cursor: pointer; }
+.svw .figpaste .wchip[aria-checked='true'] { background: var(--ink); color: var(--card); }
+.svw .figpaste .fpedit .linkbtn { align-self: flex-start; }
+.svw .figpaste .fpmissing { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.svw .figpaste .fpmissing .btn.sm { height: 28px; padding: 0 10px; gap: 4px; font: 500 12px/14px var(--ui); }
+.svw .figpaste .fpwl { font: 400 12px/16px var(--ui); color: var(--ddesc); margin: 4px 0 -2px; }

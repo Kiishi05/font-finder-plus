@@ -17,6 +17,7 @@ import {
   Globe02Icon,
   InformationCircleIcon,
   Loading03Icon,
+  MinusSignIcon,
   RefreshIcon,
   SecurityLockIcon,
   Settings02Icon,
@@ -24,7 +25,7 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons';
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
-import { buildWebPayload, normalizeSite, payloadName, roleWhenTicked, ROLES, type Role, type WebStyle } from './web';
+import { buildWebPayload, normalizeSite, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
 
 type IconNode = [string, Record<string, string>][];
 const icon = (node: unknown, size = 18) =>
@@ -411,7 +412,8 @@ const roleOf = (s: WebStyle): Role => (use.get(s.id) ? roles.get(s.id) ?? 'none'
 const chosen = () => (webStyles ?? []).filter((s) => use.get(s.id) && roleOf(s) !== 'none');
 const shortName = (n: string) => n.split('/').pop()!.trim();
 const ROLE_LABEL = Object.fromEntries(ROLES) as Record<Role, string>;
-ROLE_LABEL.h3 = 'Other headings';
+// Older files may still carry "label" (Buttons and menu).
+ROLE_LABEL.label = 'Small text';
 
 function groups(styles: WebStyle[]) {
   const map = new Map<string, WebStyle[]>();
@@ -424,7 +426,7 @@ function roleBtn(s: WebStyle) {
   const key = `r:${s.id}`;
   const open = dd === key;
   return `<div class="dd"><button class="rolebtn${r === 'none' ? ' none' : ''}" data-dd="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="Role of ${esc(s.name)}: ${ROLE_LABEL[r]}">${ROLE_LABEL[r]}<span class="chev">${icon(ArrowDown01Icon, 14)}</span></button>
-    ${open ? `<ul class="menu right" role="listbox" aria-label="Role of ${esc(s.name)}">${ROLES.map(([k, l]) => `${k === 'none' ? '<hr>' : ''}<li role="option" tabindex="-1" aria-selected="${r === k}" data-role="${esc(s.id)}" data-value="${k}"><span>${l}</span>${r === k ? icon(Tick02Icon, 15) : '<span class="sp"></span>'}</li>`).join('')}</ul>` : ''}</div>`;
+    ${open ? `<ul class="menu right" role="listbox" aria-label="Role of ${esc(s.name)}">${ROLES.map(([k, l]) => `${ROLE_BREAKS.has(k) ? '<hr>' : ''}<li role="option" tabindex="-1" aria-selected="${r === k}" data-role="${esc(s.id)}" data-value="${k}"><span>${l}</span>${r === k ? icon(Tick02Icon, 15) : '<span class="sp"></span>'}</li>`).join('')}</ul>` : ''}</div>`;
 }
 
 function webStylesHtml() {
@@ -442,7 +444,9 @@ function webStylesHtml() {
     ${groups(webStyles).map(([family, items]) => {
       const paid = items.some((s) => s.paid && !s.standInFor && use.get(s.id));
       const stand = items.find((s) => s.standInFor);
-      return `<section class="card fg" data-family="${esc(family)}"><div class="fg-t"><b style="font-family:${esc(cssFamily(family))}">${esc(family)}</b>${items.some((s) => s.paid && !s.standInFor) ? licBadge('commercial') : ''}</div>
+      const on = items.filter((s) => use.get(s.id)).length;
+      const state = on === items.length ? 'true' : on ? 'mixed' : 'false';
+      return `<section class="card fg" data-family="${esc(family)}"><div class="fg-t"><button class="ck fam" role="checkbox" aria-checked="${state}" aria-label="Use every ${esc(family)} style" data-usefam="${esc(family)}">${icon(state === 'mixed' ? MinusSignIcon : Tick02Icon, 14)}</button><b style="font-family:${esc(cssFamily(family))}">${esc(family)}</b><span class="fgn">${on} of ${items.length}</span>${items.some((s) => s.paid && !s.standInFor) ? licBadge('commercial') : ''}</div>
       ${stand ? `<p class="meta">Stands in for ${esc(stand.standInFor)}. Chrome gets ${esc(family)}.</p>` : ''}
       <div class="srows">${items.map((s) => `<div class="srow${use.get(s.id) ? '' : ' off'}"><button class="ck" role="checkbox" aria-checked="${!!use.get(s.id)}" aria-label="Use ${esc(s.name)}" data-use="${esc(s.id)}">${icon(Tick02Icon, 14)}</button><span class="si"><b title="${esc(s.name)}">${esc(shortName(s.name))}</b><span>${s.weight} · ${num(s.size)}/${num(s.lineHeight)}</span></span>${roleBtn(s)}</div>`).join('')}</div>
       ${paid ? `<div class="paidnote"><span class="dot"></span><span>Paid. Chrome shows ${esc(family)} only on a computer that has it installed.</span></div>` : ''}</section>`;
@@ -740,6 +744,17 @@ document.addEventListener('click', (e) => {
     dd = null;
     render();
     return focusDd(`r:${id}`);
+  }
+  if ((el = q('[data-usefam]'))) {
+    const fam = el.dataset.usefam!;
+    const items = (webStyles ?? []).filter((x) => x.family === fam);
+    const all = items.every((x) => use.get(x.id));
+    // All on: turn the family off. Some or none on: turn every style on.
+    for (const x of items) {
+      if (all) use.set(x.id, false);
+      else if (!use.get(x.id)) setRole(x.id, roles.get(x.id) && roles.get(x.id) !== 'none' ? roles.get(x.id)! : roleWhenTicked(x));
+    }
+    return render();
   }
   if ((el = q('[data-use]'))) {
     const id = el.dataset.use!;

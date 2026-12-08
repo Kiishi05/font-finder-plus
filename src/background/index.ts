@@ -44,6 +44,7 @@ async function toggleInspector(tabId: number, forceOn?: boolean) {
   const state = await ensureInjected(tabId);
   if (!state.ok) return state;
   const on = forceOn ?? !state.inspecting;
+  if (on) await chrome.storage.session.remove(closedKey(tabId)).catch(() => undefined);
   await sendToTab(tabId, { type: 'ffp:inspect', on });
   const windowId = await chrome.tabs.get(tabId).then((t) => t.windowId, () => null);
   if (windowId != null) await setOn(windowId, on);
@@ -68,8 +69,17 @@ async function setOn(windowId: number, on: boolean) {
 /** Missing access to a site (normal without "every site"); the side panel offers it. */
 const NO_ACCESS = /must request permission|cannot access contents of url|permission to access/i;
 
+// Tabs where you closed the dock yourself. Closing it in one tab leaves it on in the others,
+// and it stays closed in that tab until you turn it on there again.
+const closedKey = (tabId: number) => `closed:${tabId}`;
+async function closedIn(tabId: number): Promise<boolean> {
+  const st = await chrome.storage.session.get(closedKey(tabId)).catch(() => ({}) as Record<string, unknown>);
+  return !!st[closedKey(tabId)];
+}
+
 /** Start the dock in a tab, when Chrome lets the extension run there. Quiet when it cannot. */
 async function followInto(tabId: number) {
+  if (await closedIn(tabId)) return;
   const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
   if (ping) {
     if (!ping.inspecting) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
@@ -279,7 +289,8 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       if (msg.on && sender.tab?.id != null) recordTab(sender.tab.id, sender.tab.url);
       return false;
     case 'ffp:user-off':
-      if (sender.tab?.windowId != null) setOn(sender.tab.windowId, false);
+      // Only this tab: the dock stays on in your other tabs.
+      if (sender.tab?.id != null) chrome.storage.session.set({ [closedKey(sender.tab.id)]: true }).catch(() => undefined);
       reply({ ok: true });
       return false;
   }
@@ -309,3 +320,7 @@ function safeHost(url: string): string | null {
     return null;
   }
 }
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove(closedKey(tabId)).catch(() => undefined);
+});

@@ -234,6 +234,15 @@ export async function applyType(styles: ApplyTypeStyle[], on: boolean): Promise<
 
 export const typeApplied = () => saved.size > 0;
 
+/** How many elements each kind of text has on this page (H1 to H6, body, small text...). */
+export function roleCounts(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const role of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'body', 'small', 'caption', 'button', 'link', 'nav']) {
+    out[role] = elementsFor({ selectorRole: role }).filter((e) => e.getClientRects().length).length;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------- measuring the page's fonts
 
 /** Proportions of fonts as this page draws them (after loading them). */

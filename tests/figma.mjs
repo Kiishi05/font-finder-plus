@@ -101,10 +101,12 @@ const guessed = web.guessRoles([
   { name: 'Display', size: 64 }, { name: 'Heading 2', size: 28 }, { name: 'Body', size: 17 }, { name: 'Label', size: 13 }, { name: 'Caption', size: 12 },
   { name: 'Type/H1', size: 40 }, { name: 'Button/Primary', size: 14 }, { name: 'Nav link', size: 14 }, { name: 'Paragraph large', size: 20 }, { name: 'Quote', size: 22 },
 ]);
-check('roles are guessed from style names', guessed.join(',') === 'h1,h2,body,label,none,h1,label,label,body,none', guessed.join(','));
+check('roles are guessed from style names, one style per role', guessed.join(',') === 'none,h2,body,small,caption,h1,button,nav,none,none', guessed.join(','));
+const screens = web.guessRoles([{ name: 'Heading/Desktop/H1 Bold', size: 36 }, { name: 'Heading/Desktop/H1 SemiBold', size: 36 }, { name: 'Heading/Mobile/H1 Bold', size: 28 }, { name: 'Heading/Desktop/H2 Bold', size: 26 }, { name: 'Body/Desktop', size: 16 }, { name: 'Body/Mobile', size: 14 }]);
+check('desktop styles are used, mobile ones and second weights start off', screens.join(',') === 'h1,none,none,h2,body,none', screens.join(','));
 const bySize = web.guessRoles([{ name: 'Big', size: 48 }, { name: 'Huge', size: 56 }, { name: 'Mid', size: 22 }, { name: 'Normal', size: 16 }, { name: 'Tiny', size: 12 }]);
-check('roles fall back to sizes, with one main heading', bySize.join(',') === 'h2,h1,h2,body,label', bySize.join(','));
-check('ticking an unused style gives it a role', web.roleWhenTicked({ name: 'Caption', size: 12 }) === 'label' && web.roleWhenTicked({ name: 'Quote', size: 22 }) === 'h2');
+check('roles fall back to sizes: H1, H2, H3 from largest', bySize.join(',') === 'h2,h1,h3,body,small', bySize.join(','));
+check('ticking an unused style gives it a role', web.roleWhenTicked({ name: 'Caption', size: 12 }) === 'caption' && web.roleWhenTicked({ name: 'Quote', size: 22 }) === 'h3');
 check('sites are read as web addresses', web.normalizeSite('ledgerly.example')?.url === 'https://ledgerly.example' && web.normalizeSite('http://a.example/pricing/')?.label === 'a.example/pricing' && web.normalizeSite('not a site') === null && web.normalizeSite('') === null);
 check('the payload name is the style folder, else the file', web.payloadName('Northwind type', ['acme.com/Headings/H1', 'acme.com/Body/body']) === 'acme.com' && web.payloadName('Northwind type', ['Display', 'Body']) === 'Northwind type');
 
@@ -121,7 +123,7 @@ const [ws] = await run(wenv, { type: 'web-styles' });
 const wsBy = Object.fromEntries((ws?.styles ?? []).map((s) => [s.name, s]));
 check('See it on the web reads the local text styles', ws?.type === 'web-styles' && ws.styles.length === 5 && ws.file === 'Northwind type');
 check('styles are read in web units', wsBy.Display?.weight === 600 && wsBy.Display.size === 64 && wsBy.Display.lineHeight === 68 && wsBy.Display.letterSpacing === -0.02 && wsBy['Heading 2'].lineHeight === 33.6 && wsBy['Heading 2'].letterSpacing === -0.01 && wsBy.Body.lineHeight === 20.4 && wsBy.Label.letterSpacing === 0.01, JSON.stringify(wsBy.Display));
-check('styles come with guessed roles', ['Display:h1', 'Heading 2:h2', 'Body:body', 'Label:label', 'Caption:none'].every((p) => { const [n, r] = p.split(':'); return wsBy[n]?.role === r; }), ws?.styles.map((s) => `${s.name}:${s.role}`).join(' '));
+check('styles come with guessed roles', ['Display:h1', 'Heading 2:h2', 'Body:body', 'Label:small', 'Caption:caption'].every((p) => { const [n, r] = p.split(':'); return wsBy[n]?.role === r; }), ws?.styles.map((s) => `${s.name}:${s.role}`).join(' '));
 
 // Recent sites and settings live in clientStorage.
 const [rec] = await run(wenv, { type: 'remember-site', site: 'ledgerly.example' });
@@ -300,7 +302,7 @@ await tell({ type: 'web-styles', styles: ws.styles, file: 'Northwind type' });
 await page.waitForSelector('.srow');
 check('styles are grouped by font with a checkbox and a role', (await page.locator('.card.fg').count()) === 2 && (await page.locator('.srow .ck').count()) === 5 && (await page.locator('.srow .rolebtn').count()) === 5);
 const roleText = await page.locator('.srow .rolebtn').allTextContents();
-check('roles use plain names', roleText.join('|') === 'Main heading|Other headings|Paragraphs|Buttons and menu|Not used', roleText.join('|'));
+check('roles use plain names', roleText.join('|') === 'H1|H2|Body text|Small text|Caption', roleText.join('|'));
 const rowGeo = await page.evaluate(() => {
   const rows = [...document.querySelectorAll('.card.fg')[0].querySelectorAll('.srow')];
   const ck = rows[0].querySelector('.ck').getBoundingClientRect();
@@ -310,9 +312,18 @@ const rowGeo = await page.evaluate(() => {
 check('style rows sit in grey boxes 8px apart, without dividers', rowGeo.gap === 8 + 24 && rowGeo.border === '0px', JSON.stringify(rowGeo));
 check('the checkbox sits at the top of its row, level with the name', Math.abs(rowGeo.ckTop - rowGeo.bTop) <= 1, JSON.stringify(rowGeo));
 await shot('web-styles');
-// Caption is unticked; tick it (it gets a role), then set Heading 2 to Not used through its menu.
+// Untick Caption (it shows Not used), then tick it again (its role comes back).
 await page.click('[data-use][aria-label="Use Caption"]');
-check('ticking an unused style gives it a role', (await page.locator('.srow', { hasText: 'Caption' }).locator('.rolebtn').textContent()) === 'Buttons and menu');
+check('unticking a style shows Not used', (await page.locator('.srow', { hasText: 'Caption' }).locator('.rolebtn').textContent()) === 'Not used');
+await page.click('[data-use][aria-label="Use Caption"]');
+check('ticking an unused style gives it a role', (await page.locator('.srow', { hasText: 'Caption' }).locator('.rolebtn').textContent()) === 'Caption');
+// The family's own box: Inter has 3 styles; unticking it turns all 3 off, ticking turns them back on.
+await page.click('[data-usefam="Inter"]');
+check('a family box turns all its styles off', (await page.locator('.card.fg[data-family="Inter"] .srow .ck[aria-checked="true"]').count()) === 0);
+await page.click('[data-usefam="Inter"]');
+check('and on again', (await page.locator('.card.fg[data-family="Inter"] .srow .ck[aria-checked="true"]').count()) === 3 && (await page.getAttribute('[data-usefam="Inter"]', 'aria-checked')) === 'true');
+await page.click('[data-use][aria-label="Use Caption"]');
+check('one style off shows the family box as mixed', (await page.getAttribute('[data-usefam="Inter"]', 'aria-checked')) === 'mixed');
 await page.click('[data-use][aria-label="Use Caption"]');
 await page.locator('.srow', { hasText: 'Heading 2' }).locator('.rolebtn').click();
 await shot('web-role-menu');
@@ -332,7 +343,7 @@ let wp = null;
 try { wp = JSON.parse(copied); } catch {}
 check('Copy for Chrome copies the figma-type JSON', !!wp && Object.keys(wp).join(',') === 'ffp,v,name,site,styles' && wp.ffp === 'figma-type' && wp.v === 1 && wp.name === 'Northwind type' && wp.site === 'https://ledgerly.example/pricing', copied?.slice(0, 120));
 const d = wp?.styles?.find((s) => s.name === 'Display');
-check('each style carries role, family, weight and web units', wp?.styles?.length === 4 && !!d && Object.keys(d).join(',') === 'name,role,family,weight,size,lineHeight,letterSpacing' && d.role === 'h1' && d.family === 'Fraunces' && d.weight === 600 && d.size === 64 && d.lineHeight === 68 && d.letterSpacing === -0.02 && wp.styles.find((s) => s.name === 'Body')?.lineHeight === 20.4 && !wp.styles.some((s) => s.name === 'Caption'), JSON.stringify(wp?.styles));
+check('each style carries role, family, weight and web units', wp?.styles?.length === 5 && !!d && Object.keys(d).join(',') === 'name,role,family,weight,size,lineHeight,letterSpacing' && d.role === 'h1' && d.family === 'Fraunces' && d.weight === 600 && d.size === 64 && d.lineHeight === 68 && d.letterSpacing === -0.02 && wp.styles.find((s) => s.name === 'Body')?.lineHeight === 20.4 && wp.styles.find((s) => s.name === 'Caption')?.role === 'caption', JSON.stringify(wp?.styles));
 check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open ledgerly.example/pricing, click Font Finder Plus, then System → Paste type from Figma.');
 check('Copy again sits under the empty-state text, like the other empty states', (await page.locator('.estate .eacts #copy').count()) === 1 && (await page.locator('.foot').count()) === 0);
 check('the site is remembered', await waitSent((m) => m.type === 'remember-site' && m.site === 'ledgerly.example/pricing'));

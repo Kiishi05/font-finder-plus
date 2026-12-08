@@ -112,7 +112,10 @@ b { font-weight: 500; }
 .switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--knob-on); }
 .ck { width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--faint); color: transparent; display: inline-grid; place-items: center; flex: none; transition: background-color 150ms; }
 .ck svg { width: 14px; height: 14px; }
-.ck[aria-checked="true"] { background: var(--ink); box-shadow: none; color: var(--card); }
+.ck[aria-checked="true"], .ck[aria-checked="mixed"] { background: var(--ink); box-shadow: none; color: var(--card); }
+/* A family's tick box lines up with its styles' boxes below (12px into each row). */
+.fg-t .ck.fam { margin-left: 12px; margin-right: 4px; }
+.fg-t .fgn { margin-left: auto; font: 400 11px/16px var(--mono); color: var(--ddesc); flex: none; }
 
 /* Drop area (Image v3 start): dashed, grey, a plain icon, then the words and the keys */
 .drop { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; padding: 24px 12px; border-radius: 16px; background: var(--dbox); border: 1px dashed var(--dash); width: 100%; transition: border-color 150ms; }

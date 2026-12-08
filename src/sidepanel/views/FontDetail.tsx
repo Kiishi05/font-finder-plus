@@ -146,7 +146,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight', key: usage.key, label: name });
     if (!r) return toast("Couldn't reach the page");
     setOutlined(true);
-    toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}` : 'Hidden on the page right now');
+    toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}` : 'Only in a hidden part of the page, like a closed menu or sidebar. Open it, then try again.');
   };
   useEffect(() => () => {
     if (outlinedRef.current && tabId != null) void sendToTab(tabId, { type: 'ffp:highlight', key: null });

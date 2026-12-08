@@ -12,7 +12,8 @@ export async function recordSeen(scan: PageScan): Promise<number> {
   const s = await getSettings();
   if (!s.seenEnabled || !scan.host || s.seenPaused.includes(scan.host)) return 0;
   const now = Date.now();
-  const fonts = scan.fonts.filter((f) => f.kind !== 'generic');
+  // Only fonts you could actually see on the page (not ones only in closed menus or panels).
+  const fonts = scan.fonts.filter((f) => f.kind !== 'generic' && f.hiddenCount < f.elementCount);
   const keys = new Set(fonts.map((f) => f.key));
   await db.transaction('rw', db.seen, async () => {
     // A font kept only from this page that the page no longer shows (it was

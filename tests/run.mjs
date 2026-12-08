@@ -171,8 +171,9 @@ try {
   });
   check('Show on page outlines the text', marks.n >= 2 && marks.onHeading, JSON.stringify(marks));
   check('Show on page counts text hidden in a closed menu', /2 hidden/.test(marks.flag), marks.flag);
-  check('text in a see-through colour is not listed, gradient text is', !scan.fonts.some((f) => f.declaredStacks.join(' ').includes('Seethrough Only')) && scan.fonts.some((f) => f.declaredStacks.join(' ').includes('Gradient Visible')), scan.fonts.map((f) => f.declaredStacks.join('|')).join(', '));
-  check('a font used only in hidden text (a closed menu) is not listed', !!fam('Fraunces') && !scan.fonts.some((f) => f.hiddenCount >= f.elementCount || /cursive|Hidden Only/i.test(`${f.family} ${f.declaredStacks.join(' ')}`)), scan.fonts.map((f) => `${f.family} ${f.hiddenCount}/${f.elementCount}`).join(', '));
+  const hiddenOnly = (re) => scan.fonts.find((f) => re.test(`${f.family} ${f.declaredStacks.join(' ')}`));
+  check('text in a see-through colour is listed as hidden, gradient text as seen', hiddenOnly(/Seethrough Only/)?.hiddenCount === hiddenOnly(/Seethrough Only/)?.elementCount && (() => { const g = hiddenOnly(/Gradient Visible/); return !!g && g.hiddenCount < g.elementCount; })(), scan.fonts.map((f) => `${f.declaredStacks.join('|')} ${f.hiddenCount}/${f.elementCount}`).join(', '));
+  check('a font used only in hidden text (a closed menu) is listed, marked hidden, after the fonts you can see', (() => { const h = hiddenOnly(/Hidden Only/); const i = scan.fonts.indexOf(h); return !!h && h.hiddenCount === h.elementCount && scan.fonts.slice(0, i).every((f) => f.hiddenCount < f.elementCount); })(), scan.fonts.map((f) => `${f.family} ${f.hiddenCount}/${f.elementCount}`).join(', '));
   await panel.locator('.fcard', { hasText: 'Libre Caslon Condensed' }).locator('button[aria-label="Show Libre Caslon Condensed on the page"]').click();
   await page.waitForTimeout(300);
   const quote = await page.evaluate(() => {
@@ -606,7 +607,24 @@ try {
   const landed = await panel.locator('#sys-figma-paste').innerText().catch(() => '');
   const h1Now = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('h1')); return `${cs.fontSize}|${cs.lineHeight}|${cs.fontWeight}|${cs.letterSpacing}`; });
   check('Paste type from Figma applies the styles to the page', h1Now.startsWith('64px|68px|600|') && /-1\.28px/.test(h1Now), h1Now);
-  check('Paste type from Figma shows where each style landed', /Northwind type/.test(landed) && /Display/.test(landed) && /H1 · 1/.test(landed) && /Body text · \d+/.test(landed) && /Not applied/.test(landed), landed.replace(/\n/g, ' | ').slice(0, 200));
+  const rows = await panel.$$eval('#sys-figma-paste .landed .lrow2', (rs) => rs.map((r) => `${r.querySelector('.nm b')?.textContent}:${r.querySelector('select')?.value}${r.querySelector('.rolesel span')?.textContent ?? ''}`));
+  check('Paste type from Figma shows where each style landed, as H1 and Body text', /Northwind type/.test(landed) && rows[0] === 'Display:h1· 1' && /^Body:body· \d+$/.test(rows[1]) && rows[2] === 'Spare:none', rows.join(' | '));
+  // Open Display and make it bigger: the page follows.
+  await panel.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+  await panel.locator('#sys-figma-paste .fpedit input[type="range"]').first().evaluate((i) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '72'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).fontSize === '72px', null, { timeout: 5000 }).catch(() => {});
+  check('a pasted style can be resized and the page follows', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize) === '72px');
+  await panel.locator('#sys-figma-paste .wchip', { hasText: '400' }).first().click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).fontWeight === '400', null, { timeout: 5000 }).catch(() => {});
+  check('and its weight changed', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontWeight) === '400');
+  const offer = await panel.locator('#sys-figma-paste .fpmissing .lrow2').allInnerTexts();
+  check('text the styles leave out is offered (H2 on this page)', offer.some((t) => /^H2\b/.test(t)), offer.join(' | '));
+  if (offer.some((t) => /^H2\b/.test(t))) {
+    await panel.locator('#sys-figma-paste .fpmissing .lrow2', { hasText: 'H2' }).locator('button').click();
+    await page.waitForFunction(() => !!document.querySelector('h2[data-ffp-type]'), null, { timeout: 5000 }).catch(() => {});
+    const h2 = await page.evaluate(() => { const e = document.querySelector('h2'); return `${e.getAttribute('data-ffp-type')}|${getComputedStyle(e).fontSize}`; });
+    check('Add puts a fitted H2 between H1 and body text on the page', /^H2\|/.test(h2) && parseFloat(h2.split('|')[1]) > 18 && parseFloat(h2.split('|')[1]) < 72, h2);
+  }
   await panel.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
   await page.waitForTimeout(300);
   check('Paste type from Figma has an undo', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')));

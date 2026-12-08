@@ -672,6 +672,16 @@ try {
       await P.waitForSelector('#sys-figma-paste .landed', { timeout: 30000 });
       await page.waitForTimeout(600);
       await cap(P, F, 8.2, 'Paste type from Figma · Styles applied');
+      await P.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+      await P.waitForTimeout(300);
+      await cap(P, F, 8.3, 'Paste type from Figma · Change a style');
+      await P.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+      const add = P.locator('#sys-figma-paste .fpmissing .lrow2', { hasText: 'H2' }).locator('button');
+      if (await add.count()) {
+        await add.click();
+        await page.waitForTimeout(600);
+        await cap(P, F, 8.4, 'Paste type from Figma · H2 added');
+      }
       await P.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
       await page.waitForTimeout(300);
     });
