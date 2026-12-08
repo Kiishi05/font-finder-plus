@@ -334,6 +334,7 @@ check('Copy for Chrome copies the figma-type JSON', !!wp && Object.keys(wp).join
 const d = wp?.styles?.find((s) => s.name === 'Display');
 check('each style carries role, family, weight and web units', wp?.styles?.length === 4 && !!d && Object.keys(d).join(',') === 'name,role,family,weight,size,lineHeight,letterSpacing' && d.role === 'h1' && d.family === 'Fraunces' && d.weight === 600 && d.size === 64 && d.lineHeight === 68 && d.letterSpacing === -0.02 && wp.styles.find((s) => s.name === 'Body')?.lineHeight === 20.4 && !wp.styles.some((s) => s.name === 'Caption'), JSON.stringify(wp?.styles));
 check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open ledgerly.example/pricing, click Font Finder Plus, then System → Paste type from Figma.');
+check('Copy again sits under the empty-state text, like the other empty states', (await page.locator('.estate .eacts #copy').count()) === 1 && (await page.locator('.foot').count()) === 0);
 check('the site is remembered', await waitSent((m) => m.type === 'remember-site' && m.site === 'ledgerly.example/pricing'));
 check('no Open in Chrome button pretends to work', !/Open .* in Chrome/.test(await mainText()));
 await shot('web-copied');
@@ -346,6 +347,7 @@ await page.evaluate(() => document.querySelector('.topbar [data-go]').click());
 // Fix a captured page
 await page.click('[data-go="fix-select"]');
 check('Fix: asks for a frame and waits for one', /Select a captured frame/.test(await mainText()) && (await page.locator('#fixscan').isDisabled()));
+check('Find missing fonts sits under the empty-state text, like the other empty states', (await page.locator('.estate .eacts #fixscan').count()) === 1 && (await page.locator('.foot').count()) === 0);
 await shot('fix-select');
 await tell({ type: 'selection', selection: { count: 1, name: 'Home · fieldjournal.example' } });
 await page.waitForFunction(() => !document.querySelector('#fixscan').disabled);

@@ -366,8 +366,8 @@ function fixSelectHtml() {
     body: `${subTop('home', '<b>Fix a captured page</b>')}
     ${has
       ? `${frameCard('Selected', selection.name)}${fine(InformationCircleIcon, 'Works with any text layers, including pages captured with other plugins.')}`
-      : estate({ title: 'Select a captured frame', text: "Pick a frame you brought in from the web.<br>We'll find the fonts Figma is missing.", steps: FIX_STEPS })}`,
-    foot: `<button class="btn pri wide" id="fixscan"${has && !scanning ? '' : ' disabled'}>${scanning ? 'Looking…' : 'Find missing fonts'}</button>`,
+      : estate({ title: 'Select a captured frame', text: "Pick a frame you brought in from the web.<br>We'll find the fonts Figma is missing.", actions: '<button class="btn pri" id="fixscan" disabled>Find missing fonts</button>', steps: FIX_STEPS })}`,
+    foot: has ? `<button class="btn pri wide" id="fixscan"${scanning ? ' disabled' : ''}>${scanning ? 'Looking…' : 'Find missing fonts'}</button>` : undefined,
   };
 }
 
@@ -470,9 +470,8 @@ function webSiteHtml() {
 function webCopiedHtml() {
   return {
     body: `${subTop('web-site', '<b>See it on the web</b>')}
-    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Font Finder Plus', 'System, then Paste type from Figma']] })}
+    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, actions: `<button class="btn" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Font Finder Plus', 'System, then Paste type from Figma']] })}
     <p class="sr" id="copied-how">In Chrome, open ${esc(copiedSite)}, click Font Finder Plus, then System → Paste type from Figma.</p>`,
-    foot: `<button class="btn sec wide" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`,
   };
 }
 
