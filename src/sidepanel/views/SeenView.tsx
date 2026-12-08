@@ -36,9 +36,16 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
   const [allRows, setAllRows] = useState(false);
   const [allSites, setAllSites] = useState(false);
   const [lic, setLic] = useState('all');
-  const count = useLiveQuery(() => db.seen.count(), []);
-  const groups = useLiveQuery(() => searchSeen(query), [query, count]) ?? [];
-  const sites = useLiveQuery(() => seenSites(), [count]) ?? [];
+  // Fonts kept by the background worker arrive as a message: read the history again at once.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const on = (m: unknown) => { if ((m as { type?: string } | null)?.type === 'ffp:seen-changed') setTick((t) => t + 1); };
+    chrome.runtime.onMessage.addListener(on);
+    return () => chrome.runtime.onMessage.removeListener(on);
+  }, []);
+  const count = useLiveQuery(() => db.seen.count(), [tick]);
+  const groups = useLiveQuery(() => searchSeen(query), [query, count, tick]) ?? [];
+  const sites = useLiveQuery(() => seenSites(), [count, tick]) ?? [];
   const paused = settings.seenPaused;
   const togglePause = async (h: string) => {
     const list = await setPaused(h, !paused.includes(h));

@@ -278,7 +278,7 @@ function placeDock(x: number, y: number) {
   return { x: nx, y: ny };
 }
 
-/** Drag the dock by its grip. Where you leave it is remembered for every site. */
+/** Drag the dock by its grip. Every page starts with it in the middle; a drag moves it on this page. */
 function initDockDrag() {
   const grip = $<HTMLElement>('.grip');
   let start: { px: number; py: number; x: number; y: number } | null = null;
@@ -296,12 +296,6 @@ function initDockDrag() {
   const end = () => {
     if (!start) return;
     start = null;
-    const r = $<HTMLElement>('.dock').getBoundingClientRect();
-    try {
-      chrome.storage.local.set({ [DOCK_KEY]: { x: r.left / innerWidth, y: r.top / innerHeight } });
-    } catch {
-      /* not available in tests */
-    }
   };
   grip.addEventListener('pointerup', end);
   grip.addEventListener('pointercancel', end);
@@ -317,17 +311,6 @@ function initDockDrag() {
       /* not available in tests */
     }
   });
-}
-
-function restoreDock() {
-  try {
-    chrome.storage.local.get(DOCK_KEY, (v) => {
-      const pos = v?.[DOCK_KEY] as { x: number; y: number } | undefined;
-      if (pos) requestAnimationFrame(() => placeDock(pos.x * innerWidth, pos.y * innerHeight));
-    });
-  } catch {
-    /* not available in tests */
-  }
 }
 
 /** Ask the background to open the side panel (it must do it at once, while the click still counts). */
@@ -470,7 +453,11 @@ function pictureOf(el: Element): Current['picture'] | undefined {
   if (svg && !svg.querySelector('text')) return { kind: 'svg', el: svg };
   if (el instanceof HTMLImageElement || el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement || el instanceof HTMLPictureElement) return { kind: 'image', el };
   // A box showing a background image and no text (common on social sites).
-  if (!(el.textContent ?? '').trim() && /url\(/.test(getComputedStyle(el).backgroundImage)) return { kind: 'image', el };
+  // Not a whole page or canvas background, though: that is the page, not a picture on it.
+  if (!(el.textContent ?? '').trim() && /url\(/.test(getComputedStyle(el).backgroundImage)) {
+    const r = el.getBoundingClientRect();
+    if (r.width * r.height < innerWidth * innerHeight * 0.5) return { kind: 'image', el };
+  }
   return undefined;
 }
 
@@ -807,6 +794,8 @@ function setPinned(on: boolean) {
 function targetAt(x: number, y: number): Element | null {
   const el = document.elementFromPoint(x, y);
   if (!el || isOurNode(el) || el === document.documentElement || el === document.body) return null;
+  // Another page shown inside this one: its text is not readable from here.
+  if (el instanceof HTMLIFrameElement || el.tagName === 'FRAME' || el.tagName === 'EMBED' || el.tagName === 'OBJECT') return null;
   if (hasOwnText(el) || pictureOf(el) || (el.textContent ?? '').trim()) return el;
   // An empty layer on top (sites often cover pictures with one): look underneath for a picture or text.
   for (const under of document.elementsFromPoint(x, y)) {
@@ -830,7 +819,24 @@ function onMove(e: MouseEvent) {
     rafPending = false;
     const el = targetAt(lastMouse.x, lastMouse.y);
     if (el) show(el);
+    // Nothing to read under the pointer: the card goes instead of staying behind.
+    else if (current) clearCard();
   });
+}
+
+/** Hide the card and outline while the pointer is over nothing readable (it comes back on text). */
+function clearCard() {
+  if (pinned) return;
+  current = null;
+  $<HTMLElement>('.card').hidden = true;
+  $<HTMLElement>('.hl').hidden = true;
+}
+
+/** The pointer left the page, or went into a frame inside it, where this page hears no more moves. */
+function onOut(e: MouseEvent) {
+  if (paused || pinned) return;
+  const to = e.relatedTarget as Element | null;
+  if (!to || to instanceof HTMLIFrameElement || to.tagName === 'FRAME') clearCard();
 }
 
 
@@ -911,7 +917,6 @@ export async function start() {
   paused = false;
   $<HTMLElement>('.dock').hidden = false;
   setPaused(false);
-  restoreDock();
   addEventListener('keydown', onKey, true);
   try {
     chrome.storage.local.get(COACH_KEY, (v) => {
@@ -928,6 +933,7 @@ export async function start() {
   loadUiFonts();
   loadFaceMap();
   addEventListener('mousemove', onMove, true);
+  addEventListener('mouseout', onOut, true);
   addEventListener('click', onClick, true);
   addEventListener('mousedown', block, true);
   addEventListener('mouseup', block, true);
@@ -947,6 +953,7 @@ export function stop() {
   pinned = false;
   current = null;
   removeEventListener('mousemove', onMove, true);
+  removeEventListener('mouseout', onOut, true);
   removeEventListener('click', onClick, true);
   removeEventListener('mousedown', block, true);
   removeEventListener('mouseup', block, true);

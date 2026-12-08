@@ -1,5 +1,5 @@
 // Fonts I've seen: an optional history of the fonts on pages you read with
-// Font Finder Plus. Off unless turned on in Settings; kept only in this
+// Font Finder Plus. On unless turned off in Settings; kept only in this
 // browser's local database; paused or deleted per site, or all at once.
 import { db } from './db';
 import { getSettings, setSettings } from './settings';
@@ -13,7 +13,12 @@ export async function recordSeen(scan: PageScan): Promise<number> {
   if (!s.seenEnabled || !scan.host || s.seenPaused.includes(scan.host)) return 0;
   const now = Date.now();
   const fonts = scan.fonts.filter((f) => f.kind !== 'generic');
+  const keys = new Set(fonts.map((f) => f.key));
   await db.transaction('rw', db.seen, async () => {
+    // A font kept only from this page that the page no longer shows (it was
+    // hidden text, or the page changed) leaves the history.
+    const stale = await db.seen.where('host').equals(scan.host).filter((f) => !keys.has(f.key) && f.pages.length === 1 && f.pages[0].url === scan.url).primaryKeys();
+    if (stale.length) await db.seen.bulkDelete(stale);
     for (const f of fonts) {
       const id = `${scan.host}|${f.key}`;
       const old = await db.seen.get(id);
@@ -39,6 +44,12 @@ export async function recordSeen(scan: PageScan): Promise<number> {
       });
     }
   });
+  // Tell an open Fonts I've seen list (in the side panel) to show them now.
+  try {
+    chrome.runtime.sendMessage({ type: 'ffp:seen-changed' }, () => void chrome.runtime.lastError);
+  } catch {
+    /* no extension context */
+  }
   return fonts.length;
 }
 
