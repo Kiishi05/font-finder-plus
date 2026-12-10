@@ -202,34 +202,87 @@ export function undoType(): void {
   }
   saved.clear();
   marked.clear();
+  overrides.clear();
+}
+
+/** The styles last put on the page, to restyle single bits of text from the card on the page. */
+let lastStyles: { st: ApplyTypeStyle; fam: { css: string; loaded: boolean } | null }[] = [];
+/** Text you gave its own style from the card: it keeps that style while the panel changes the rest. */
+const overrides = new Map<HTMLElement, string>();
+
+function paint(el: HTMLElement, st: ApplyTypeStyle, fam: { css: string; loaded: boolean } | null) {
+  remember(el);
+  if (fam) {
+    el.style.setProperty('font-family', fam.css, 'important');
+    el.style.setProperty('font-size-adjust', 'none', 'important');
+    el.style.setProperty('font-variation-settings', 'normal', 'important');
+  }
+  if (st.weight != null) el.style.setProperty('font-weight', String(st.weight), 'important');
+  if (st.size) el.style.setProperty('font-size', `${st.size}px`, 'important');
+  if (st.lineHeight) el.style.setProperty('line-height', `${st.lineHeight}px`, 'important');
+  if (st.letterSpacing != null) el.style.setProperty('letter-spacing', `${st.letterSpacing}em`, 'important');
+  if (st.textTransform) el.style.setProperty('text-transform', st.textTransform, 'important');
+  el.setAttribute('data-ffp-type', st.name ?? String(st.selectorRole));
+  if (fam && st.family) el.setAttribute('data-ffp-type-family', st.family.trim());
+  else el.removeAttribute('data-ffp-type-family');
+}
+
+/** Put the page's own look back on one element (before giving it another style). */
+function unpaint(el: HTMLElement) {
+  const props = saved.get(el);
+  if (!props) return;
+  for (const p of PROPS) {
+    const [v, pr] = props[p];
+    if (v) el.style.setProperty(p, v, pr);
+    else el.style.removeProperty(p);
+  }
 }
 
 export async function applyType(styles: ApplyTypeStyle[], on: boolean): Promise<ApplyTypeReply> {
+  const keep = on ? new Map(overrides) : new Map<HTMLElement, string>();
   undoType();
-  if (!on) return { ok: true, applied: [] };
+  if (!on) {
+    lastStyles = [];
+    return { ok: true, applied: [] };
+  }
   const applied: ApplyTypeReply['applied'] = [];
   const fams = await Promise.all(styles.map((st) => (st.family ? familyFor(st) : Promise.resolve(null))));
+  lastStyles = styles.map((st, i) => ({ st, fam: fams[i] }));
   styles.forEach((st, i) => {
     const els = elementsFor(st);
-    const fam = fams[i];
-    for (const el of els) {
-      remember(el);
-      if (fam) {
-        el.style.setProperty('font-family', fam.css, 'important');
-        el.style.setProperty('font-size-adjust', 'none', 'important');
-        el.style.setProperty('font-variation-settings', 'normal', 'important');
-      }
-      if (st.weight != null) el.style.setProperty('font-weight', String(st.weight), 'important');
-      if (st.size) el.style.setProperty('font-size', `${st.size}px`, 'important');
-      if (st.lineHeight) el.style.setProperty('line-height', `${st.lineHeight}px`, 'important');
-      if (st.letterSpacing != null) el.style.setProperty('letter-spacing', `${st.letterSpacing}em`, 'important');
-      if (st.textTransform) el.style.setProperty('text-transform', st.textTransform, 'important');
-      el.setAttribute('data-ffp-type', st.name ?? String(st.selectorRole));
-      if (fam && st.family) el.setAttribute('data-ffp-type-family', st.family.trim());
-    }
-    applied.push({ name: st.name, role: String(st.selectorRole), count: els.length, fontLoaded: fam ? fam.loaded : true });
+    for (const el of els) paint(el, st, fams[i]);
+    applied.push({ name: st.name, role: String(st.selectorRole), count: els.length, fontLoaded: fams[i] ? fams[i]!.loaded : true });
   });
+  for (const [el, name] of keep) if (el.isConnected) restyle(el, name);
   return { ok: true, applied };
+}
+
+/** The style on this bit of text and the ones it could use instead, when styles are on the page. */
+export function typedChoices(el: Element): { current: string; options: string[] } | null {
+  if (!lastStyles.length) return null;
+  const t = el.closest<HTMLElement>('[data-ffp-type]');
+  const options = [...new Set(lastStyles.map((x) => x.st.name).filter((n): n is string => !!n))];
+  if (!options.length) return null;
+  return { current: t?.getAttribute('data-ffp-type') ?? '', options };
+}
+
+/** Give one bit of text another of the styles (or the site's own font with ''). */
+export function restyle(el: Element, name: string): boolean {
+  const target = (el.closest<HTMLElement>('[data-ffp-type]') ?? (el instanceof HTMLElement ? el : null));
+  if (!target) return false;
+  if (!name) {
+    unpaint(target);
+    target.setAttribute('data-ffp-type', 'Site font');
+    target.removeAttribute('data-ffp-type-family');
+    overrides.set(target, '');
+    return true;
+  }
+  const hit = lastStyles.find((x) => x.st.name === name);
+  if (!hit) return false;
+  unpaint(target);
+  paint(target, hit.st, hit.fam);
+  overrides.set(target, name);
+  return true;
 }
 
 export const typeApplied = () => saved.size > 0;

@@ -143,10 +143,11 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
       await sendToTab(tabId, { type: 'ffp:highlight', key: null });
       return;
     }
-    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight', key: usage.key, label: name });
+    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean; inside?: boolean }>(tabId, { type: 'ffp:highlight', key: usage.key, label: name }, 15000);
     if (!r) return toast("Couldn't reach the page");
-    setOutlined(true);
-    toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}` : 'In a part of the page that can\'t be opened. Open its menu, then try again.');
+    setOutlined(!!r.shown);
+    if (r.inside) toast('Outlined the part of the page it is hidden in');
+    else toast(r.shown ? `Outlined ${r.shown} ${r.shown === 1 ? 'element' : 'elements'}` : r.hidden ? `${name} is in a hidden part of the page right now` : `${name} is not on the page any more`);
   };
   useEffect(() => () => {
     if (outlinedRef.current && tabId != null) void sendToTab(tabId, { type: 'ffp:highlight', key: null });

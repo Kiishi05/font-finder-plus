@@ -3,7 +3,7 @@ import { FINE_CHARS } from '../shared/finematch';
 import type { FetchFontReply, PingReply, ScanReply, ToContent } from '../shared/messages';
 import { arrayBufferToBase64 } from '../shared/messages';
 import { clearRenderCache } from './detect';
-import { hideUi, refreshCard, highlightElements, highlightKey, isInspecting, isPaused, pause, setPanelOpen, setStateListener, start, stop } from './inspector';
+import { dockShowing, hideUi, refreshCard, highlightElements, highlightKey, isInspecting, isPaused, pause, setPanelOpen, setStateListener, start, stop } from './inspector';
 import { fontsInRect, scanPage, watchNewFonts } from './scan';
 import { afterPaint, imageRect, selectArea } from './select';
 import { contextForSrc } from './context';
@@ -37,7 +37,7 @@ if (!window.__ffpLoaded) {
   chrome.runtime.onMessage.addListener((msg: ToContent, _sender, reply) => {
     switch (msg.type) {
       case 'ffp:ping': {
-        const r: PingReply = { ok: true, inspecting: isInspecting() && !isPaused(), url: location.href, host: location.hostname, title: document.title, pdf: isPdf() };
+        const r: PingReply = { ok: true, inspecting: isInspecting() && !isPaused(), showing: dockShowing(), url: location.href, host: location.hostname, title: document.title, pdf: isPdf() };
         reply(r);
         return false;
       }
@@ -182,8 +182,8 @@ if (!window.__ffpLoaded) {
         reply({ ok: true, ...highlightElements(`issue:${msg.id}`, elementsForIssue(msg.id), msg.label) });
         return false;
       case 'ffp:highlight':
-        reply({ ok: true, ...highlightKey(msg.key, msg.label) });
-        return false;
+        highlightKey(msg.key, msg.label).then((r) => reply({ ok: true, ...r }));
+        return true;
       case 'ffp:role-counts':
         reply({ ok: true, counts: roleCounts() });
         return false;

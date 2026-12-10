@@ -249,6 +249,8 @@ interface Level { role: TypeRole; style: number | null }
 
 /** Short names for the levels: H1 to H6, then Body and the rest. */
 const levelName = (r: TypeRole) => (r === 'body' ? 'Body' : roleName(r));
+/** A style's own name without its Figma folders ("Headings/Heading 3" is "Heading 3"). */
+const shortName = (n: string) => n.split('/').map((x) => x.trim()).filter(Boolean).pop() ?? n;
 /** The name a new style gets when you add it (Heading 4, Caption). */
 const newStyleName = (r: TypeRole) => (/^h[1-6]$/.test(r) ? `Heading ${r.slice(1)}` : levelName(r));
 
@@ -324,8 +326,14 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   /** Put these styles on the page. Google fonts are fetched once by the panel, so the page's security rules cannot block them. */
   const put = async (list: FigmaTypeStyle[]): Promise<ApplyTypeReply | null> => {
     if (tabId == null) return null;
+    // Styles no level uses still go along (on nothing), so the card on the page can offer them.
+    const spare = styles.filter((st) => !list.some((x) => x.name === st.name)).map((st) => ({ ...st, role: 'body' as const }));
+    const css = (fam: string) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined);
     const c: FigmaTypeClip = { ffp: 'figma-type', v: 1, name: clip?.name ?? '', styles: list };
-    const base = figmaTypeToApply(c, (fam) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined));
+    const base = [
+      ...figmaTypeToApply(c, css),
+      ...figmaTypeToApply({ ...c, styles: spare }, css).map((st) => ({ ...st, selectorRole: 'none' })),
+    ];
     const withFaces = await Promise.all(base.map(async (st) => {
       const gf = st.family ? googleFamily(st.family) : null;
       if (!gf) return st;
@@ -411,7 +419,9 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   // Only heading levels and body text: buttons, links and captions keep the site's font.
   const offer = LEVELS.filter((r) => !used.has(r) && (counts[r] ?? 0) > 0);
   const pasted = clip?.styles.length ?? 0;
-  const menu = [...styles.map((s, i) => ({ value: String(i), label: s.name })), { value: 'site', label: 'Site font' }];
+  const menu = [...styles.map((s, i) => ({ value: String(i), label: shortName(s.name) })), { value: 'site', label: 'Site font' }];
+  // Only levels this page has: H4 to H6 from your styles stay out when the page has none.
+  const onPage = (r: TypeRole) => counts[r] === undefined || counts[r] > 0;
   // Like For developers: the grey row stays; what it opens sits below it.
   return (
     <div className="figpaste" id="sys-figma-paste">
@@ -448,6 +458,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
           <p className="fpsub">Styles</p>
           <div className="landed">
             {levels.map((l, i) => {
+              if (!onPage(l.role)) return null;
               const s = l.style != null ? styles[l.style] : null;
               const a = landed(l);
               const isOpen = openRow === i && !!s;
@@ -455,9 +466,8 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
                 <div key={l.role} className={`lrow2 ed lvrow${isOpen ? ' open' : ''}`}>
                   <span className="nm"><b>{levelName(l.role)}</b><small>{s ? `${l.style! >= pasted ? 'New · ' : ''}${s.family} ${s.weight} · ${r1(s.size)}px` : 'Site font'}</small></span>
                   <StyleMenu label={`Style for ${levelName(l.role)}`} value={l.style == null ? 'site' : String(l.style)} options={menu} onChange={(v) => pickStyle(i, v)} />
-                  <button className="where rolesel on editb" aria-expanded={isOpen} disabled={!s} aria-label={`${isOpen ? 'Done editing' : 'Edit'} ${s?.name ?? levelName(l.role)}`} onClick={() => setOpenRow(isOpen ? null : i)}>{isOpen ? 'Done' : 'Edit'}</button>
+                  <button className="where rolesel on editb" aria-expanded={isOpen} disabled={!s} aria-label={`${isOpen ? 'Done editing' : 'Edit'} ${s ? shortName(s.name) : levelName(l.role)}`} onClick={() => setOpenRow(isOpen ? null : i)}>{isOpen ? 'Done' : 'Edit'}</button>
                   {s && a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
-                  {s && a && a.count === 0 && <span className="warnnote">None on this page</span>}
                   {isOpen && s && (
                     <div className="fpedit">
                       <BarSlider name="Size" value={s.size} min={8} max={120} step={1} shown={`${r1(s.size)}px`} label={`${s.name} size`} onChange={(v) => change(l.style!, { size: v, lineHeight: s.lineHeight ? Math.round((s.lineHeight / s.size) * v) : null })} />
@@ -558,7 +568,7 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: x.show, label: x.title });
     setOn(!!r?.shown);
     if (r?.shown) window.setTimeout(() => setOn(false), 6000);
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? 'In a part of the page that can\'t be opened. Open its menu, then try again.' : 'Not on the page any more. Read the page again to update.');
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? 'In a hidden part of the page right now' : 'Not on the page any more. Read the page again to update.');
   };
   const detail = (x: Check) => (
     <div className="tdet" aria-live="polite">

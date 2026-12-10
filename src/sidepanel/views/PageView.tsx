@@ -561,13 +561,13 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
   }, [f.key]);
   const show = async () => {
     if (tabId == null) return;
-    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight', key: f.key, label: name });
+    const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight', key: f.key, label: name }, 15000);
     window.clearTimeout(outlineTimer.current);
     setOutlined(!!r?.shown);
     // The outlines fade on the page after 6 seconds; match that here.
     if (r?.shown) outlineTimer.current = window.setTimeout(() => setOutlined(false), 6000);
     window.dispatchEvent(new CustomEvent('ffp-outline', { detail: r?.shown ? f.key : null }));
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is in a part of the page that can't be opened. Open its menu, then try again.` : `${name} is not on the page`);
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is in a hidden part of the page right now` : f.laterOnPage ? `${name} didn't show up further down the page` : `${name} is not on the page any more`);
   };
 
 
@@ -613,7 +613,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       )}
       <div className="fmeta">
         <span className="grow">
-          <span title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', plural(f.elementCount, 'element'), f.hiddenCount >= f.elementCount ? 'Hidden right now' : null].filter(Boolean).join(' · ')}</span>
+          <span title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', f.laterOnPage ? 'Further down the page' : plural(f.elementCount, 'element'), !f.laterOnPage && f.hiddenCount >= f.elementCount ? 'Hidden right now' : null].filter(Boolean).join(' · ')}</span>
         </span>
         <button className="go btn-details" aria-label={`Details for ${name}`} onClick={() => onOpen(f, id)}>
           Details<Icon icon={ArrowRight01Icon} size={14} />

@@ -298,6 +298,9 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 #main:has(.estate), #main:has(.estate) .topbar, #main:has(.estate) .foot { background: var(--card); }
 #main:has(.estate) .emark:not(.red) { background: var(--dchip); }
 #main:has(.estate) .esk { background: var(--dbox); }
+/* On the white window, grey controls are one step lighter, like on a card. */
+#main:has(.estate) .sqbtn, #main:has(.estate) .btn.sec, #main:has(.estate) .btn.pri:disabled { background: var(--dchip); }
+@media (hover: hover) and (pointer: fine) { #main:has(.estate) .sqbtn:not(:disabled):hover, #main:has(.estate) .btn.sec:not(:disabled):hover { background: var(--hover); } }
 .emark { width: 48px; height: 48px; border-radius: 14px; background: var(--card); display: grid; place-items: center; color: var(--ink); }
 .emark svg { width: 20px; height: 20px; }
 .emark.red { color: var(--red); background: var(--red-soft); }

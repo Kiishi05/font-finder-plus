@@ -635,6 +635,34 @@ try {
   await panel.locator('#sys-figma-paste .stylemenu [role=option]', { hasText: 'Site font' }).click();
   await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px', null, { timeout: 5000 }).catch(() => {});
   check('picking Site font for H1 puts only H1 back, Body keeps your style', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !!document.querySelector('p[data-ffp-type]')));
+  // Point at one bit of text on the page: the card names its style and can give it another.
+  await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'ffp:inspect', on: true }), tabId);
+  await page.bringToFront();
+  const pBox = await page.locator('p[data-ffp-type]').first().boundingBox();
+  await page.mouse.move(pBox.x + 5, pBox.y + 5);
+  await page.mouse.click(pBox.x + 5, pBox.y + 5);
+  await page.waitForTimeout(300);
+  // Pin the card (a click on a pinned card's text unpins it, so click again when it is not pinned).
+  if (await page.evaluate(() => document.querySelector('#ffp-root')?.shadowRoot?.querySelector('.typed select')?.disabled)) {
+    await page.mouse.click(pBox.x + 5, pBox.y + 5);
+    await page.waitForTimeout(300);
+  }
+  const typed = await page.evaluate(() => {
+    const r = document.querySelector('#ffp-root')?.shadowRoot;
+    const box = r?.querySelector('.typed');
+    const sel = r?.querySelector('.typed select');
+    return box && !box.hidden ? { cur: sel.selectedOptions[0]?.textContent, opts: [...sel.options].map((o) => o.textContent), disabled: sel.disabled } : null;
+  });
+  check('the card on the page names the style of the text you point at, and lists your styles', typed?.cur === 'Body' && typed.opts.includes('Display') && typed.opts.includes('Site font') && typed.disabled === false, JSON.stringify(typed));
+  await page.evaluate(() => {
+    const sel = document.querySelector('#ffp-root').shadowRoot.querySelector('.typed select');
+    const o = [...sel.options].find((x) => x.textContent === 'Display');
+    if (o) sel.value = o.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForTimeout(200);
+  check('picking another style in the card changes only that text', await page.evaluate(() => { const ps = [...document.querySelectorAll('p[data-ffp-type]')]; return ps[0].getAttribute('data-ffp-type') === 'Display' && (ps.length < 2 || ps[1].getAttribute('data-ffp-type') === 'Body'); }));
+  await page.keyboard.press('Escape');
   await panel.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
   await page.waitForTimeout(300);
   check('Paste type from Figma has an undo', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')));

@@ -62,6 +62,8 @@ export interface PageFontUsage {
   styleNames?: string[];
   /** How many of those elements cannot be seen right now (closed menus, fading-in text, screen-reader text). */
   hiddenCount: number;
+  /** In the site's styles but not drawn yet: its text loads further down the page. */
+  laterOnPage?: boolean;
   weights: string[];
   styles: string[];
   sizes: number[];
