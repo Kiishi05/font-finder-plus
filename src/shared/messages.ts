@@ -74,6 +74,8 @@ export interface ApplyTypeReply {
 export interface PingReply {
   ok: true;
   inspecting: boolean;
+  /** The dock can be seen on the page right now. */
+  showing?: boolean;
   url: string;
   host: string;
   title: string;

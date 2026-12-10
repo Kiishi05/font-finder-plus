@@ -22,12 +22,13 @@ function opacityOf(el: Element): number {
   for (let p: Element | null = el; p && o > 0.01; p = p.parentElement) o *= Number(getComputedStyle(p).opacity) || 1;
   return o;
 }
-import { Bookmark02Icon, Cancel01Icon, Copy01Icon, CursorPointer01Icon, PinIcon, RulerIcon, ScanImageIcon, SidebarRightIcon, SysTextFontIcon as TextFontIcon, Tick02Icon, iconSvg } from '../shared/icons';
+import { ArrowDown01Icon, Bookmark02Icon, Cancel01Icon, Copy01Icon, CursorPointer01Icon, PinIcon, RulerIcon, ScanImageIcon, SidebarRightIcon, SysTextFontIcon as TextFontIcon, Tick02Icon, iconSvg } from '../shared/icons';
 import type { ElementFontInfo } from '../shared/types';
 import { pictureContext } from './context';
 import { OWN_FONT_PREFIX, elementLabel, facesFor, familyCss, fontFacts, loadFaceMap, measureMetrics, resolveRendered, roleOf, type Rendered } from './detect';
 import { elementsForKey, familyOf, isClipped, isOurNode } from './scan';
 import { css } from './inspector-css';
+import { restyle, typedChoices } from './applytype';
 
 declare const __FFP_TEST__: boolean;
 
@@ -91,6 +92,19 @@ export function setStateListener(fn: (on: boolean) => void) {
 
 export function isInspecting() {
   return active;
+}
+
+/** The dock can actually be seen (not left hidden after a screenshot). */
+export function dockShowing(): boolean {
+  return !!(active && host && !host.hidden && host.style.visibility !== 'hidden' && root && !$<HTMLElement>('.dock').hidden);
+}
+
+/** Make sure the dock shows: after a screenshot that never finished, or a page that hid it. */
+export function showDock() {
+  if (!active || !host) return;
+  host.style.visibility = '';
+  host.hidden = false;
+  if (root) $<HTMLElement>('.dock').hidden = false;
 }
 
 /** The dock is on the page but pointing at text does nothing. */
@@ -185,6 +199,7 @@ function ensureUi() {
       </div>
       <canvas class="metrics" width="576" height="208"></canvas>
       <div class="rows"></div>
+      <label class="typed" hidden><span class="tl">Style</span><span class="tsel"><select aria-label="Style for this text"></select>${iconSvg(ArrowDown01Icon, 12)}</span></label>
       <div class="picnote" hidden>
         <p></p>
         <button class="btn primary identify">${iconSvg(ScanImageIcon, 14)}<span>Identify the font in this picture</span></button>
@@ -241,6 +256,16 @@ function ensureUi() {
       renderRows();
     }, 1400);
   });
+  $('.typed select').addEventListener('change', (e) => {
+    e.stopPropagation();
+    if (!current) return;
+    const el = current.el;
+    if (restyle(el, (e.target as HTMLSelectElement).value)) {
+      current = null;
+      show(el);
+    }
+  });
+  $('.typed').addEventListener('click', (e) => e.stopPropagation());
   $('.identify').addEventListener('click', (e) => {
     e.stopPropagation();
     const pic = current?.picture;
@@ -720,11 +745,32 @@ function renderCard() {
   renderPinState();
   drawMetrics();
   renderRows();
+  renderTyped();
+}
+
+/** Styles from "Paste type from Figma" on the page: which one this text uses, and pick another. */
+function renderTyped() {
+  const box = $<HTMLElement>('.typed');
+  const ch = current && !current.picture ? typedChoices(current.el) : null;
+  box.hidden = !ch;
+  if (!ch) return;
+  const sel = $<HTMLSelectElement>('.typed select');
+  const opts = [...ch.options, ''];
+  const short = (n: string) => n.split('/').map((x) => x.trim()).filter(Boolean).pop() ?? n;
+  sel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o)}"${o === ch.current || (!o && ch.current === 'Site font') ? ' selected' : ''}>${escapeHtml(o ? short(o) : 'Site font')}</option>`).join('');
+  if (!opts.includes(ch.current) && ch.current !== 'Site font') sel.insertAdjacentHTML('afterbegin', `<option value="" selected disabled>${ch.current ? escapeHtml(short(ch.current)) : 'Not one of your styles'}</option>`);
+  sel.disabled = !pinned;
+  box.classList.toggle('locked', !pinned);
 }
 
 /** Pinned: the "Pinned" button, the actions and the copy hint. Not pinned: how to pin. */
 function renderPinState() {
   const pic = !!current?.picture;
+  if (root) {
+    const sel = $<HTMLSelectElement>('.typed select');
+    sel.disabled = !pinned;
+    $<HTMLElement>('.typed').classList.toggle('locked', !pinned);
+  }
   $<HTMLElement>('.pin').hidden = !pinned;
   $<HTMLElement>('.foot').hidden = !pinned || pic;
   const hint = $<HTMLElement>('.hint');
@@ -992,7 +1038,7 @@ function onScroll() {
 }
 
 export async function start() {
-  if (active) return;
+  if (active) return showDock();
   active = true;
   ensureUi();
   host!.hidden = false;
@@ -1263,6 +1309,11 @@ export function highlightElements(id: string, els: Element[], label: string): { 
     shown = els.filter((e) => e.getClientRects().length && !isClipped(e));
     if (!shown.length) unreveal();
   }
+  // Still hidden: point at the part of the page that holds it.
+  if (!shown.length) {
+    const holder = els.slice(0, 20).map(drawnHolder).find(Boolean);
+    if (holder) shown = [holder];
+  }
   if (!shown.length) return { shown: 0, hidden: els.length };
   markGroups = shown.map((root) => ({ root, members: [root], block: !getComputedStyle(root).display.startsWith('inline') }));
   markKey = id;
@@ -1278,7 +1329,44 @@ export function highlightElements(id: string, els: Element[], label: string): { 
   return { shown: shown.length, hidden: els.length - shown.length };
 }
 
-export function highlightKey(key: string | null, label?: string): { shown: number; hidden: number; cleared?: boolean } {
+/** The nearest part of the page you can see that holds this element (a closed carousel slide, a tab). */
+function drawnHolder(el: Element): Element | null {
+  const chain: HTMLElement[] = [];
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) chain.push(p);
+  for (const n of chain) {
+    if (isOurNode(n)) return null;
+    const r = n.getBoundingClientRect();
+    if (r.width < 12 || r.height < 12) continue;
+    const ev = n as Element & { checkVisibility?: (o: object) => boolean };
+    if (ev.checkVisibility && !ev.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    if (isClipped(n)) continue;
+    // Not the whole page: that would point nowhere.
+    if (r.height > innerHeight * 1.5 && r.width > innerWidth * 0.9) return null;
+    return n;
+  }
+  return null;
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Text the site only adds as you scroll: scroll down a screen at a time until it
+ * appears (at most about 25 screens), then outline it there.
+ */
+async function scrollUntilFound(key: string): Promise<boolean> {
+  const startY = scrollY;
+  const maxY = () => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0) - innerHeight;
+  for (let i = 0; i < 25; i++) {
+    if (scrollY >= maxY() - 2) break;
+    scrollTo({ top: scrollY + innerHeight * 0.9, behavior: 'instant' as ScrollBehavior });
+    await wait(320);
+    if (elementsForKey(key).shown.length) return true;
+  }
+  scrollTo({ top: startY, behavior: 'instant' as ScrollBehavior });
+  return false;
+}
+
+export async function highlightKey(key: string | null, label?: string): Promise<{ shown: number; hidden: number; cleared?: boolean; inside?: boolean; scrolled?: boolean }> {
   ensureUi();
   // Clicking "Show on page" again for the same font removes the outlines.
   const wasShowing = markKey;
@@ -1286,7 +1374,13 @@ export function highlightKey(key: string | null, label?: string): { shown: numbe
   if (!key) return { shown: 0, hidden: 0 };
   if (wasShowing === key) return { shown: 0, hidden: 0, cleared: true };
   host!.hidden = false;
-  const found = elementsForKey(key);
+  let found = elementsForKey(key);
+  let scrolled = false;
+  // Not on the page yet: the site adds it further down as you scroll.
+  if (!found.shown.length && !found.hiddenEls.length) {
+    scrolled = await scrollUntilFound(key);
+    if (scrolled) found = elementsForKey(key);
+  }
   let { shown } = found;
   const { hidden, hiddenEls, all } = found;
   const flag = $<HTMLElement>('.flag');
@@ -1298,6 +1392,23 @@ export function highlightKey(key: string | null, label?: string): { shown: numbe
     shown = hiddenEls.filter((el) => el.getClientRects().length && !isClipped(el));
     opened = shown.length > 0;
     if (!opened) unreveal();
+  }
+  // Still hidden (a slide or tab that cannot be opened): point at the part that holds it.
+  if (!shown.length && hiddenEls.length) {
+    const holder = hiddenEls.slice(0, 40).map(drawnHolder).find(Boolean);
+    if (holder) {
+      markGroups = [{ root: holder, members: [holder], block: true }];
+      markKey = key;
+      flag.textContent = `${name} · hidden inside this part right now`;
+      flag.hidden = false;
+      addEventListener('scroll', onMarkScroll, true);
+      addEventListener('resize', onMarkScroll);
+      const r = holder.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) holder.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      drawMarks();
+      markTimer = window.setTimeout(clearMarks, 8000);
+      return { shown: 1, hidden, inside: true };
+    }
   }
   // Nothing to show: the side panel explains it, so no pop-up on the page.
   if (!shown.length) return { shown: 0, hidden };
@@ -1313,5 +1424,5 @@ export function highlightKey(key: string | null, label?: string): { shown: numbe
   if (first.top < 0 || first.bottom > innerHeight) shown[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
   drawMarks();
   markTimer = window.setTimeout(clearMarks, opened ? 8000 : 6000);
-  return { shown: shown.length, hidden: opened ? 0 : hidden };
+  return { shown: shown.length, hidden: opened ? 0 : hidden, scrolled };
 }

@@ -48,6 +48,13 @@ svg { display: block; flex: none; }
 .pin:hover { background: #31343A; }
 .pin svg:last-child { opacity: 0.6; }
 .metrics { width: 272px; height: 98px; display: block; }
+.typed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 2px; padding: 8px 10px 0; border-top: 1px solid rgba(0,0,0,0.08); }
+.typed .tl { font-size: 11.5px; color: #6B7079; }
+.typed .tsel { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.typed select { appearance: none; -webkit-appearance: none; max-width: 180px; height: 28px; padding: 0 26px 0 10px; border: 0; border-radius: 8px; background: #EEF0F3; color: #1C2024; font: 500 12.5px/28px inherit; text-overflow: ellipsis; cursor: pointer; pointer-events: auto; }
+.typed .tsel svg { position: absolute; right: 9px; pointer-events: none; color: #6B7079; }
+.typed.locked select { background: transparent; padding-right: 10px; cursor: default; color: #1C2024; opacity: 1; }
+.typed.locked .tsel svg { display: none; }
 .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .row { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 10px; text-align: left; transition: background 120ms; }
 .row .k { font-size: 11.5px; color: #6B7079; }

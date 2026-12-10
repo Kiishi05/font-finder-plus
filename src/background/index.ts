@@ -25,8 +25,9 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 async function ensureInjected(tabId: number): Promise<{ ok: boolean; inspecting: boolean; error?: string }> {
-  const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
-  if (ping) return { ok: true, inspecting: ping.inspecting };
+  const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 1500);
+  // On but not showing (left hidden by a screenshot that never finished): the icon shows it again.
+  if (ping) return { ok: true, inspecting: ping.inspecting && ping.showing !== false };
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
     await chrome.storage.session.remove(`injectError:${tabId}`);

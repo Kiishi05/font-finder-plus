@@ -659,3 +659,15 @@
 .stylemenu li[data-site]::before { content: ''; position: absolute; left: 6px; right: 6px; top: -3px; height: 1px; background: var(--line); }
 .stylemenu li svg { flex: none; }
 .stylemenu[data-open] .rolesel svg { transform: rotate(180deg); }
+
+/* Paste from Figma rows in a narrow panel: the name keeps its room, the style chip shortens. */
+.svw .figpaste .landed .lrow2.lvrow { grid-template-columns: minmax(64px, 1fr) minmax(0, auto) auto; }
+.svw .figpaste .lrow2.lvrow .nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .figpaste .stylemenu { min-width: 0; }
+.svw .figpaste .stylemenu > .rolesel { max-width: 100%; min-width: 0; }
+.svw .figpaste .stylemenu > .rolesel span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svw .figpaste .fpbody { container-type: inline-size; }
+@container (max-width: 300px) {
+  .svw .figpaste .landed .lrow2.lvrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .svw .figpaste .lrow2.lvrow .nm { grid-column: 1 / -1; }
+}

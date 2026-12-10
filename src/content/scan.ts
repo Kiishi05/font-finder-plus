@@ -283,6 +283,25 @@ export async function scanPage(): Promise<PageScan> {
     })
     .sort((a, b) => b.elementCount - b.hiddenCount - (a.elementCount - a.hiddenCount) || b.elementCount - a.elementCount);
 
+  // Fonts the site's styles use for text that is not on the page yet (it loads as you scroll).
+  const have = new Set(out.flatMap((f) => [f.family, ...(f.memberFamilies ?? []), ...f.fellBackFrom].map((x) => x.toLowerCase())));
+  for (const fam of laterFamilies(have)) {
+    const r: Rendered = { family: fam, kind: 'web', declared: [fam], fellBackFrom: [], failedWeb: [] };
+    if (isIconFamily(fam)) continue;
+    const key = fontKey(r);
+    if (out.some((f) => f.key === key)) continue;
+    const facts = fontFacts(r);
+    out.push({
+      key, family: fam,
+      displayName: facts.catalogFamily ? facts.displayName : familyGroupName(facts.displayName),
+      catalogFamily: facts.catalogFamily, kind: 'web', source: facts.source, sourceHost: facts.host,
+      files: facesFor(fam), memberFamilies: [fam], styleNames: [], declaredStacks: [fam], roles: {},
+      elementCount: 0, hiddenCount: 0, laterOnPage: true, weights: [], styles: [], sizes: [],
+      sample: { fontSize: 16, fontWeight: '400', fontStyle: 'normal', lineHeight: 'normal', letterSpacing: 'normal', color: '' },
+      fellBackFrom: [], classification: facts.classification, licenseType: facts.licenseType, designers: facts.designers,
+    });
+  }
+
   rememberLoadedFamilies();
   knownStacks = new Set(combos.keys());
   return {
@@ -297,6 +316,69 @@ export async function scanPage(): Promise<PageScan> {
     iconFonts: [...iconFonts],
     pictureText: pictureText(),
   };
+}
+
+/**
+ * Web fonts the page declares and its own style rules use (a font-family, or a
+ * variable that holds one), but no text on the page draws with yet. Sites that
+ * build sections as you scroll (Next.js, Webflow) only add that text later.
+ * Fallback faces ("X Fallback") and fonts no rule names are left out.
+ */
+function laterFamilies(have: Set<string>): string[] {
+  const declared = new Map<string, string>();
+  document.fonts.forEach((f) => {
+    const fam = f.family.replace(/^['"]|['"]$/g, '').trim();
+    if (!fam || /fallback$/i.test(fam) || isGeneric(fam) || have.has(fam.toLowerCase())) return;
+    declared.set(fam.toLowerCase(), fam);
+  });
+  if (!declared.size) return [];
+  const rules: CSSStyleRule[] = [];
+  const collect = (list: CSSRuleList) => {
+    for (const rule of Array.from(list)) {
+      if (rules.length > 20000) return;
+      if (rule instanceof CSSFontFaceRule) continue;
+      const inner = (rule as CSSGroupingRule).cssRules;
+      if (inner) collect(inner);
+      if (rule instanceof CSSStyleRule) rules.push(rule);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      collect(sheet.cssRules);
+    } catch {
+      /* another site's stylesheet: cannot be read */
+    }
+  }
+  // Variables that hold one of these fonts (--font-mono: "Brand Mono", monospace).
+  const vars = new Map<string, string>();
+  const famOf = (list: string) => {
+    const first = parseFamilyList(list)[0];
+    return first ? declared.get(first.toLowerCase()) : undefined;
+  };
+  for (const r of rules) {
+    for (let i = 0; i < r.style.length; i++) {
+      const prop = r.style[i];
+      if (!prop.startsWith('--')) continue;
+      const fam = famOf(r.style.getPropertyValue(prop));
+      if (fam) vars.set(prop, fam);
+    }
+  }
+  // Only rules that style something on this page now, so fonts kept for other pages of the site stay out.
+  const used = new Set<string>();
+  for (const r of rules) {
+    const ff = r.style.fontFamily;
+    if (!ff) continue;
+    const v = /^\s*var\(\s*(--[\w-]+)/.exec(ff);
+    const fam = v ? vars.get(v[1]) : famOf(ff);
+    if (!fam || used.has(fam)) continue;
+    try {
+      const el = document.querySelector(r.selectorText);
+      if (el && !isOurNode(el)) used.add(fam);
+    } catch {
+      /* a selector this browser cannot test */
+    }
+  }
+  return [...used].slice(0, 6);
 }
 
 /**

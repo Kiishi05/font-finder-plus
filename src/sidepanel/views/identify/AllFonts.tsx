@@ -61,7 +61,57 @@ export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[])
     g.push(i);
     groups.set(find(i), g);
   });
-  return [...groups.values()];
+  return fewerFonts([...groups.values()], lists, fixed);
+}
+
+/** The kind of font a list points to: serif, sans, mono, script or display. */
+function kindOf(l: ImageMatch[] | null): string {
+  const votes = new Map<string, number>();
+  for (const m of (l ?? []).slice(0, 5)) {
+    const c = googleFamily(m.family)?.c ?? 'sans';
+    votes.set(c, (votes.get(c) ?? 0) + Math.max(1, m.score));
+  }
+  return [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'sans';
+}
+
+/**
+ * A website or a design rarely uses more than three fonts (two, plus a mono). When the lines
+ * still split into more, join the closest groups of the same kind (a sans with a sans) until
+ * there are three, and join any two whose closest fonts mostly agree. Lines named in the
+ * picture keep their own card.
+ */
+function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: boolean[]): number[][] {
+  const MAX = 3;
+  const scoreIn = (l: ImageMatch[], fam: string) => l.find((m) => m.family === fam)?.score ?? 0;
+  const lead = (g: number[]) => g.map((i) => lists[i]).filter((l): l is ImageMatch[] => !!l && !!l[0]).sort((a, b) => (b[0].score ?? 0) - (a[0].score ?? 0))[0] ?? null;
+  const sim = (a: number[], b: number[]) => {
+    const la = lead(a), lb = lead(b);
+    if (!la || !lb || !la[0].score || !lb[0].score) return 0;
+    const mutual = (scoreIn(lb, la[0].family) / lb[0].score + scoreIn(la, lb[0].family) / la[0].score) / 2;
+    const fa = new Set(la.slice(0, 8).map((m) => m.family));
+    const shared = lb.slice(0, 8).filter((m) => fa.has(m.family)).length / 8;
+    return Math.max(mutual, shared);
+  };
+  const out = groups.map((g) => [...g]);
+  for (;;) {
+    let best: [number, number, number] | null = null;
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        if (out[i].some((k) => fixed[k]) || out[j].some((k) => fixed[k])) continue;
+        const ki = kindOf(lead(out[i])), kj = kindOf(lead(out[j]));
+        // Too many groups: a sans read as "display" may still join a sans. A mono never joins another kind.
+        if (ki !== kj && (out.length <= MAX || ki === 'mono' || kj === 'mono')) continue;
+        const v = sim(out[i], out[j]) - (ki !== kj ? 0.2 : 0);
+        if (!best || v > best[2]) best = [i, j, v];
+      }
+    }
+    if (!best) break;
+    const [i, j, v] = best;
+    if (v < 0.85 && out.length <= MAX) break;
+    out[i] = [...out[i], ...out[j]].sort((a, b) => a - b);
+    out.splice(j, 1);
+  }
+  return out;
 }
 
 let free: string[] | null = null;
