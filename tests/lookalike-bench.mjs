@@ -191,12 +191,12 @@ const finePrintsOf = (font) => {
   return out;
 };
 
-export async function runBench({ quiet = false, share, canvas = false, fine = true } = {}) {
+export async function runBench({ quiet = false, share, canvas = false, fine = true, cases = ACTIVE, roundCheck = null } = {}) {
   const rows = [];
-  for (const [name, src, expect, why] of ACTIVE) {
+  for (const [name, src, expect, why] of cases) {
     const pool = new Set(m.similarTo(m.shapeOf('Roboto'), { limit: 5000 }).map((x) => x.family));
     const exists = expect.filter((e) => pool.has(e) && !(src.startsWith('gf:') && e.startsWith(src.slice(3) + ' ')));
-    if (!exists.length) continue;
+    if (!exists.length && !roundCheck) continue;
     const buf = await loadFont(src).catch(() => null);
     if (!buf) { if (!quiet) console.log(`SKIP  ${name} (font not available)`); continue; }
     let f0;
@@ -219,13 +219,20 @@ export async function runBench({ quiet = false, share, canvas = false, fine = tr
     const metric = m.similarTo(shape, { exclude: self, limit: 5000 });
     const ranked = m.rankFonts(ix, meta.families, meta.weights, queryPrints ?? prints(font), meta.families.length, false);
     const letters = new Map(ranked.map((x) => [x.family, Math.round(Math.max(0, Math.min(1, (x.total - 0.75) / 0.23)) * 100)]));
-    let blended = m.blend(metric.filter((x) => x.family !== self), letters, 50, share);
+    const wide = m.blend(metric.filter((x) => x.family !== self), letters, 400, share);
+    let blended = wide.slice(0, 50);
     if (fine) {
       const q = queryFine ?? finePrintsOf(m.regularInstance(font));
       const scores = new Map();
-      for (const c of blended.slice(0, m.FINE_SHORTLIST)) {
+      const corners = new Map();
+      const qc = q.H?.corner ?? null;
+      const { pool, shortlist } = m.roundedShortlist(wide, blended, qc, self ?? name);
+      blended = pool;
+      for (const c of shortlist) {
         const g = await gfFile(c.family).catch(() => null);
-        let v = g ? m.fineFontScore(q, finePrintsOf(g)) : null;
+        const gp = g ? finePrintsOf(g) : null;
+        if (gp?.H?.corner != null) corners.set(c.family, gp.H.corner);
+        let v = gp ? m.fineFontScore(q, gp) : null;
         // As the page draws it: candidates drawn by the browser too, at a shared x-height.
         if (g && queryScaled) {
           const cs = await canvasScaled(c.family);
@@ -233,7 +240,16 @@ export async function runBench({ quiet = false, share, canvas = false, fine = tr
         }
         if (v != null) scores.set(c.family, v);
       }
-      blended = m.rerankFine(blended, scores);
+      blended = m.roundedRerank(m.rerankFine(blended, scores), qc, corners, self ?? name);
+      if (roundCheck) {
+        const top = blended.slice(0, 3).map((x) => x.family);
+        const isR = (f) => (corners.get(f) ?? (m.isRoundedFamily(f) ? 1 : 0)) >= m.ROUND_CORNER;
+        const ok = top.every(isR);
+        const okSharp = roundCheck.rounded || !top.some(isR);
+        rows.push({ name, pass: roundCheck.rounded ? ok : okSharp, top: blended.slice(0, 3).map((x) => `${x.family} ${x.score} (${(corners.get(x.family) ?? -1).toFixed(2)})`) });
+        if (!quiet) console.log(`${rows.at(-1).pass ? 'PASS' : 'FAIL'}  ${name.padEnd(24)} ${rows.at(-1).top.join(' | ')}`);
+        continue;
+      }
     }
     const lettersOnly = ranked.map((x) => x.family).filter((f) => f !== self && !(self && f.startsWith(self + ' ')));
     const r = {
@@ -253,6 +269,17 @@ export async function runBench({ quiet = false, share, canvas = false, fine = tr
   if (browserPage) { await browserPage.__browser.close(); browserPage = null; }
   return { rows, top1, top3, n: rows.length };
 }
+
+/** Rounded fonts get rounded look-alikes; sharp ones get sharp ones (top 3). */
+export async function runRoundBench({ quiet = false } = {}) {
+  const R = ['Nunito', 'Quicksand', 'Varela Round', 'Comfortaa', 'M PLUS Rounded 1c', 'Balsamiq Sans'].map((f) => [f, `gf:${f}`, [], 'rounded']);
+  const S = ['Inter', 'Roboto', 'Open Sans', 'Lato'].map((f) => [f, `gf:${f}`, [], 'sharp']);
+  const a = await runBench({ quiet, cases: R, roundCheck: { rounded: true } });
+  const b = await runBench({ quiet, cases: S, roundCheck: { rounded: false } });
+  const rows = [...a.rows, ...b.rows];
+  return { pass: rows.filter((r) => r.pass).length, n: rows.length, rows };
+}
+if (process.argv[2] === 'round') { const r = await runRoundBench(); console.log(`rounded check: ${r.pass}/${r.n}`); process.exit(0); }
 
 if (process.argv[2] === 'scaledsweep') {
   for (const [scaled, share, adv = 0.15, ink = 0.3] of (process.env.GRID ? JSON.parse(process.env.GRID) : [[0, 0.3], [0.6, 0.3], [0.6, 0.5], [0.8, 0.5]])) {
