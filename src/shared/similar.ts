@@ -131,6 +131,21 @@ function reason(d: Partial<Record<Feat, number>>): string {
 const joinWords = (w: string[]) => (w.length <= 1 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * Rounded sans families (stroke ends measured as rounded, see cornerOfInk). A rounded font's
+ * look-alikes must be rounded too: same proportions with sharp ends look clearly different.
+ */
+const ROUNDED = new Set([
+  'Nunito', 'Quicksand', 'Varela Round', 'M PLUS Rounded 1c', 'Rounded Mplus 1c', 'Comfortaa', 'Fredoka', 'Baloo 2', 'Dosis',
+  'Zen Maru Gothic', 'Kosugi Maru', 'Balsamiq Sans', 'Mandali', 'Itim', 'Kodchasan', 'K2D', 'Delius', 'Comic Neue', 'Huninn',
+  'Tsukimi Rounded', 'Chiron GoRound TC', 'Nova Round', 'Sniglet', 'Concert One', 'Dongle', 'Madimi One', 'Pilcrow Rounded',
+  'Roundo', 'Pramukh Rounded', 'Pally', 'SN Pro', 'National Park',
+]);
+/** True for a family drawn with rounded stroke ends (by name or from the list above). */
+export function isRoundedFamily(family: string): boolean {
+  return ROUNDED.has(family) || /\b(Round|Rounded|Maru|GoRound)\b/i.test(family) || /\b(VAG|Arial Rounded|SF Pro Rounded|Gotham Rounded)\b/i.test(family);
+}
+
 export interface Match {
   family: string;
   score: number;

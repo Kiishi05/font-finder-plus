@@ -4,14 +4,14 @@
 import { printsFromCanvas, type PrintQuery } from '../../shared/glyphprint';
 import { sendToTab } from '../../shared/messages';
 import type { Shape } from '../../shared/shape';
-import { similarTo, type Match } from '../../shared/similar';
+import { isRoundedFamily, similarTo, type Match } from '../../shared/similar';
 import type { Classification } from '../../shared/types';
 import { lookalikeScores } from './matcher';
 import { db } from '../../shared/db';
 import type { FaceFile } from '../../shared/types';
 import { measureOnPage, shapeFor } from './shapes';
 import { blend } from '../../shared/lookalike-core';
-import { FINE_CHARS, FINE_SHORTLIST, fineAndScaled, fineFontScore, rerankFine, scaledFontScore, type FinePrint, type ScaledPrint } from '../../shared/finematch';
+import { FINE_CHARS, FINE_SHORTLIST, roundedRerank, roundedShortlist, fineAndScaled, fineFontScore, rerankFine, scaledFontScore, type FinePrint, type ScaledPrint } from '../../shared/finematch';
 
 /** Both sharper prints of a font: fitted letters and letters at a shared x-height. */
 interface Sharp { fine: Record<string, FinePrint | null>; scaled: Record<string, ScaledPrint | null> }
@@ -121,16 +121,25 @@ export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise
       }
       if (!letters && i.kind !== 'web') letters = await letterScores({ tabId, family: i.family, weight: i.weight, style: i.style, onPage: false });
       if (!shape) return null;
-      const coarse = blendMatches(shape, letters, { exclude: i.catalogFamily ?? undefined, classification, limit: FINE_SHORTLIST + 5, ignoreWeight: notRegular });
+      const wide = blendMatches(shape, letters, { exclude: i.catalogFamily ?? undefined, classification, limit: 400, ignoreWeight: notRegular });
+      const coarse = wide.slice(0, FINE_SHORTLIST + 5);
       if (!letters) {
         // Proportions alone can pair fonts with different letter shapes (rounded with sharp): never call these close.
-        return { matches: coarse.slice(0, 10).map((m) => ({ ...m, score: Math.min(m.score, CLOSE_MATCH - 6) })), letters: false, x: shape.x ?? null };
+        const named = isRoundedFamily(i.family);
+        const list = named ? [...wide].sort((a, b) => Number(isRoundedFamily(b.family)) - Number(isRoundedFamily(a.family))) : coarse;
+        return { matches: list.slice(0, 10).map((m) => ({ ...m, score: Math.min(m.score, CLOSE_MATCH - 6) })), letters: false, x: shape.x ?? null };
       }
       // A sharper second look at the best candidates.
       const drawHere = (css: string): Sharp => ({ fine: finePrintsFromCanvas(css, i.weight, i.style), scaled: scaledPrintsFromCanvas(css, i.weight, i.style) });
       const query = pageDraws && !local ? await pageFinePrints(tabId!, i) : local ? drawHere(`"${local}"`) : i.kind !== 'web' ? drawHere(`"${i.family.replace(/"/g, '')}", "FFP NotDef"`) : null;
-      const fine = query ? await fineScores(query, coarse.slice(0, FINE_SHORTLIST).map((m) => m.family), i.weight) : null;
-      const matches = (fine && fine.size ? rerankFine(coarse, fine) : coarse).slice(0, 10);
+      // Rounded stroke ends (Nunito, Arial Rounded) are the first thing people see: a rounded font
+      // gets rounded look-alikes, even when sharper fonts share its proportions.
+      const qCorner = query?.fine.H?.corner ?? null;
+      const { pool, shortlist } = roundedShortlist(wide, coarse, qCorner, i.family);
+      const fine = query ? await fineScores(query, shortlist.map((m) => m.family), i.weight) : null;
+      let matches = fine && fine.scores.size ? rerankFine(pool, fine.scores) : pool;
+      if (fine) matches = roundedRerank(matches, qCorner, fine.corners, i.family);
+      matches = matches.slice(0, 10);
       return { matches, letters: true, x: shape.x ?? null };
     })().catch(() => null);
     results.set(key, p);
@@ -217,17 +226,19 @@ async function pageFinePrints(tabId: number, i: LookalikeInput): Promise<Sharp |
   };
 }
 
-async function fineScores(q: Sharp, families: string[], weight: string): Promise<Map<string, number> | null> {
+async function fineScores(q: Sharp, families: string[], weight: string): Promise<{ scores: Map<string, number>; corners: Map<string, number> } | null> {
   if (Object.values(q.fine).filter(Boolean).length < 15) return null;
-  const out = new Map<string, number>();
+  const scores = new Map<string, number>();
+  const corners = new Map<string, number>();
   await Promise.all(
     families.map(async (f) => {
       const c = await googleFinePrints(f, weight);
       const v = c ? fineAndScaled(fineFontScore(q.fine, c.fine), scaledFontScore(q.scaled, c.scaled)) : null;
-      if (v != null) out.set(f, v);
+      if (v != null) scores.set(f, v);
+      if (c?.fine.H?.corner != null) corners.set(f, c.fine.H.corner);
     }),
   );
-  return out;
+  return { scores, corners };
 }
 
 /** Shown next to a match below this score: still offered, but marked as not a close match. */

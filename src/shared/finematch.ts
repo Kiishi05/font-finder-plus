@@ -2,7 +2,7 @@
 // at 48 by 48 instead of 16 by 16, so details such as the leg of R, the tail of
 // Q and the ends of strokes count. Shared by the panel and the accuracy test.
 import type { Ink } from './glyphprint';
-import type { Match } from './similar';
+import { isRoundedFamily, type Match } from './similar';
 
 export const FINE_CELL = 48;
 export const FINE_CHARS = 'abcdefghijklmnopqrstuvwxyzAEGHMOQRS';
@@ -261,4 +261,45 @@ export function fineAndScaled(fine: number | null, scaled: number | null): numbe
   const onFine = 0.85 + ((scaled - 0.62) / 0.33) * 0.14;
   if (fine == null) return onFine;
   return fine * (1 - TUNE.scaled) + onFine * TUNE.scaled;
+}
+
+// ------------------------------------------------------------- rounded stroke ends
+
+/** An H whose stem ends measure at least this round has rounded ends (sharp fonts measure 0). */
+export const ROUND_CORNER = 0.15;
+
+const isRoundQuery = (qCorner: number | null, family: string) => (qCorner != null && qCorner >= ROUND_CORNER) || isRoundedFamily(family);
+
+/**
+ * The candidates for the sharper look. For a rounded font, the closest rounded families join
+ * the shortlist even when sharper fonts share its proportions more closely.
+ */
+export function roundedShortlist(wide: Match[], coarse: Match[], qCorner: number | null, family: string): { pool: Match[]; shortlist: Match[] } {
+  const pool = [...coarse];
+  if (isRoundQuery(qCorner, family)) {
+    for (const m of wide.filter((m) => isRoundedFamily(m.family) && !coarse.some((c) => c.family === m.family)).slice(0, 15)) pool.push(m);
+  }
+  return { pool, shortlist: [...coarse.slice(0, FINE_SHORTLIST), ...pool.slice(coarse.length)] };
+}
+
+/**
+ * Rounded ends against sharp ones is a difference people see at once: a rounded font's sharp
+ * look-alikes drop, and a sharp font's rounded ones drop.
+ */
+export function roundedRerank(matches: Match[], qCorner: number | null, corners: Map<string, number>, family: string): Match[] {
+  const rounded = isRoundQuery(qCorner, family);
+  const sharp = !rounded && qCorner != null && qCorner <= 0.03;
+  if (!rounded && !sharp) return matches;
+  return matches
+    .map((m) => {
+      const c = corners.get(m.family) ?? (isRoundedFamily(m.family) ? 0.25 : null);
+      // Not measured: for a rounded font, an unchecked family is not offered ahead of checked rounded ones.
+      if (c == null) return rounded ? { ...m, score: Math.round(m.score * 0.7) } : m;
+      if (rounded && c < 0.08) return { ...m, score: Math.round(m.score * 0.7) };
+      if (rounded && c < ROUND_CORNER) return { ...m, score: Math.round(m.score * 0.85) };
+      if (rounded && c >= ROUND_CORNER) return { ...m, reason: `Rounded stroke ends, like the original. ${m.reason}` };
+      if (sharp && c >= ROUND_CORNER) return { ...m, score: Math.round(m.score * 0.8) };
+      return m;
+    })
+    .sort((a, b) => b.score - a.score || (a.p ?? 9999) - (b.p ?? 9999));
 }

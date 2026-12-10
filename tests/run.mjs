@@ -607,10 +607,15 @@ try {
   const landed = await panel.locator('#sys-figma-paste').innerText().catch(() => '');
   const h1Now = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('h1')); return `${cs.fontSize}|${cs.lineHeight}|${cs.fontWeight}|${cs.letterSpacing}`; });
   check('Paste type from Figma applies the styles to the page', h1Now.startsWith('64px|68px|600|') && /-1\.28px/.test(h1Now), h1Now);
-  const rows = await panel.$$eval('#sys-figma-paste .landed .lrow2', (rs) => rs.map((r) => `${r.querySelector('.nm b')?.textContent}:${r.querySelector('select')?.value}${r.querySelector('.rolesel span')?.textContent ?? ''}`));
-  check('Paste type from Figma shows where each style landed, as H1 and Body text', /Northwind type/.test(landed) && rows[0] === 'Display:h1H1 · 1' && /^Body:bodyBody text · \d+$/.test(rows[1]) && rows[2] === 'Spare:noneNot used', rows.join(' | '));
-  // Open Display and make it bigger: the page follows.
-  await panel.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+  const rows = await panel.$$eval('#sys-figma-paste .fpbody > .landed .lrow2', (rs) => rs.map((r) => `${r.querySelector('.nm b')?.textContent}:${r.querySelector('.stylemenu button')?.textContent ?? ''}`));
+  check('Paste type from Figma lists each level with the style it uses (H1 · Display, Body · Body)', /Northwind type/.test(landed) && rows.join('|') === 'H1:Display|Body:Body', rows.join(' | '));
+  // The menu lists only the pasted styles, then Site font.
+  await panel.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('.stylemenu button').click();
+  const menuItems = await panel.locator('#sys-figma-paste .stylemenu [role=option]').allInnerTexts();
+  check('the style menu lists only your pasted styles, then Site font', menuItems.map((t) => t.trim()).join('|') === 'Display|Body|Spare|Site font', menuItems.join(' | '));
+  await panel.keyboard.press('Escape');
+  // Edit beside H1 opens its size and weight: make it bigger and the page follows.
+  await panel.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('button.editb').click();
   await panel.locator('#sys-figma-paste .fpedit input[type="range"]').first().evaluate((i) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '72'); i.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).fontSize === '72px', null, { timeout: 5000 }).catch(() => {});
   check('a pasted style can be resized and the page follows', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize) === '72px');
@@ -623,8 +628,13 @@ try {
     await panel.locator('#sys-figma-paste .fpmissing .lrow2', { hasText: 'H2' }).locator('button').click();
     await page.waitForFunction(() => !!document.querySelector('h2[data-ffp-type]'), null, { timeout: 5000 }).catch(() => {});
     const h2 = await page.evaluate(() => { const e = document.querySelector('h2'); return `${e.getAttribute('data-ffp-type')}|${getComputedStyle(e).fontSize}`; });
-    check('Add puts a fitted H2 between H1 and body text on the page', /^H2\|/.test(h2) && parseFloat(h2.split('|')[1]) > 18 && parseFloat(h2.split('|')[1]) < 72, h2);
+    check('Add puts a fitted H2 between H1 and body text on the page', /^Heading 2\|/.test(h2) && parseFloat(h2.split('|')[1]) > 18 && parseFloat(h2.split('|')[1]) < 72, h2);
   }
+  // Site font for H1 gives the heading back its own font and size.
+  await panel.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('.stylemenu button').click();
+  await panel.locator('#sys-figma-paste .stylemenu [role=option]', { hasText: 'Site font' }).click();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px', null, { timeout: 5000 }).catch(() => {});
+  check('picking Site font for H1 puts only H1 back, Body keeps your style', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !!document.querySelector('p[data-ffp-type]')));
   await panel.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
   await page.waitForTimeout(300);
   check('Paste type from Figma has an undo', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')));
@@ -1147,7 +1157,9 @@ try {
   check('ALL_CAPS CSS names are shown in normal case', cat.cleanFamilyName('MARTINA_PLANTIJN') === 'Martina Plantijn' && cat.cleanFamilyName('SOEHNE') === 'Soehne');
   check('Google Fonts preview names are cleaned (gf_Poppins variant0)', cat.cleanFamilyName('gf_Poppins variant0') === 'Poppins' && cat.cleanFamilyName('gf_Great_Vibes variant0') === 'Great Vibes', cat.cleanFamilyName('gf_Great_Vibes variant0'));
   check('joined-up names are split (HelveticaNeueLTPro)', cat.cleanFamilyName('HelveticaNeueLTPro') === 'Helvetica Neue LT Pro' && cat.cleanFamilyName('JetBrainsMono') === 'JetBrains Mono' && cat.cleanFamilyName('McLaren') === 'McLaren' && cat.cleanFamilyName('SFProText') === 'SF Pro Text', [cat.cleanFamilyName('HelveticaNeueLTPro'), cat.cleanFamilyName('SFProText')].join(', '));
-  const { runBench } = await import('./lookalike-bench.mjs');
+  const { runBench, runRoundBench } = await import('./lookalike-bench.mjs');
+  const rb = await runRoundBench({ quiet: true });
+  check('rounded fonts get rounded look-alikes, sharp fonts sharp ones (top 3)', rb.pass === rb.n, rb.rows.filter((r) => !r.pass).map((r) => `${r.name}: ${r.top.join(', ')}`).join('; '));
   for (const canvas of [false, true]) {
     const b = await runBench({ quiet: true, canvas });
     check(`look-alike accuracy (${canvas ? 'as the page draws it' : 'from font files'}): right family first in 80%+, top 3 in 90%+`, b.top1 / b.n >= 0.8 && b.top3 / b.n >= 0.9, `top 1 ${b.top1}/${b.n}, top 3 ${b.top3}/${b.n}`);
