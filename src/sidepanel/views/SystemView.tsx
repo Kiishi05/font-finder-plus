@@ -327,9 +327,13 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   const put = async (list: FigmaTypeStyle[]): Promise<ApplyTypeReply | null> => {
     if (tabId == null) return null;
     // Styles no level uses still go along (on nothing), so the card on the page can offer them.
-    const spare = styles.filter((st) => !list.some((x) => x.name === st.name)).map((st) => ({ ...st, role: 'none' as const }));
-    const c: FigmaTypeClip = { ffp: 'figma-type', v: 1, name: clip?.name ?? '', styles: [...list, ...spare] };
-    const base = figmaTypeToApply(c, (fam) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined));
+    const spare = styles.filter((st) => !list.some((x) => x.name === st.name)).map((st) => ({ ...st, role: 'body' as const }));
+    const css = (fam: string) => (googleFamily(fam) ? freeCssUrl(googleFamily(fam)!.family) : undefined);
+    const c: FigmaTypeClip = { ffp: 'figma-type', v: 1, name: clip?.name ?? '', styles: list };
+    const base = [
+      ...figmaTypeToApply(c, css),
+      ...figmaTypeToApply({ ...c, styles: spare }, css).map((st) => ({ ...st, selectorRole: 'none' })),
+    ];
     const withFaces = await Promise.all(base.map(async (st) => {
       const gf = st.family ? googleFamily(st.family) : null;
       if (!gf) return st;
