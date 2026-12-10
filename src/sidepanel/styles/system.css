@@ -637,3 +637,25 @@
 .svw .figpaste .fpmh { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
 .svw .figpaste .fpmh b { font: 500 13px/18px var(--ui); color: var(--ink); }
 .svw .figpaste .fpmh .inf { display: inline-grid; place-items: center; color: var(--ddesc); }
+
+/* ---------- See it on the web v4: one row per level, a short style menu, Edit beside it ---------- */
+.svw .figpaste .fpsub { margin: 12px 0 0; font: 500 12px/16px var(--ui); color: var(--ddesc); }
+.svw .figpaste .landed .lrow2.lvrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; row-gap: 8px; }
+.svw .figpaste .lrow2.lvrow .nm { display: flex; flex-direction: column; min-width: 0; }
+.svw .figpaste .lrow2.lvrow .nm b { font: 500 13px/18px var(--ui); color: var(--ink); }
+.svw .figpaste .lrow2.lvrow .nm small { font: 400 12px/18px var(--ui); color: var(--ddesc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svw .figpaste .lrow2.lvrow .fpedit, .svw .figpaste .lrow2.lvrow .warnnote { grid-column: 1 / -1; }
+.svw .figpaste button.where { border: 0; cursor: pointer; font: 400 12px/14px var(--ui); color: var(--ink); }
+.svw .figpaste button.where:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.svw .figpaste .editb { justify-content: center; min-width: 52px; }
+.svw .figpaste .editb:disabled { opacity: 0.4; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .svw .figpaste button.where:not(:disabled):hover { background: var(--field-2); } }
+.stylemenu { position: relative; }
+.stylemenu ul { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; width: 168px; margin: 0; padding: 4px; list-style: none; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.12); transform-origin: top right; animation: sysddin 160ms var(--ease-out); outline: none; max-height: 280px; overflow-y: auto; }
+.stylemenu li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; font: 400 13px var(--ui); color: var(--ink); cursor: pointer; }
+.stylemenu li .txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stylemenu li[data-active] { background: var(--field); }
+.stylemenu li[data-site] { position: relative; margin-top: 5px; color: var(--ddesc); }
+.stylemenu li[data-site]::before { content: ''; position: absolute; left: 6px; right: 6px; top: -3px; height: 1px; background: var(--line); }
+.stylemenu li svg { flex: none; }
+.stylemenu[data-open] .rolesel svg { transform: rotate(180deg); }

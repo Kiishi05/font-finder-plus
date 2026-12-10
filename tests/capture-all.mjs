@@ -672,10 +672,14 @@ try {
       await P.waitForSelector('#sys-figma-paste .landed', { timeout: 30000 });
       await page.waitForTimeout(600);
       await cap(P, F, 8.2, 'Paste type from Figma · Styles applied');
-      await P.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+      await P.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('.stylemenu button').click();
+      await P.waitForTimeout(250);
+      await cap(P, F, 8.25, 'Paste type from Figma · Pick a style');
+      await P.keyboard.press('Escape');
+      await P.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('button.editb').click();
       await P.waitForTimeout(300);
       await cap(P, F, 8.3, 'Paste type from Figma · Change a style');
-      await P.locator('#sys-figma-paste .lrow2 button.nm', { hasText: 'Display' }).click();
+      await P.locator('#sys-figma-paste .lvrow', { hasText: 'H1' }).locator('button.editb').click();
       const add = P.locator('#sys-figma-paste .fpmissing .lrow2', { hasText: 'H2' }).locator('button');
       if (await add.count()) {
         await add.click();

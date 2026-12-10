@@ -5,7 +5,7 @@ import type { TypeRole } from '../../shared/messages';
 import { BarSlider } from '../components/BarSlider';
 import {
   Alert02Icon, ArrowReloadHorizontalIcon, InformationCircleIcon, SourceCodeIcon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, Download01Icon, FigmaIcon, Target02Icon, Tick02Icon,
-  SysArrowReloadIcon, PlusSignIcon, SysClipboardIcon, SysMagicIcon,
+  SysArrowReloadIcon, SysClipboardIcon, SysMagicIcon,
 } from '../../shared/icons';
 import { sendToExtension, sendToTab, type ApplyTypeReply } from '../../shared/messages';
 import { hasAllSitesAccess, requestAllSitesAccess } from '../../shared/settings';
@@ -244,11 +244,67 @@ function weightsOf(family: string): number[] {
   return w.length ? w : [300, 400, 500, 600, 700, 800];
 }
 
+/** A level on the page (H1, Body) and which pasted style it uses; null keeps the site's own font. */
+interface Level { role: TypeRole; style: number | null }
+
+/** Short names for the levels: H1 to H6, then Body and the rest. */
+const levelName = (r: TypeRole) => (r === 'body' ? 'Body' : roleName(r));
+/** The name a new style gets when you add it (Heading 4, Caption). */
+const newStyleName = (r: TypeRole) => (/^h[1-6]$/.test(r) ? `Heading ${r.slice(1)}` : levelName(r));
+
+/** The styles as they go on the page: each level's style, carrying that level's role. */
+function placed(styles: FigmaTypeStyle[], levels: Level[]): FigmaTypeStyle[] {
+  return levels.filter((l) => l.style != null && styles[l.style]).map((l) => ({ ...styles[l.style!], role: l.role }));
+}
+
+/** A small chip that opens a short menu: the pasted styles, then Site font. */
+function StyleMenu({ value, options, onChange, label }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const cur = options.find((o) => o.value === value);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    list.current?.focus();
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const openMenu = () => { setActive(Math.max(0, options.findIndex((o) => o.value === value))); setOpen(true); };
+  const pick = (v: string) => { onChange(v); setOpen(false); btn.current?.focus(); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((x) => Math.min(options.length - 1, x + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((x) => Math.max(0, x - 1)); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(options[active].value); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { setOpen(false); if (e.key === 'Escape') btn.current?.focus(); }
+  };
+  return (
+    <div className="stylemenu" data-open={open || undefined} ref={wrap}>
+      <button ref={btn} className="where rolesel on" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${cur?.label ?? ''}`} onClick={() => (open ? setOpen(false) : openMenu())}>
+        <span>{cur?.label}</span><Icon icon={ArrowDown01Icon} size={12} />
+      </button>
+      {open && (
+        <ul role="listbox" aria-label={label} tabIndex={-1} ref={list} onKeyDown={onKey}>
+          {options.map((o, i) => (
+            <li key={o.value} role="option" aria-selected={o.value === value} data-active={i === active || undefined} data-site={o.value === 'site' || undefined} onPointerEnter={() => setActive(i)} onClick={() => pick(o.value)}>
+              <span className="txt">{o.label}</span>
+              {o.value === value && <Icon icon={Tick02Icon} size={14} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: string) => void }) {
   const [mode, setMode] = useState<'idle' | 'field' | 'busy' | 'done'>('idle');
   const [clip, setClip] = useState<FigmaTypeClip | null>(null);
-  // The styles as you edit them on the page (sizes, weights, roles, added levels).
+  // Your styles as you edit them (sizes, weights, added ones), and which style each level uses.
   const [styles, setStyles] = useState<FigmaTypeStyle[]>([]);
+  const [levels, setLevels] = useState<Level[]>([]);
   const [result, setResult] = useState<ApplyTypeReply | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [openRow, setOpenRow] = useState<number | null>(null);
@@ -293,9 +349,13 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     setBad(false);
     setClip(c);
     setStyles(c.styles);
+    // One row per level your styles name; the first style for a level wins.
+    const lv: Level[] = [];
+    c.styles.forEach((st, i) => { if (st.role !== 'none' && !lv.some((l) => l.role === st.role)) lv.push({ role: st.role, style: i }); });
+    setLevels(lv);
     setOpenRow(null);
     setMode('busy');
-    const r = await put(c.styles);
+    const r = await put(placed(c.styles, lv));
     if (!r?.ok) {
       toast('No answer. Reload the page');
       setMode('idle');
@@ -305,13 +365,28 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     setCounts(rc?.ok ? rc.counts : {});
     setMode('done');
   };
-  /** Change styles and show them on the page a moment later (sliders send many changes). */
-  const edit = (list: FigmaTypeStyle[]) => {
-    setStyles(list);
+  /** Change styles or levels and show them on the page a moment later (sliders send many changes). */
+  const edit = (st: FigmaTypeStyle[], lv: Level[]) => {
+    setStyles(st);
+    setLevels(lv);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => put(list), 120);
+    timer.current = window.setTimeout(() => put(placed(st, lv)), 120);
   };
-  const change = (i: number, patch: Partial<FigmaTypeStyle>) => edit(styles.map((s, k) => (k === i ? { ...s, ...patch } : s)));
+  const change = (i: number, patch: Partial<FigmaTypeStyle>) => edit(styles.map((s, k) => (k === i ? { ...s, ...patch } : s)), levels);
+  const pickStyle = (row: number, v: string) => {
+    const style = v === 'site' ? null : Number(v);
+    if (style == null && openRow === row) setOpenRow(null);
+    edit(styles, levels.map((l, k) => (k === row ? { ...l, style } : l)));
+  };
+  const addLevel = (r: TypeRole) => {
+    const made = { ...fillIn(r, placed(styles, levels), counts), name: newStyleName(r) };
+    const st = [...styles, made];
+    // Keep the levels in page order: headings first, then body and the rest.
+    const order = (x: TypeRole) => { const k = OFFER.indexOf(x); return k < 0 ? 99 : k; };
+    const lv = [...levels, { role: r, style: st.length - 1 }].sort((a, b) => order(a.role) - order(b.role));
+    edit(st, lv);
+    setOpenRow(lv.findIndex((l) => l.role === r));
+  };
   const start = async () => {
     setBad(false);
     try {
@@ -331,10 +406,12 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   };
 
   const open = mode !== 'idle';
-  const landed = (s: FigmaTypeStyle) => (s.role === 'none' ? null : result?.applied.find((x) => x.name === s.name && x.role === s.role) ?? null);
-  const missed = styles.filter((s) => s.role !== 'none' && !landed(s)?.count).length;
-  const used = new Set(styles.map((s) => s.role));
-  const offer = OFFER.filter((r) => !used.has(r) && (counts[r] ?? 0) > 0);
+  const landed = (l: Level) => (l.style == null ? null : result?.applied.find((x) => x.name === styles[l.style!]?.name && x.role === l.role) ?? null);
+  const used = new Set(levels.map((l) => l.role));
+  // Only heading levels and body text: buttons, links and captions keep the site's font.
+  const offer = LEVELS.filter((r) => !used.has(r) && (counts[r] ?? 0) > 0);
+  const pasted = clip?.styles.length ?? 0;
+  const menu = [...styles.map((s, i) => ({ value: String(i), label: s.name })), { value: 'site', label: 'Site font' }];
   // Like For developers: the grey row stays; what it opens sits below it.
   return (
     <div className="figpaste" id="sys-figma-paste">
@@ -367,35 +444,30 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
       )}
       {mode === 'done' && clip && result && (
         <div className="fpbody">
-          <p className="fpnote">On this page now{missed ? `. ${missed} ${missed === 1 ? 'style has' : 'styles have'} nothing to land on.` : ', every style found a place.'} Open a style to change it.</p>
+          <p className="fpnote">Your styles are on this page now. Pick which style each level uses, or edit it.</p>
+          <p className="fpsub">Styles</p>
           <div className="landed">
-            {styles.map((s, i) => {
-              const a = landed(s);
-              const isOpen = openRow === i;
+            {levels.map((l, i) => {
+              const s = l.style != null ? styles[l.style] : null;
+              const a = landed(l);
+              const isOpen = openRow === i && !!s;
               return (
-                <div key={i} className={`lrow2 ed${isOpen ? ' open' : ''}`}>
-                  <button className="nm" aria-expanded={isOpen} onClick={() => setOpenRow(isOpen ? null : i)}>
-                    <b>{s.name}</b><small>{s.family} {s.weight} · {r1(s.size)}px</small>
-                  </button>
-                  <label className={`where rolesel${a?.count ? ' on' : ''}`}>
-                    <span aria-hidden="true">{roleName(s.role)}{s.role === 'none' ? '' : ` · ${a?.count ?? 0}`}</span>
-                    <select aria-label={`Where ${s.name} goes`} value={s.role} onChange={(e) => change(i, { role: e.target.value as TypeRole })}>
-                      {ROLE_OPTS.filter(([k]) => k !== 'label' || s.role === 'label').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </select>
-                    <Icon icon={ArrowDown01Icon} size={12} />
-                  </label>
-                  {a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
-                  {a && a.count === 0 && <span className="warnnote">No {roleName(s.role).toLowerCase()} on this page. Pick another place for it.</span>}
-                  {isOpen && (
+                <div key={l.role} className={`lrow2 ed lvrow${isOpen ? ' open' : ''}`}>
+                  <span className="nm"><b>{levelName(l.role)}</b><small>{s ? `${l.style! >= pasted ? 'New · ' : ''}${s.family} ${s.weight} · ${r1(s.size)}px` : 'Site font'}</small></span>
+                  <StyleMenu label={`Style for ${levelName(l.role)}`} value={l.style == null ? 'site' : String(l.style)} options={menu} onChange={(v) => pickStyle(i, v)} />
+                  <button className="where rolesel on editb" aria-expanded={isOpen} disabled={!s} aria-label={`${isOpen ? 'Done editing' : 'Edit'} ${s?.name ?? levelName(l.role)}`} onClick={() => setOpenRow(isOpen ? null : i)}>{isOpen ? 'Done' : 'Edit'}</button>
+                  {s && a && !a.fontLoaded && <span className="warnnote">Font not found, so a stand-in shows</span>}
+                  {s && a && a.count === 0 && <span className="warnnote">None on this page</span>}
+                  {isOpen && s && (
                     <div className="fpedit">
-                      <BarSlider name="Size" value={s.size} min={8} max={120} step={1} shown={`${r1(s.size)}px`} label={`${s.name} size`} onChange={(v) => change(i, { size: v, lineHeight: s.lineHeight ? Math.round((s.lineHeight / s.size) * v) : null })} />
-                      <BarSlider name="Line height" value={s.lineHeight ?? Math.round(s.size * 1.2)} min={Math.round(s.size * 0.9)} max={Math.round(s.size * 2.2)} step={1} shown={`${s.lineHeight ?? Math.round(s.size * 1.2)}px`} label={`${s.name} line height`} onChange={(v) => change(i, { lineHeight: v })} />
-                      <BarSlider name="Letter spacing" value={Math.round(s.letterSpacing * 1000) / 10} min={-10} max={20} step={0.5} shown={`${Math.round(s.letterSpacing * 1000) / 10}%`} label={`${s.name} letter spacing`} onChange={(v) => change(i, { letterSpacing: v / 100 })} />
+                      <BarSlider name="Size" value={s.size} min={8} max={120} step={1} shown={`${r1(s.size)}px`} label={`${s.name} size`} onChange={(v) => change(l.style!, { size: v, lineHeight: s.lineHeight ? Math.round((s.lineHeight / s.size) * v) : null })} />
+                      <BarSlider name="Line height" value={s.lineHeight ?? Math.round(s.size * 1.2)} min={Math.round(s.size * 0.9)} max={Math.round(s.size * 2.2)} step={1} shown={`${s.lineHeight ?? Math.round(s.size * 1.2)}px`} label={`${s.name} line height`} onChange={(v) => change(l.style!, { lineHeight: v })} />
+                      <BarSlider name="Letter spacing" value={Math.round(s.letterSpacing * 1000) / 10} min={-10} max={20} step={0.5} shown={`${Math.round(s.letterSpacing * 1000) / 10}%`} label={`${s.name} letter spacing`} onChange={(v) => change(l.style!, { letterSpacing: v / 100 })} />
                       <span className="fpwl">Weight</span>
                       <div className="fpweights" role="radiogroup" aria-label={`${s.name} weight`}>
-                        {weightsOf(s.family).map((w) => <button key={w} role="radio" aria-checked={s.weight === w} className="wchip" onClick={() => change(i, { weight: w })}>{w}</button>)}
+                        {weightsOf(s.family).map((w) => <button key={w} role="radio" aria-checked={s.weight === w} className="wchip" onClick={() => change(l.style!, { weight: w })}>{w}</button>)}
                       </div>
-                      {clip.styles[i] && JSON.stringify(clip.styles[i]) !== JSON.stringify(s) && <button className="linkbtn" onClick={() => change(i, clip.styles[i])}>Back to the Figma values</button>}
+                      {clip.styles[l.style!] && JSON.stringify(clip.styles[l.style!]) !== JSON.stringify(s) && <button className="linkbtn" onClick={() => change(l.style!, clip.styles[l.style!])}>Back to the Figma values</button>}
                     </div>
                   )}
                 </div>
@@ -404,13 +476,15 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
           </div>
           {offer.length > 0 && (
             <div className="fpmissing">
-              <div className="fpmh"><b>Not in your styles</b><span className="tip tipr inf" data-tip="This page has text your styles leave out. Add a style for it to fill out your type system." aria-label="This page has text your styles leave out. Add a style for it to fill out your type system." tabIndex={0}><Icon icon={InformationCircleIcon} size={14} /></span></div>
-              {offer.map((r) => (
-                <div key={r} className="lrow2">
-                  <span className="nm"><b>{roleName(r)}</b><small>{counts[r]} on this page</small></span>
-                  <button className="btn sm" onClick={() => { const list = [...styles, fillIn(r, styles, counts)]; edit(list); setOpenRow(list.length - 1); }}><Icon icon={PlusSignIcon} size={14} />Add</button>
-                </div>
-              ))}
+              <p className="fpsub">Not in your styles</p>
+              <div className="landed">
+                {offer.map((r) => (
+                  <div key={r} className="lrow2 lvrow">
+                    <span className="nm"><b>{levelName(r)}</b><small>Uses the site's font for now</small></span>
+                    <button className="where rolesel on editb" onClick={() => addLevel(r)} aria-label={`Add ${newStyleName(r)}`}>Add</button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
           <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
