@@ -642,6 +642,11 @@ try {
   await page.mouse.move(pBox.x + 5, pBox.y + 5);
   await page.mouse.click(pBox.x + 5, pBox.y + 5);
   await page.waitForTimeout(300);
+  // Pin the card (a click on a pinned card's text unpins it, so click again when it is not pinned).
+  if (await page.evaluate(() => document.querySelector('#ffp-root')?.shadowRoot?.querySelector('.typed select')?.disabled)) {
+    await page.mouse.click(pBox.x + 5, pBox.y + 5);
+    await page.waitForTimeout(300);
+  }
   const typed = await page.evaluate(() => {
     const r = document.querySelector('#ffp-root')?.shadowRoot;
     const box = r?.querySelector('.typed');
@@ -651,7 +656,8 @@ try {
   check('the card on the page names the style of the text you point at, and lists your styles', typed?.cur === 'Body' && typed.opts.includes('Display') && typed.opts.includes('Site font') && typed.disabled === false, JSON.stringify(typed));
   await page.evaluate(() => {
     const sel = document.querySelector('#ffp-root').shadowRoot.querySelector('.typed select');
-    sel.value = [...sel.options].find((o) => o.textContent === 'Display').value;
+    const o = [...sel.options].find((x) => x.textContent === 'Display');
+    if (o) sel.value = o.value;
     sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await page.waitForTimeout(200);
