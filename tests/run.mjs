@@ -1058,11 +1058,20 @@ try {
   await panel.waitForSelector('.toast.withact', { timeout: 4000 }).catch(() => {});
   const saveAllToast = await panel.locator('.toast').innerText().catch(() => '');
   const colsAfter = await cols();
-  await panel.waitForSelector('.pstatus button[aria-label^="All "][aria-pressed="true"]', { timeout: 4000 }).catch(() => {});
-  const filled = await panel.locator('.pstatus button[aria-pressed="true"][aria-label^="All "]').count();
+  await panel.waitForSelector('.pstatus button[aria-label^="Unsave all"][aria-pressed="true"]', { timeout: 4000 }).catch(() => {});
+  const filled = await panel.locator('.pstatus button[aria-pressed="true"][aria-label^="Unsave all"]').count();
   await panel.locator('.toast .tact').click().catch(() => {});
   await panel.waitForTimeout(400);
   check('once saved, the Save all bookmark is filled', filled === 1);
+  // Tapping the filled bookmark unsaves them, and Undo brings them back.
+  await panel.locator('.pstatus button[aria-label^="Save all"]').click().catch(() => {});
+  await panel.waitForSelector('.pstatus button[aria-label^="Unsave all"]', { timeout: 4000 }).catch(() => {});
+  await panel.waitForTimeout(300);
+  await panel.locator('.pstatus button[aria-label^="Unsave all"]').click().catch(() => {});
+  await panel.waitForFunction(() => /^Removed/.test(document.querySelector('.toast')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => {});
+  const unsaveToast = await panel.locator('.toast').innerText().catch(() => '');
+  await panel.waitForSelector('.pstatus button[aria-label^="Save all"][aria-pressed="false"]', { timeout: 4000 }).catch(() => {});
+  check('tapping the filled Save all bookmark unsaves them', /^Removed \d+ fonts? from/.test(unsaveToast) && (await panel.locator('.pstatus button[aria-label^="Save all"][aria-pressed="false"]').count()) === 1, unsaveToast);
   check('Save all on the Page tab keeps every font in a new collection, and Undo takes it back', /^Saved \d+ fonts? to/.test(saveAllToast) && colsAfter === saColsBefore + 1 && (await cols()) === saColsBefore, `${saveAllToast} · ${saColsBefore} → ${colsAfter} → ${await cols()}`);
 
   // Unit checks for the Use with my fonts maths and the Figma type format.

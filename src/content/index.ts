@@ -17,7 +17,7 @@ function isPdf(): boolean {
 import { SHAPE_TEXT, shapeFromCanvas } from '../shared/shape';
 import { elementsForIssue, scanSystem } from './system';
 import { activeSwaps, swapFont, unswap, varyFont } from './swap';
-import { applyType, pageTypeMetrics, roleCounts } from './applytype';
+import { applyType, pageTypeMetrics, roleCounts, typeApplied, undoType } from './applytype';
 
 declare global {
   interface Window {
@@ -43,6 +43,11 @@ if (!window.__ffpLoaded) {
       }
       case 'ffp:panel-state':
         setPanelOpen(msg.open);
+        // Closing Font Finder puts back the page's own fonts after "See it on the web".
+        if (!msg.open && typeApplied()) {
+          undoType();
+          refreshCard();
+        }
         reply({ ok: true });
         return false;
       case 'ffp:pause':

@@ -96,13 +96,15 @@ export type ToExtension =
   | { type: 'ffp:save-from-page'; info: ElementFontInfo; pageUrl: string; fileUrl: string | null; files: FaceFile[] }
   | { type: 'ffp:open-detail'; family: string; source: SourceKind }
   | { type: 'ffp:fetch-font-bg'; url: string }
-  | { type: 'ffp:inject'; tabId: number; startInspecting: boolean }
+  | { type: 'ffp:inject'; tabId: number; startInspecting: boolean; auto?: boolean }
   | { type: 'ffp:identify-rect'; rect: { x: number; y: number; w: number; h: number; dpr: number }; pageUrl: string; context?: string[] }
   /** From the dock on the page: open the side panel, optionally at a tab or a font. */
   | { type: 'ffp:open-panel'; view?: 'page' | 'system' | 'image' | 'detail'; select?: boolean; family?: string }
   | { type: 'ffp:close-panel-request' }
   /** From the page: you turned Font Finder Plus off there (dock X or Esc). */
   | { type: 'ffp:user-off' }
+  | { type: 'ffp:user-pause'; paused: boolean }
+  | { type: 'ffp:tab-paused?' }
   | { type: 'ffp:panel-open?' }
   /** To the side panel: close yourself. */
   | { type: 'ffp:close-panel' };

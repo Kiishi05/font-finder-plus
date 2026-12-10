@@ -44,7 +44,7 @@ async function toggleInspector(tabId: number, forceOn?: boolean) {
   const state = await ensureInjected(tabId);
   if (!state.ok) return state;
   const on = forceOn ?? !state.inspecting;
-  if (on) await chrome.storage.session.remove(closedKey(tabId)).catch(() => undefined);
+  if (on) await chrome.storage.session.remove([closedKey(tabId), pausedKey(tabId)]).catch(() => undefined);
   await sendToTab(tabId, { type: 'ffp:inspect', on });
   const windowId = await chrome.tabs.get(tabId).then((t) => t.windowId, () => null);
   if (windowId != null) await setOn(windowId, on);
@@ -72,6 +72,12 @@ const NO_ACCESS = /must request permission|cannot access contents of url|permiss
 // Tabs where you closed the dock yourself. Closing it in one tab leaves it on in the others,
 // and it stays closed in that tab until you turn it on there again.
 const closedKey = (tabId: number) => `closed:${tabId}`;
+// Tabs where you paused pointing yourself: it stays paused there across pages until you resume.
+const pausedKey = (tabId: number) => `paused:${tabId}`;
+async function pausedIn(tabId: number): Promise<boolean> {
+  const st = await chrome.storage.session.get(pausedKey(tabId)).catch(() => ({}) as Record<string, unknown>);
+  return !!st[pausedKey(tabId)];
+}
 async function closedIn(tabId: number): Promise<boolean> {
   const st = await chrome.storage.session.get(closedKey(tabId)).catch(() => ({}) as Record<string, unknown>);
   return !!st[closedKey(tabId)];
@@ -82,7 +88,8 @@ async function followInto(tabId: number) {
   if (await closedIn(tabId)) return;
   const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
   if (ping) {
-    if (!ping.inspecting) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
+    // Paused by you: leave it paused.
+    if (!ping.inspecting && !(await pausedIn(tabId))) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
     return;
   }
   try {
@@ -282,15 +289,40 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       reply({ ok: true });
       return false;
     case 'ffp:inject':
+      // The panel reading a new page by itself: start the dock only where you have not closed it.
+      if (msg.auto) {
+        ensureInjected(msg.tabId).then(async (st) => {
+          if (st.ok) await followInto(msg.tabId);
+          reply(st);
+        });
+        return true;
+      }
       toggleInspector(msg.tabId, msg.startInspecting).then(reply);
       return true;
     case 'ffp:inspector-state':
       // You turned the dock on in a page: that page counts as read for Fonts I've seen.
       if (msg.on && sender.tab?.id != null) recordTab(sender.tab.id, sender.tab.url);
+      // Turned on again in this tab (from the panel or the dock): it follows you to new pages there again.
+      if (msg.on && sender.tab?.id != null) chrome.storage.session.remove(closedKey(sender.tab.id)).catch(() => undefined);
       return false;
+    case 'ffp:user-pause':
+      if (sender.tab?.id != null) {
+        if (msg.paused) chrome.storage.session.set({ [pausedKey(sender.tab.id)]: true }).catch(() => undefined);
+        else chrome.storage.session.remove(pausedKey(sender.tab.id)).catch(() => undefined);
+      }
+      reply({ ok: true });
+      return false;
+    case 'ffp:tab-paused?':
+      if (sender.tab?.id == null) reply({ paused: false });
+      else pausedIn(sender.tab.id).then((paused) => reply({ paused }));
+      return true;
     case 'ffp:user-off':
       // Only this tab: the dock stays on in your other tabs.
-      if (sender.tab?.id != null) chrome.storage.session.set({ [closedKey(sender.tab.id)]: true }).catch(() => undefined);
+      // Closed, not paused: the next time it opens there, it starts ready to point.
+      if (sender.tab?.id != null) {
+        chrome.storage.session.set({ [closedKey(sender.tab.id)]: true }).catch(() => undefined);
+        chrome.storage.session.remove(pausedKey(sender.tab.id)).catch(() => undefined);
+      }
       reply({ ok: true });
       return false;
   }
@@ -322,5 +354,5 @@ function safeHost(url: string): string | null {
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove(closedKey(tabId)).catch(() => undefined);
+  chrome.storage.session.remove([closedKey(tabId), pausedKey(tabId)]).catch(() => undefined);
 });

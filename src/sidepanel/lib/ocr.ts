@@ -30,11 +30,12 @@ function getWorker(onProgress?: (p: number) => void): Promise<Worker> {
   return worker;
 }
 
-async function readLines(canvas: HTMLCanvasElement, onProgress?: (p: number) => void, scale = 1): Promise<OcrLine[]> {
+async function readLines(canvas: HTMLCanvasElement, onProgress?: (p: number) => void, scale = 1, dx = 0, dy = 0): Promise<OcrLine[]> {
   const w = await getWorker(onProgress);
   const { data } = await w.recognize(canvas, {}, { blocks: true, text: true });
   const k = 1 / scale;
-  const box = (b: OcrBox): OcrBox => ({ x0: b.x0 * k, y0: b.y0 * k, x1: b.x1 * k, y1: b.y1 * k });
+  // Whole pixels: letters are cut out of the image by these boxes.
+  const box = (b: OcrBox): OcrBox => ({ x0: Math.floor(b.x0 * k + dx), y0: Math.floor(b.y0 * k + dy), x1: Math.ceil(b.x1 * k + dx), y1: Math.ceil(b.y1 * k + dy) });
   const lines: OcrLine[] = [];
   for (const block of data.blocks ?? []) {
     for (const para of block.paragraphs) {
@@ -42,7 +43,7 @@ async function readLines(canvas: HTMLCanvasElement, onProgress?: (p: number) => 
         const symbols: OcrSymbol[] = [];
         for (const word of line.words) word.symbols.forEach((s, i) => symbols.push({ text: s.text, confidence: s.confidence, bbox: box(s.bbox), wordStart: i === 0 }));
         const b = line.baseline;
-        const baseline = b && Number.isFinite(b.y0) && Number.isFinite(b.y1) && (b.y0 || b.y1) ? ((b.y0 + b.y1) / 2) * k : null;
+        const baseline = b && Number.isFinite(b.y0) && Number.isFinite(b.y1) && (b.y0 || b.y1) ? ((b.y0 + b.y1) / 2) * k + dy : null;
         if (line.text.trim()) lines.push({ text: line.text.trim(), confidence: line.confidence, bbox: box(line.bbox), baseline, symbols });
       }
     }
@@ -68,18 +69,73 @@ function softened(canvas: HTMLCanvasElement, scale: number): HTMLCanvasElement {
   return c;
 }
 
-/** Read the text in an image. Returns the lines that were really read, with their letters and boxes. */
-export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<OcrLine[]> {
-  const first = realLines(await readLines(canvas, (p) => onProgress?.(p * (canvas.width > 500 ? 0.6 : 1))));
-  if (canvas.width <= 500 && canvas.height <= 500) return first;
-  // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
-  const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
-  const second = realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.6 + p * 0.4), scale).catch(() => []));
-  const out = [...first];
-  for (const l of second) {
+/**
+ * A slice of the image, enlarged, and turned light-on-dark → dark-on-light when that slice is dark.
+ * Small text (a website screenshot, a shop grid) is read far better this way.
+ */
+function zoomedSlice(canvas: HTMLCanvasElement, x: number, y: number, w: number, h: number, zoom: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * zoom);
+  c.height = Math.round(h * zoom);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 16) sum += d[i];
+  if (sum / (d.length / 16) < 110) {
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+    ctx.putImageData(img, 0, 0);
+  }
+  return c;
+}
+
+const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
+
+/** Keep the better reading where two passes read the same place. */
+function merge(out: OcrLine[], more: OcrLine[]) {
+  for (const l of more) {
     const clash = out.findIndex((o) => overlap(o.bbox, l.bbox) > 0.4);
     if (clash < 0) out.push(l);
     else if (wordLetters(l.text) > wordLetters(out[clash].text) * 1.3 && l.confidence >= out[clash].confidence - 10) out[clash] = l;
+    else if (wordLetters(l.text) >= wordLetters(out[clash].text) && l.confidence > out[clash].confidence + 8) out[clash] = l;
+  }
+}
+
+/** Read the text in an image. Returns the lines that were really read, with their letters and boxes. */
+export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<OcrLine[]> {
+  const big = canvas.width > 500 || canvas.height > 500;
+  const first = realLines(await readLines(canvas, (p) => onProgress?.(p * (big ? 0.35 : 1))));
+  if (!big) return first;
+  const out = [...first];
+  // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
+  const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
+  merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.15), scale).catch(() => [])));
+  // A closer look, slice by slice: small text in a screenshot of a whole page or a dark section.
+  const small = median(out.map((l) => l.bbox.y1 - l.bbox.y0));
+  const tall = canvas.height > canvas.width * 1.6;
+  if (!out.length || small < 22 || tall) {
+    const zoom = Math.min(3, Math.max(2, 26 / Math.max(8, small || 12)));
+    const side = Math.round(1100 / zoom);
+    const step = side - 60;
+    const slices: [number, number, number, number][] = [];
+    for (let y = 0; y < canvas.height; y += step) {
+      for (let x = 0; x < canvas.width; x += step) {
+        slices.push([x, y, Math.min(side, canvas.width - x), Math.min(side, canvas.height - y)]);
+        if (x + side >= canvas.width) break;
+      }
+      if (y + side >= canvas.height) break;
+    }
+    const limited = slices.slice(0, 24);
+    for (let i = 0; i < limited.length; i++) {
+      const [x, y, w, h] = limited[i];
+      if (w < 24 || h < 24) continue;
+      const part = realLines(
+        await readLines(zoomedSlice(canvas, x, y, w, h, zoom), (p) => onProgress?.(0.5 + ((i + p) / limited.length) * 0.5), zoom, x, y).catch(() => []),
+      );
+      merge(out, part);
+    }
   }
   return out.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
 }

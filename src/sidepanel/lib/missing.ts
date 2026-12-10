@@ -16,7 +16,8 @@ export function missingChars(family: string, text: string): string[] {
   if (!c || !family) return [];
   const out: string[] = [];
   const seen = new Set<string>();
-  const fam = `"${family.replace(/"/g, '')}"`;
+  // CSS keywords like system-ui must not be quoted, or they read as a font name.
+  const fam = GENERIC.has(family.toLowerCase()) ? family : `"${family.replace(/"/g, '')}"`;
   for (const ch of text) {
     if (seen.has(ch) || /\s/.test(ch) || ch === '·') continue;
     seen.add(ch);
@@ -35,6 +36,8 @@ export function firstFamily(css: string): string {
   return (m?.[1] ?? m?.[2] ?? '').trim();
 }
 
+const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', '-apple-system']);
+
 export function useMissing(css: string, text: string, ready: boolean): string[] {
   const [missing, setMissing] = useState<string[]>([]);
   useEffect(() => {
@@ -45,7 +48,7 @@ export function useMissing(css: string, text: string, ready: boolean): string[] 
     }
     const fam = firstFamily(css);
     // The font's own files for other alphabets may still be loading.
-    Promise.all([loadFallbacks(), document.fonts.load(`40px "${fam}"`, text).catch(() => undefined)]).then(() => {
+    Promise.all([loadFallbacks(), GENERIC.has(fam.toLowerCase()) ? null : document.fonts.load(`40px "${fam}"`, text).catch(() => undefined)]).then(() => {
       if (!off) setMissing(missingChars(fam, text));
     });
     return () => { off = true; };

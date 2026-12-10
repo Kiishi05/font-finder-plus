@@ -484,7 +484,7 @@ function ReadabilityCard({ system, styles, health, tabId, toast }: { system: Sys
     const r = await sendToTab<{ shown: number; hidden: number; cleared?: boolean }>(tabId, { type: 'ffp:highlight-issue', id: x.show, label: x.title });
     setOn(!!r?.shown);
     if (r?.shown) window.setTimeout(() => setOn(false), 6000);
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? 'This text is in a hidden part of the page, like a closed menu. Open it, then try again.' : 'Not on the page any more. Read the page again to update.');
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? 'In a part of the page that can\'t be opened. Open its menu, then try again.' : 'Not on the page any more. Read the page again to update.');
   };
   const detail = (x: Check) => (
     <div className="tdet" aria-live="polite">

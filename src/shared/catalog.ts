@@ -101,7 +101,7 @@ add('serif', [
 add('sans', [
   'Arial', 'Helvetica', 'Helvetica Neue', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Segoe UI Variable',
   'Calibri', 'Candara', 'Corbel', 'Gill Sans', 'Futura', 'Avenir', 'Avenir Next', 'Optima', 'Lucida Grande',
-  'Lucida Sans Unicode', 'Geneva', 'SF Pro', 'SF Pro Text', 'SF Pro Display', 'Ubuntu', 'Cantarell',
+  'Lucida Sans Unicode', 'Geneva', 'San Francisco', 'SF Pro', 'SF Pro Text', 'SF Pro Display', 'SF Pro Rounded', 'SF Compact', 'Ubuntu', 'Cantarell',
   'Liberation Sans', 'DejaVu Sans', 'Noto Sans', 'Arial Black', 'Aptos', 'Franklin Gothic Medium',
 ]);
 add('mono', [

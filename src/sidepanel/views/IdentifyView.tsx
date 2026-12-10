@@ -40,7 +40,7 @@ import { BarSlider } from '../components/BarSlider';
 import { canvasBlob } from '../lib/cards';
 import { trySwap, undoSwap, useGoogleFontReady, useSwaps } from '../lib/google';
 import { heicToCanvas, isHeic } from '../lib/heic';
-import { NO_EDIT, cutGlyphs, finish, geometry, letterTiles, looksInverted, type Edit } from '../lib/imageprep';
+import { NO_EDIT, cutGlyphs, enlarge, finish, geometry, letterTiles, looksInverted, scaleLine, type Edit } from '../lib/imageprep';
 import { INDEX_COUNT, matchGlyphs, type ImageMatch } from '../lib/matcher';
 import { useMissing } from '../lib/missing';
 import { recognize, type OcrLine } from '../lib/ocr';
@@ -338,7 +338,17 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
     setReadImage(img);
     try {
       // Columns and runs of names become separate samples.
-      const found = splitSamples(await recognize(img, setProgress));
+      let found = splitSamples(await recognize(img, setProgress));
+      // Tiny text (a screenshot of a whole page): letters are cut from a copy twice the size,
+      // smoothed, so their shapes compare far better.
+      const heights = found.map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
+      const typical = heights[Math.floor(heights.length / 2)] ?? 0;
+      if (typical && typical < 16 && img.width * img.height * 4 < 30e6) {
+        const big = enlarge(img, 2);
+        found = found.map((l) => scaleLine(l, 2));
+        img = big;
+        setReadImage(big);
+      }
       setLines(found);
       setCorrections({});
       const several = severalStyles(found, postNames.length);
@@ -356,6 +366,13 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       setBusy(null);
     }
   };
+
+  // A new picture: the last picture's lines and matches go at once, so nothing is matched against the wrong picture.
+  useEffect(() => {
+    setLines(null);
+    setMatches(null);
+    setRun(null);
+  }, [source]);
 
   // Reading starts by itself once a picture is open, and again shortly after it is adjusted.
   useEffect(() => {

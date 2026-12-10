@@ -105,7 +105,49 @@ export function blocksFor(lines: OcrLine[]): TextBlock[] {
     .filter((b) => lettersIn(b) >= 4)
     // Leave out bits that were not really read: low confidence and no real word.
     .filter((b) => b.lines.some((l) => l.line.confidence >= 50 && /[A-Za-z0-9]{3,}/.test(l.line.text)))
-    .slice(0, 8);
+    .filter((_, i, all) => keep(all).has(i));
+}
+
+const MAX_BLOCKS = 10;
+
+/** Typical height of the lowercase letters without ascenders in a block (its text size). */
+function blockSize(b: TextBlock): number {
+  const hs = b.lines.flatMap((l) => l.line.symbols.filter((s) => /[a-z]/.test(s.text) && !/[bdfhijklt]/.test(s.text)).map((s) => s.bbox.y1 - s.bbox.y0));
+  const all = hs.length ? hs : b.lines.map((l) => l.line.bbox.y1 - l.line.bbox.y0);
+  return [...all].sort((x, y) => x - y)[Math.floor(all.length / 2)] ?? 0;
+}
+
+/** One list from several: each font's scores averaged over the lists that have it. */
+function averaged(lists: ImageMatch[][]): ImageMatch[] {
+  const by = new Map<string, { m: ImageMatch; sum: number; n: number }>();
+  for (const list of lists) for (const m of list) {
+    const k = `${m.family}|${m.bold}`;
+    const e = by.get(k);
+    if (e) { e.sum += m.score; e.n++; }
+    else by.set(k, { m, sum: m.score, n: 1 });
+  }
+  const need = Math.max(1, Math.ceil(lists.length / 2));
+  return [...by.values()].filter((e) => e.n >= need).map((e) => ({ ...e.m, score: Math.round(e.sum / lists.length) })).sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Which blocks to match when there are many (a whole web page): every different text size first,
+ * biggest first, so a heading at the bottom is never dropped; then the rest in reading order.
+ */
+function keep(blocks: TextBlock[]): Set<number> {
+  if (blocks.length <= MAX_BLOCKS) return new Set(blocks.map((_, i) => i));
+  const sizes = blocks.map(blockSize);
+  const order = blocks.map((_, i) => i).sort((a, b) => sizes[b] - sizes[a]);
+  const chosen = new Set<number>();
+  const seen: number[] = [];
+  for (const i of order) {
+    if (chosen.size >= MAX_BLOCKS) break;
+    if (seen.some((v) => Math.abs(Math.log(v / Math.max(1, sizes[i]))) < 0.14)) continue;
+    seen.push(sizes[i]);
+    chosen.add(i);
+  }
+  for (let i = 0; i < blocks.length && chosen.size < MAX_BLOCKS; i++) chosen.add(i);
+  return chosen;
 }
 
 /** The best match of one block, for the Recent list. */
@@ -230,7 +272,11 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
       for (const g of found) {
         if (g.length < 2) continue;
         const glyphs = cutGlyphs(image, g.flatMap((i) => blocks[i].lines), {});
-        const all = glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        // Lines of very different sizes (a heading and a big footer word): letters compare by
+        // their size, so each keeps its own comparison and the scores are averaged.
+        const sizes = g.map((i) => blockSize(blocks[i]));
+        const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
+        const all = mixed ? averaged(g.map((i) => lists[i] ?? [])) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
         if (!live) return;
         if (!all.length) continue;
         const matches = all.slice(0, 4);

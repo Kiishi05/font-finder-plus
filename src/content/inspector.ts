@@ -101,7 +101,12 @@ export function isPaused() {
 /** From the side panel's switch: pause or resume, keeping the dock. */
 export function pause(on: boolean) {
   if (!active || !root) return;
-  if (paused !== on) setPaused(on);
+  if (paused !== on) setPaused(on, true);
+}
+
+/** Your pause is kept for this tab, so a new page in it stays paused too. */
+function rememberPause(on: boolean) {
+  chrome.runtime.sendMessage({ type: 'ffp:user-pause', paused: on }, () => void chrome.runtime.lastError);
 }
 
 async function loadUiFonts() {
@@ -255,7 +260,7 @@ function ensureUi() {
     e.stopPropagation();
     switch (b.dataset.dock) {
       case 'inspect':
-        setPaused(!paused);
+        setPaused(!paused, true);
         break;
       case 'area':
         openPanel({ view: 'image', select: true });
@@ -421,7 +426,7 @@ let coachTimer = 0;
 let coachIdle = 0;
 const COACH_MIN_MS = 1200;
 /** A tip nobody acts on fades on to the next after this long, so none lingers. */
-const COACH_IDLE_MS = 5000;
+const COACH_IDLE_MS = 2500;
 
 /** Move the tips on to a step (never back). Step 3 hides them for this run. */
 function advanceCoach(to: number) {
@@ -454,8 +459,9 @@ function hideCoachForGood() {
   showCoachStep(3);
 }
 
-function setPaused(on: boolean) {
+function setPaused(on: boolean, byUser = false) {
   paused = on;
+  if (byUser) rememberPause(on);
   if (on) {
     pinned = false;
     current = null;
@@ -1004,6 +1010,11 @@ export async function start() {
   } catch {
     coachStep = 3;
   }
+  // Paused in this tab before (on another page): stay paused.
+  chrome.runtime.sendMessage({ type: 'ffp:tab-paused?' }, (r?: { paused: boolean }) => {
+    void chrome.runtime.lastError;
+    if (r?.paused && active && !paused) setPaused(true);
+  });
   chrome.runtime.sendMessage({ type: 'ffp:panel-open?' }, (r?: { open: boolean }) => {
     void chrome.runtime.lastError;
     setPanelOpen(!!r?.open);
@@ -1156,7 +1167,73 @@ function onMarkScroll() {
 
 let markKey: string | null = null;
 
+// Hidden parts opened for a moment by "Show on page", put back when the outlines go.
+let revealed: { el: HTMLElement; style: string | null; hiddenAttr: boolean; details?: boolean }[] = [];
+
+/** Open the closed menu, drawer or section that holds this element, just for a moment. */
+function reveal(target: Element): boolean {
+  const chain: HTMLElement[] = [];
+  for (let n: Element | null = target; n && n !== document.documentElement; n = n.parentElement) if (n instanceof HTMLElement) chain.push(n);
+  for (const el of chain.reverse()) {
+    if (isOurNode(el)) return false;
+    const cs = getComputedStyle(el);
+    const rec = { el, style: el.getAttribute('style'), hiddenAttr: el.hasAttribute('hidden') };
+    let changed = false;
+    if (el instanceof HTMLDetailsElement && !el.open) {
+      el.open = true;
+      revealed.push({ ...rec, details: true });
+      continue;
+    }
+    if (rec.hiddenAttr) {
+      el.removeAttribute('hidden');
+      changed = true;
+    }
+    const now = getComputedStyle(el);
+    if (now.display === 'none') {
+      el.style.setProperty('display', 'block', 'important');
+      changed = true;
+    }
+    if (cs.visibility === 'hidden') {
+      el.style.setProperty('visibility', 'visible', 'important');
+      changed = true;
+    }
+    if (Number(cs.opacity) < 0.1) {
+      el.style.setProperty('opacity', '1', 'important');
+      changed = true;
+    }
+    // Collapsed sections (height 0 with the overflow cut off).
+    if (/hidden|clip/.test(cs.overflow) && (parseFloat(cs.maxHeight) === 0 || parseFloat(cs.height) === 0)) {
+      el.style.setProperty('max-height', 'none', 'important');
+      el.style.setProperty('height', 'auto', 'important');
+      changed = true;
+    }
+    // Drawers slid off the screen.
+    if ((cs.position === 'fixed' || cs.position === 'absolute') && cs.transform !== 'none') {
+      const r = el.getBoundingClientRect();
+      if (r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) {
+        el.style.setProperty('transform', 'none', 'important');
+        changed = true;
+      }
+    }
+    if (changed) revealed.push(rec);
+  }
+  return !!target.getClientRects().length && !isClipped(target);
+}
+
+function unreveal() {
+  for (const r of revealed.reverse()) {
+    if (r.details) (r.el as HTMLDetailsElement).open = false;
+    else {
+      if (r.style == null) r.el.removeAttribute('style');
+      else r.el.setAttribute('style', r.style);
+      if (r.hiddenAttr) r.el.setAttribute('hidden', '');
+    }
+  }
+  revealed = [];
+}
+
 function clearMarks() {
+  unreveal();
   markGroups = [];
   markKey = null;
   clearTimeout(markTimer);
@@ -1179,7 +1256,13 @@ export function highlightElements(id: string, els: Element[], label: string): { 
   clearMarks();
   if (was === id) return { shown: 0, hidden: 0, cleared: true };
   host!.hidden = false;
-  const shown = els.filter((e) => e.getClientRects().length && !isClipped(e));
+  let shown = els.filter((e) => e.getClientRects().length && !isClipped(e));
+  // Only in a closed menu or drawer: open it for a moment to show where it is.
+  if (!shown.length) {
+    for (const el of els.slice(0, 20)) if (reveal(el)) break;
+    shown = els.filter((e) => e.getClientRects().length && !isClipped(e));
+    if (!shown.length) unreveal();
+  }
   if (!shown.length) return { shown: 0, hidden: els.length };
   markGroups = shown.map((root) => ({ root, members: [root], block: !getComputedStyle(root).display.startsWith('inline') }));
   markKey = id;
@@ -1203,20 +1286,32 @@ export function highlightKey(key: string | null, label?: string): { shown: numbe
   if (!key) return { shown: 0, hidden: 0 };
   if (wasShowing === key) return { shown: 0, hidden: 0, cleared: true };
   host!.hidden = false;
-  const { shown, hidden, all } = elementsForKey(key);
+  const found = elementsForKey(key);
+  let { shown } = found;
+  const { hidden, hiddenEls, all } = found;
   const flag = $<HTMLElement>('.flag');
   const name = label ?? 'This font';
-  // Nothing visible: the side panel explains it, so no pop-up on the page.
+  // Only in a closed menu or drawer: open it for a moment to show where it is.
+  let opened = false;
+  if (!shown.length && hiddenEls.length) {
+    for (const el of hiddenEls.slice(0, 20)) if (reveal(el)) break;
+    shown = hiddenEls.filter((el) => el.getClientRects().length && !isClipped(el));
+    opened = shown.length > 0;
+    if (!opened) unreveal();
+  }
+  // Nothing to show: the side panel explains it, so no pop-up on the page.
   if (!shown.length) return { shown: 0, hidden };
   groupMarks(shown, all);
   markKey = key;
-  flag.textContent = `${name} · ${shown.length} on the page${hidden ? ` · ${hidden} hidden in menus or pop-ups` : ''}`;
+  flag.textContent = opened
+    ? `${name} · opened a hidden part of the page to show it`
+    : `${name} · ${shown.length} on the page${hidden ? ` · ${hidden} hidden in menus or pop-ups` : ''}`;
   flag.hidden = false;
   addEventListener('scroll', onMarkScroll, true);
   addEventListener('resize', onMarkScroll);
   const first = shown[0].getBoundingClientRect();
   if (first.top < 0 || first.bottom > innerHeight) shown[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
   drawMarks();
-  markTimer = window.setTimeout(clearMarks, 6000);
-  return { shown: shown.length, hidden };
+  markTimer = window.setTimeout(clearMarks, opened ? 8000 : 6000);
+  return { shown: shown.length, hidden: opened ? 0 : hidden };
 }

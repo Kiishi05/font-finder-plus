@@ -175,7 +175,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     const k = String(tab.tabId);
     if (autoTried.current === k) return;
     autoTried.current = k;
-    sendToExtension({ type: 'ffp:inject', tabId: tab.tabId, startInspecting: true }).then(() => tab.refresh());
+    sendToExtension({ type: 'ffp:inject', tabId: tab.tabId, startInspecting: true, auto: true }).then(() => tab.refresh());
   }, [ready, canInject, tab.tabId, tab.injectError, tab]);
 
   // No text with a font: offer to read the letters from a picture of the area instead.
@@ -335,7 +335,29 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   // after the site. Undo takes back the collection and the fonts it newly saved.
   const saveAll = async () => {
     if (!scan?.fonts.length) return;
-    if (allSaved) return toast(`Every font here is already in “${scan.host}”`);
+    // Tapping the filled bookmark unsaves: the page's fonts leave the site's collection,
+    // and the ones in no other collection leave your library.
+    if (allSaved) {
+      const cols = await db.collections.filter((c) => c.name === scan.host).toArray();
+      const colIds = cols.map((c) => c.id!);
+      const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
+      for (const row of rows) {
+        const left = row.collectionIds.filter((c) => !colIds.includes(c));
+        if (left.length) await db.savedFonts.update(row.id!, { collectionIds: left });
+        else await db.savedFonts.delete(row.id!);
+      }
+      const emptied: typeof cols = [];
+      for (const c of cols) if (!(await db.savedFonts.where('collectionIds').equals(c.id!).count())) emptied.push(c);
+      await db.collections.bulkDelete(emptied.map((c) => c.id!));
+      toast(`Removed ${plural(scan.fonts.length, 'font')} from “${scan.host}”`, {
+        label: 'Undo',
+        run: async () => {
+          await db.collections.bulkPut(emptied);
+          await db.savedFonts.bulkPut(rows);
+        },
+      });
+      return;
+    }
     const n = await db.collections.count();
     const colId = await db.collections.add({ name: scan.host || 'This page', color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
     const fresh: number[] = [];
@@ -379,7 +401,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
             <button className="iconbtn sm tip" data-tip={cssCopied ? 'Copied' : 'Copy all CSS'} aria-label={cssCopied ? 'Copied' : 'Copy all CSS'} onClick={copyAll}>
               <Icon icon={cssCopied ? Tick02Icon : SourceCodeIcon} size={17} />
             </button>
-            <button className="iconbtn sm tip" aria-pressed={allSaved} data-tip={allSaved ? 'All saved' : 'Save all'} aria-label={allSaved ? `All ${plural(scan.fonts.length, 'font')} are saved` : `Save all ${plural(scan.fonts.length, 'font')}`} onClick={saveAll}>
+            <button className="iconbtn sm tip" aria-pressed={allSaved} data-tip={allSaved ? 'Saved. Tap to unsave' : 'Save all'} aria-label={allSaved ? `Unsave all ${plural(scan.fonts.length, 'font')}` : `Save all ${plural(scan.fonts.length, 'font')}`} onClick={saveAll}>
               <Icon icon={Bookmark02Icon} size={17} filled={allSaved} />
             </button>
             <button className="iconbtn sm tip" data-tip="Share card" aria-label="Share card" onClick={onShare}>
@@ -545,7 +567,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
     // The outlines fade on the page after 6 seconds; match that here.
     if (r?.shown) outlineTimer.current = window.setTimeout(() => setOutlined(false), 6000);
     window.dispatchEvent(new CustomEvent('ffp-outline', { detail: r?.shown ? f.key : null }));
-    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is only in a hidden part of the page, like a closed menu or sidebar. Open it, then try again.` : `${name} is not on the page`);
+    if (r && !r.shown && !r.cleared) toast(r.hidden ? `${name} is in a part of the page that can't be opened. Open its menu, then try again.` : `${name} is not on the page`);
   };
 
 

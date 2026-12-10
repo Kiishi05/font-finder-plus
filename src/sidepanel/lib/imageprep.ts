@@ -209,28 +209,155 @@ export interface QueryGlyph {
   box: { x0: number; y0: number; x1: number; y1: number };
 }
 
+/** A copy of the image `k` times the size, smoothed. */
+export function enlarge(img: HTMLCanvasElement, k: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.width * k;
+  c.height = img.height * k;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** The same line, its boxes `k` times the size (to go with an enlarged image). */
+export function scaleLine(l: OcrLine, k: number): OcrLine {
+  const b = (x: OcrLine['bbox']) => ({ x0: x.x0 * k, y0: x.y0 * k, x1: x.x1 * k, y1: x.y1 * k });
+  return { ...l, bbox: b(l.bbox), baseline: l.baseline == null ? null : l.baseline * k, symbols: l.symbols.map((s) => ({ ...s, bbox: b(s.bbox) })) };
+}
+
+interface Piece { x0: number; y0: number; x1: number; y1: number; px: Uint8Array }
+
+/**
+ * Letter boxes from recognition can be off by part of a letter, worst with small text and big
+ * headings. Each word is split into its own ink shapes here; when the number of shapes equals the
+ * number of letters, each letter gets exactly its own shape. Otherwise the recognised boxes stay.
+ */
+function splitLetters(gray: Uint8Array, W: number, H: number, line: OcrLine, isInk: (v: number) => boolean): Map<number, Piece> {
+  const out = new Map<number, Piece>();
+  const y0 = Math.max(0, Math.floor(line.bbox.y0) - 2);
+  const y1 = Math.min(H, Math.ceil(line.bbox.y1) + 2);
+  // Words: runs of symbols, each starting at a word start.
+  const words: number[][] = [];
+  line.symbols.forEach((s, i) => {
+    if (s.wordStart || !words.length) words.push([]);
+    if (s.text.trim()) words[words.length - 1].push(i);
+  });
+  for (const word of words) {
+    if (!word.length) continue;
+    const boxes = word.map((i) => line.symbols[i].bbox);
+    const x0 = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x0))) - 1);
+    const x1 = Math.min(W, Math.ceil(Math.max(...boxes.map((b) => b.x1))) + 1);
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 3 || h < 4) continue;
+    const ink = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ink[y * w + x] = isInk(gray[(y0 + y) * W + x0 + x]) ? 1 : 0;
+    // Connected shapes of ink (touching corners count).
+    const label = new Int32Array(w * h).fill(-1);
+    const shapes: { x0: number; x1: number; y0: number; y1: number; n: number; cells: number[] }[] = [];
+    for (let start = 0; start < ink.length; start++) {
+      if (!ink[start] || label[start] >= 0) continue;
+      const id = shapes.length;
+      const sh = { x0: w, x1: 0, y0: h, y1: 0, n: 0, cells: [] as number[] };
+      const stack = [start];
+      label[start] = id;
+      while (stack.length) {
+        const c = stack.pop()!;
+        const cx = c % w, cy = (c - cx) / w;
+        sh.cells.push(c);
+        sh.n++;
+        if (cx < sh.x0) sh.x0 = cx;
+        if (cx > sh.x1) sh.x1 = cx;
+        if (cy < sh.y0) sh.y0 = cy;
+        if (cy > sh.y1) sh.y1 = cy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const n = ny * w + nx;
+          if (ink[n] && label[n] < 0) {
+            label[n] = id;
+            stack.push(n);
+          }
+        }
+      }
+      shapes.push(sh);
+    }
+    // Shapes touching the top or bottom edge belong to the lines around, and specks are noise.
+    const big = Math.max(1, ...shapes.map((sh) => sh.n));
+    let parts = shapes.filter((sh) => sh.n >= Math.max(2, big * 0.004));
+    // Dots of i and j, accents and broken strokes stack above one another: one letter.
+    parts.sort((a, b) => a.x0 - b.x0);
+    const merged: typeof parts = [];
+    for (const p of parts) {
+      const last = merged[merged.length - 1];
+      const ov = last ? Math.min(last.x1, p.x1) - Math.max(last.x0, p.x0) + 1 : 0;
+      if (last && ov > 0 && ov >= Math.min(last.x1 - last.x0 + 1, p.x1 - p.x0 + 1) * 0.5) {
+        last.x0 = Math.min(last.x0, p.x0);
+        last.x1 = Math.max(last.x1, p.x1);
+        last.y0 = Math.min(last.y0, p.y0);
+        last.y1 = Math.max(last.y1, p.y1);
+        last.n += p.n;
+        last.cells = last.cells.concat(p.cells);
+      } else merged.push({ ...p, cells: [...p.cells] });
+    }
+    parts = merged;
+    if (parts.length !== word.length) continue;
+    parts.forEach((p, k) => {
+      const pw = p.x1 - p.x0 + 1, ph = p.y1 - p.y0 + 1;
+      const px = new Uint8Array(pw * ph);
+      for (const c of p.cells) {
+        const cx = c % w, cy = (c - cx) / w;
+        px[(cy - p.y0) * pw + (cx - p.x0)] = 1;
+      }
+      out.set(word[k], { x0: x0 + p.x0, y0: y0 + p.y0, x1: x0 + p.x1 + 1, y1: y0 + p.y1 + 1, px });
+    });
+  }
+  return out;
+}
+
 /** Cut each recognised letter of the chosen lines out of the image. */
 export function cutGlyphs(img: HTMLCanvasElement, chosen: { line: OcrLine; index: number }[], corrections: Record<string, string>): QueryGlyph[] {
   const ctx = img.getContext('2d')!;
   const d = ctx.getImageData(0, 0, img.width, img.height).data;
   const gray = new Uint8Array(img.width * img.height);
   for (let i = 0; i < gray.length; i++) gray[i] = d[i * 4];
-  const t = otsu(gray);
+  const whole = otsu(gray);
   const out: QueryGlyph[] = [];
   chosen.forEach(({ line, index: li }) => {
+    // Each line gets its own threshold and its own ink colour: a page can mix dark and light sections.
+    const lx0 = Math.max(0, Math.floor(line.bbox.x0)), lx1 = Math.min(img.width, Math.ceil(line.bbox.x1));
+    const ly0 = Math.max(0, Math.floor(line.bbox.y0)), ly1 = Math.min(img.height, Math.ceil(line.bbox.y1));
+    const local = new Uint8Array(Math.max(1, (lx1 - lx0) * (ly1 - ly0)));
+    let k = 0;
+    for (let y = ly0; y < ly1; y++) for (let x = lx0; x < lx1; x++) local[k++] = gray[y * img.width + x];
+    const t = k > 30 ? otsu(local.subarray(0, k)) : whole;
+    // The background is what surrounds the line: read its colour just outside the line's box.
+    let edge = 0, edgeDark = 0;
+    const ex0 = Math.max(0, lx0 - 3), ex1 = Math.min(img.width - 1, lx1 + 2), ey0 = Math.max(0, ly0 - 3), ey1 = Math.min(img.height - 1, ly1 + 2);
+    const at = (x: number, y: number) => { edge++; if (gray[y * img.width + x] < t) edgeDark++; };
+    for (let x = ex0; x <= ex1; x++) { at(x, ey0); at(x, ey1); }
+    for (let y = ey0; y <= ey1; y++) { at(ex0, y); at(ex1, y); }
+    const inkIsDark = edge ? edgeDark <= edge / 2 : true;
+    const isInk = (v: number) => (inkIsDark ? v < t : v >= t);
     // Baseline: given by recognition, or the usual bottom of letters without descenders.
     const bottoms = line.symbols.filter((s) => /[a-zA-Z0-9]/.test(s.text) && !/[gjpqy]/.test(s.text)).map((s) => s.bbox.y1).sort((a, b) => a - b);
     const baseline = line.baseline ?? (bottoms.length ? bottoms[Math.floor(bottoms.length / 2)] : line.bbox.y1);
+    const own = splitLetters(gray, img.width, img.height, line, isInk);
     line.symbols.forEach((s, si) => {
       const char = corrections[`${li}:${si}`] ?? s.text;
       const ci = GLYPH_CHARS.indexOf(char);
       if (char.length !== 1 || ci < 0) return;
-      const { x0, y0, x1, y1 } = s.bbox;
+      const mine = own.get(si);
+      const { x0, y0, x1, y1 } = mine ?? s.bbox;
       const w = x1 - x0;
       const h = y1 - y0;
       if (w < 2 || h < 4) return;
-      const px = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] = gray[(y0 + y) * img.width + x0 + x] < t ? 1 : 0;
+      let px: Uint8Array;
+      if (mine) px = mine.px;
+      else {
+        px = new Uint8Array(w * h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] = isInk(gray[(y0 + y) * img.width + x0 + x]) ? 1 : 0;
+      }
       const ink: Ink | null = cropInk({ w, h, px });
       if (!ink || ink.h < 4) return;
       // Where the ink sits within the box, to measure from the baseline.
