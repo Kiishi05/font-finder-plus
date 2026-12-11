@@ -6,6 +6,10 @@
 // Plus Fix a captured page (swap fonts Figma is missing in the selection) and Settings.
 import {
   Alert02Icon,
+  Image01Icon,
+  LaptopIcon,
+  SmartPhone01Icon,
+  Tablet01Icon,
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -25,6 +29,8 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons';
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
+import { INDEX_COUNT } from '../../src/sidepanel/lib/matcher';
+import { isFree, readPicture, type PicResult } from './picture';
 import { buildWebPayload, normalizeSite, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
 
 type IconNode = [string, Record<string, string>][];
@@ -39,6 +45,7 @@ const post = (msg: Record<string, unknown>) => parent.postMessage({ pluginMessag
 const isMac = /Mac/.test(navigator.platform);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (xs: string[], max = 2) => (xs.length <= 1 ? xs.join('') : xs.length <= max ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : `${xs.slice(0, max).join(', ')} and ${xs.length - max} more`);
+const n0 = (n: number) => n.toLocaleString('en');
 const num = (n: number) => String(Math.round(n * 10) / 10);
 const cssFamily = (...fams: (string | null | undefined)[]) => [...fams.filter(Boolean).map((f) => `'${String(f).replace(/['\\<>]/g, '')}'`), 'var(--ui)'].join(', ');
 
@@ -47,15 +54,21 @@ type Screen =
   | 'home' | 'settings'
   | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done'
   | 'fix-select' | 'fix' | 'fixed'
-  | 'web-styles' | 'web-site' | 'web-copied';
-interface Built { styles: number; variables: number; page: string | null; missing: string[] }
+  | 'web-styles' | 'web-site' | 'web-copied'
+  | 'lic' | 'lic-done'
+  | 'pic-select' | 'pic-reading' | 'pic' | 'pic-done';
+interface Built { styles: number; variables: number; page: string | null; missing: string[]; modes?: number; modesNote?: string }
 interface Step { id: 'fonts' | 'vars' | 'styles' | 'page'; label: string; n: string }
 interface Settings { variables: boolean; specimen: boolean; naming: 'site' | 'role' }
 interface StandIns { count: number; styles: string[]; fonts: string[] }
-interface Selection { count: number; name: string }
+interface Selection { count: number; name: string; image?: { w: number; h: number } | null }
 interface Candidate { family: string; score: number | null }
 interface MissingFont { family: string; styles: string[]; layers: number; licence: string | null; candidates: Candidate[] }
 interface Scan extends Selection { texts: number; layers: number; fonts: MissingFont[] }
+type LicKind = 'paid' | 'free' | 'system' | 'unknown';
+interface LicFont { family: string; kind: LicKind; note: string; styles: string[]; layers: number; textStyles: number; alts: string[] }
+interface LicScan { texts: number; fonts: LicFont[] }
+interface LicResult { fonts: number; styles: number; layers: number; failed: string[]; map: Record<string, string> }
 interface FixResult { layers: number; linked: number; failed: string[]; map: Record<string, string> }
 
 let screen: Screen = 'home';
@@ -73,7 +86,7 @@ let dd: string | null = null; // the open dropdown ("s:<font key>", "f:<family>"
 let payload: FigmaPayload | null = null;
 let status: Status | null = null;
 const choice = new Map<string, string | null>();
-const opts = { styles: true, variables: true, specimen: true };
+const opts = { styles: true, variables: true, specimen: true, screens: true };
 let pasteError = false;
 let pasteText = '';
 let steps: Step[] = [];
@@ -184,6 +197,8 @@ function homeHtml() {
     body: `${fileTop()}
     <section class="card"><div class="ht"><h3>Bring a website's type in</h3><p>Text styles, variables and a style guide from any site you check in Chrome.</p></div>${dropZone()}</section>
     <section class="card"><div class="ht"><h3>See your type on the web</h3><p>Try this file's text styles on any website. Nothing changes for anyone else.</p></div><button class="btn full" data-go="web-styles">${icon(Globe02Icon, 16)}Choose text styles</button></section>
+    <button class="rowlink" data-go="pic-select"><span class="t"><b>Fonts in a picture</b><span>Find the fonts in an image layer</span></span>${icon(ArrowRight01Icon)}</button>
+    <button class="rowlink" id="licstart"><span class="t"><b>Check font licences</b><span>See which fonts in this file are paid</span></span>${icon(ArrowRight01Icon)}</button>
     <button class="rowlink" data-go="fix-select"><span class="t"><b>Fix a captured page</b><span>Swap fonts Figma is missing in a frame</span></span>${icon(ArrowRight01Icon)}</button>
     ${standInCard()}
     ${privacy}`,
@@ -261,8 +276,39 @@ const createCard = () => {
     ['variables', 'Variables', 'Sizes and line heights, linked to the styles'],
     ['specimen', 'Style guide page', 'Every font, its licence and where to get it'],
   ];
+  if (screensDiffer()) rows.splice(2, 0, ['screens', 'Screen size modes', 'Phone, Tablet and Desktop modes for the sizes']);
   return `<div class="label"><h2>Create</h2></div><section class="card rows">${rows.map(([k, t, s]) => optRow(t, s, sw(`data-opt="${k}"`, opts[k], t))).join('')}</section>`;
 };
+// ------------------------------------------------------------- screen sizes
+
+type ScreenKey = 'phone' | 'tablet' | 'desktop';
+const SCREEN_KEYS: [ScreenKey, string, unknown][] = [['phone', 'Phone', SmartPhone01Icon], ['tablet', 'Tablet', Tablet01Icon], ['desktop', 'Desktop', LaptopIcon]];
+const sizeAt = (s: FigmaStyle, k: ScreenKey) => {
+  const sc = s.screens;
+  if (!sc) return s.size;
+  const order: ScreenKey[] = k === 'phone' ? ['phone', 'tablet', 'desktop'] : k === 'tablet' ? ['tablet', 'desktop'] : ['desktop'];
+  for (const o of order) if (sc[o]) return sc[o]!.size;
+  return s.size;
+};
+const hasScreens = () => !!payload?.styles.some((s) => s.screens);
+const screensDiffer = () => hasScreens() && payload!.styles.some((s) => SCREEN_KEYS.some(([k]) => Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) >= 0.5));
+const shortLabel = (s: FigmaStyle) => s.token ?? styleLabel(s);
+
+/** The sizes table (Screen sizes: paste preview), or one column when every screen is the same. */
+function screensCard() {
+  if (!hasScreens()) return '';
+  const p = payload!;
+  const list = p.styles.slice(0, 12);
+  if (!screensDiffer()) {
+    return `<div class="label"><h2>Sizes</h2><span class="count">px</span></div>
+    <section class="card"><p class="sub">Text is the same size on every screen, so you get one set of styles and no modes.</p><table class="bp"><thead><tr><th>Style</th><th><span>Size</span></th><th><span>Line height</span></th></tr></thead><tbody>${list.map((s) => `<tr><td>${esc(shortLabel(s))}</td><td>${num(s.size)}</td><td>${s.lineHeight ? num(s.lineHeight) : 'Auto'}</td></tr>`).join('')}</tbody></table></section>`;
+  }
+  return `<div class="label"><h2>Sizes by screen</h2><span class="count">px</span></div>
+  <section class="card"><p class="sub">The text gets ${list.some((s) => sizeAt(s, 'phone') < sizeAt(s, 'desktop')) ? 'bigger' : 'a different size'} on wider screens. With Screen size modes on, each style changes with the screen.</p>
+    <table class="bp"><thead><tr><th>Style</th>${SCREEN_KEYS.map(([, l, ic]) => `<th><span>${icon(ic, 14)}${l}</span></th>`).join('')}</tr></thead><tbody>${list.map((s) => `<tr><td>${esc(shortLabel(s))}</td>${SCREEN_KEYS.map(([k]) => `<td${k !== 'desktop' && Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) < 0.5 ? ' class="same"' : ''}>${num(sizeAt(s, k))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p class="meta">Grey sizes are the same as on desktop.</p></section>`;
+}
+
 const createFoot = () => `<button class="btn pri wide" id="build"${status && (opts.styles || opts.variables || opts.specimen) ? '' : ' disabled'}>${buildError ? 'Try again' : 'Create in Figma'}</button>`;
 
 function previewHtmlScreen() {
@@ -278,6 +324,7 @@ function previewHtmlScreen() {
       ${p.scale ? `<button class="btn full" data-go="system">See the type system</button>` : ''}</section>
     <div class="label"><h2>By font</h2><span class="count">${plural(p.fonts.length, 'font')}</span></div>
     <div class="fonts">${order.map(fontGroup).join('')}</div>
+    ${screensCard()}
     ${createCard()}`,
     foot: createFoot(),
   };
@@ -342,6 +389,16 @@ function creatingHtml() {
   };
 }
 
+/** What the screen size modes did (Screen sizes: done): the first heading's values per mode. */
+function modesCard(r: Built) {
+  if (r.modesNote) return `<section class="card"><div class="ht"><h3>Screen size modes were skipped</h3><p>${esc(r.modesNote)}</p></div></section>`;
+  if (!r.modes || !payload) return '';
+  const s = payload.styles.find((x) => x.screens) ?? payload.styles[0];
+  const lhAt = (k: ScreenKey) => s.screens?.[k]?.lineHeight ?? null;
+  return `<section class="card"><div class="ht"><h3>Your styles change with the screen</h3><p>Set a frame's mode to Phone, Tablet or Desktop and its text resizes to match the site.</p></div>
+    <table class="bp"><thead><tr><th>${esc(shortLabel(s))}</th><th><span>Size</span></th><th><span>Line height</span></th></tr></thead><tbody>${SCREEN_KEYS.map(([k, l]) => `<tr><td>${l}</td><td>${num(sizeAt(s, k))}</td><td>${lhAt(k) != null ? num(lhAt(k)!) : s.lineHeight ? num(s.lineHeight) : 'Auto'}</td></tr>`).join('')}</tbody></table></section>`;
+}
+
 function doneHtml() {
   const r = built!;
   const m = r.missing;
@@ -349,6 +406,7 @@ function doneHtml() {
     body: `${subTop('home', `<span>Page /</span><b>${esc(payload?.site.host ?? '')}</b>`)}
     <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${r.styles ? `${plural(r.styles, 'text style')} ${r.styles === 1 ? 'is' : 'are'} in this file` : 'Done'}</h3><p>${r.page ? 'The style guide shows each one with its font, licence and where to get it.' : 'Everything is in this file.'}</p></div>
       <div class="tiles"><div><b>${r.styles}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${r.variables}</b><span>${r.variables === 1 ? 'Variable' : 'Variables'}</span></div><div><b>${r.page ? 1 : 0}</b><span>Page</span></div></div></section>
+    ${modesCard(r)}
     ${m.length ? `<section class="card"><div class="ht"><h3>${plural(m.length, 'font')} ${m.length === 1 ? 'uses a stand-in' : 'use stand-ins'}</h3><p>Install ${esc(list(m))}, then check again. Every layer using those styles updates.</p></div>${recheckBtn()}</section>` : ''}
     <button class="rowlink" data-go="web-styles"><span class="t"><b>See these styles on the web</b><span>Try them on any website in Chrome</span></span>${icon(ArrowRight01Icon)}</button>`,
     foot: `${r.page ? '<button class="btn pri wide" id="gotopage">Go to the style guide</button>' : ''}<button class="btn sec wide" id="again">Bring another site in</button>`,
@@ -404,6 +462,184 @@ function fixedHtml() {
       <button class="btn full" data-go="fix-select">Fix another frame</button></section>
     ${fine(InformationCircleIcon, `To undo, press ${kbd('Z')}`, 'mid')}`,
   };
+}
+
+// ------------------------------------------------------------- fonts in a picture
+
+let pic: { bytes: Uint8Array; name: string; w: number; h: number; url: string } | null = null;
+let picStep = 0;
+let picN: string[] = ['', '', '', ''];
+let picP = 0;
+let picRes: PicResult | null = null;
+const picTo = new Map<number, string>();
+let picDone: { styles: number; names: string[] } | null = null;
+let picBusy = false;
+let picAsked = '';
+const PIC_STEPS = ['Finding lines of text', 'Reading the letters', `Matching against ${n0(INDEX_COUNT)} fonts`, 'Choosing the closest'];
+const PIC_SEL_STEPS: [string, string[]] = ['How it works', ['Select an image layer on the canvas', 'Press Find fonts', 'Make text styles from what it finds']];
+const picRoles = (n: number) => (n === 1 ? ['Text'] : n === 2 ? ['Heading', 'Body'] : ['Heading', ...Array.from({ length: n - 2 }, (_, i) => (n === 3 ? 'Subheading' : `Subheading ${i + 1}`)), 'Body']);
+const picFamily = (i: number) => picTo.get(i) ?? picRes!.fonts[i].matches[0].family;
+const picBold = (i: number) => picRes!.fonts[i].matches.find((m) => m.family === picFamily(i))?.bold ?? false;
+const picThumb = () => (pic ? `<img class="thumb" alt="" src="${pic.url}">` : '<span class="thumb"></span>');
+
+/** Ask for the selected image's bytes (once per selection), to show it and read it. */
+function askPicture() {
+  const key = `${selection.name}|${selection.image?.w}|${selection.image?.h}`;
+  if (!selection.image || picAsked === key) return;
+  picAsked = key;
+  post({ type: 'pic-bytes' });
+}
+
+function picSelectHtml() {
+  const top = subTop('home', '<b>Fonts in a picture</b>');
+  if (!selection.image) {
+    return { body: `${top}${estate({ title: 'Select an image', text: "Pick an image layer with text in it.<br>We'll find the fonts it uses.", actions: '<button class="btn pri" id="picread" disabled>Find fonts</button>', steps: PIC_SEL_STEPS })}` };
+  }
+  return {
+    body: `${top}
+    <section class="card"><div class="thumbrow">${picThumb()}<div class="stline"><div class="t"><small>Selected</small><b>${esc(selection.name)}</b></div></div></div></section>
+    ${pic ? `<section class="card"><img class="picimg" alt="The selected image" src="${pic.url}"></section>` : ''}
+    ${fine(SecurityLockIcon, 'The image is read on your computer. It is never uploaded.')}`,
+    foot: `<button class="btn pri wide" id="picread"${pic && !picBusy ? '' : ' disabled'}>Find fonts</button>`,
+  };
+}
+
+function picReadingHtml() {
+  return {
+    body: `${subTop(null, '<b>Fonts in a picture</b>')}
+    <section class="card" aria-busy="true"><div class="ht"><h3>Reading the picture</h3><p>This takes a few seconds. Nothing is uploaded.</p></div>
+      <div class="bar"><i style="transform:scaleX(${Math.min(1, (picStep + picP) / PIC_STEPS.length)})"></i></div>
+      <ul class="plist" role="status">${PIC_STEPS.map((l, i) => `<li class="${i < picStep ? 'done' : i === picStep ? 'now' : ''}"><span class="pi">${icon(i < picStep ? Tick02Icon : Loading03Icon, i < picStep ? 10 : 14)}</span>${esc(l)}<em>${esc(picN[i])}</em></li>`).join('')}</ul></section>`,
+  };
+}
+
+function picHtml() {
+  const r = picRes!;
+  const top = subTop('pic-select', '<b>Fonts in a picture</b>');
+  if (!r.fonts.length) {
+    return { body: `${top}${estate({ title: r.lines ? 'No font to match' : 'No text found', text: r.lines ? 'The text is too short or too small to match.<br>Try a closer crop of the words.' : 'Try a picture with clearer or larger text.', actions: '<button class="btn" data-go="pic-select">Pick another image</button>' })}` };
+  }
+  const roles = picRoles(r.fonts.length);
+  return {
+    body: `${top}
+    <section class="card"><div class="thumbrow">${picThumb()}<div class="stline"><div class="t"><small>${esc(pic?.name ?? 'Picture')} · ${plural(r.lines, 'line')}</small><b>${plural(r.fonts.length, 'font')} found</b></div></div></div></section>
+    <div class="label"><h2>Fonts</h2><span class="count">${plural(r.fonts.length, 'font')}</span></div>
+    ${r.fonts.map((f, i) => {
+      const fam = picFamily(i);
+      const m = f.matches.find((x) => x.family === fam) ?? f.matches[0];
+      return `<section class="card fg"><div class="fg-t"><b title="${esc(fam)}">${esc(fam)}</b>${licBadge(isFree(fam) ? 'OFL' : 'unknown')}<span class="grow"></span><span class="score">${m.score}% match</span></div>
+      <p class="meta">${roles[i]} · ${m.bold ? 'Bold' : 'Regular'} · about ${f.size}px in the picture</p>
+      <img class="crop" alt="${esc(f.lines[0]?.text ?? '')}" src="${f.crop}">
+      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a paid or custom font. These are the closest free fonts.</p>' : ''}
+      ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
+    }).join('')}`,
+    foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make ${plural(r.fonts.length, 'text style')}</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
+  };
+}
+
+function picDoneHtml() {
+  const d = picDone!;
+  const r = picRes!;
+  return {
+    body: `${subTop('pic', '<b>Fonts in a picture</b>')}
+    <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${d.styles ? `${plural(d.styles, 'text style')} ${d.styles === 1 ? 'is' : 'are'} in this file` : 'No styles were made'}</h3><p>${d.styles ? `${esc(list(d.names, 3))}.` : 'None of the matched fonts could be loaded in Figma.'}</p></div>
+      <div class="tiles"><div><b>${d.styles}</b><span>${d.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${r.fonts.length}</b><span>${r.fonts.length === 1 ? 'Font' : 'Fonts'}</span></div><div><b>${r.lines}</b><span>${r.lines === 1 ? 'Line' : 'Lines'}</span></div></div></section>
+    <button class="rowlink" data-go="pic-select"><span class="t"><b>Check another image</b><span>Select it on the canvas</span></span>${icon(ArrowRight01Icon)}</button>`,
+    foot: `<button class="btn pri wide" data-go="home">Done</button>`,
+  };
+}
+
+async function startPicture() {
+  if (!pic) return;
+  picRes = null;
+  picTo.clear();
+  picStep = 0;
+  picP = 0;
+  picN = ['', '', '', ''];
+  go('pic-reading');
+  try {
+    picRes = await readPicture(pic.bytes, (i, n, p) => {
+      picStep = i;
+      picP = p ?? 0;
+      if (n) picN[Math.max(0, i - 1)] = n;
+      if (i === 3) picN[3] = n;
+      if (screen === 'pic-reading') render();
+    });
+    go('pic');
+  } catch (err) {
+    toast("Couldn't read the picture");
+    console.error(err);
+    go('pic-select');
+  }
+}
+
+// ------------------------------------------------------------- licence check
+
+let lic: LicScan | null = null;
+let licStep = 0;
+let licN = '';
+const licTo = new Map<string, string>();
+let licRes: LicResult | null = null;
+let licAll = false;
+let licBusy = false;
+const LIC_STEPS = ['Listing fonts', 'Checking licences', 'Finding free look-alikes'];
+const licOf = (k: LicKind) => (lic?.fonts ?? []).filter((f) => f.kind === k);
+const swapField = (f: LicFont) => (f.alts.length
+  ? `<div class="pairline"><span class="k">Swap for</span>${ddField(`l:${f.family}`, licTo.get(f.family) ?? f.alts[0], f.alts.map((a) => ({ family: a, score: null, has: true })), `Swap ${f.family} for`)}</div>`
+  : '<p class="sub">No free look-alike in this Figma.</p>');
+const usedLine = (f: LicFont) => [esc(f.styles.join(', ')), f.textStyles ? plural(f.textStyles, 'text style') : ''].filter(Boolean).join(' · ');
+
+function licHtml() {
+  const top = subTop('home', '<b>Check font licences</b>');
+  if (!lic) {
+    return {
+      body: `${top}<section class="card" aria-busy="true"><div class="ht"><h3>Checking this file</h3><p>All pages${licN ? `, ${esc(licN)}` : ''}.</p></div>
+      <div class="bar"><i style="transform:scaleX(${(licStep + 0.5) / LIC_STEPS.length})"></i></div>
+      <ul class="plist" role="status">${LIC_STEPS.map((l, i) => `<li class="${i < licStep ? 'done' : i === licStep ? 'now' : ''}"><span class="pi">${icon(i < licStep ? Tick02Icon : Loading03Icon, i < licStep ? 10 : 14)}</span>${l}<em>${i === 0 && licStep > 0 ? esc(licN) : ''}</em></li>`).join('')}</ul></section>`,
+    };
+  }
+  if (!lic.fonts.length) {
+    return { body: `${top}${estate({ title: 'No text in this file', text: 'Add some text, then check again.', actions: '<button class="btn" id="licscan">Check again</button>' })}` };
+  }
+  const paid = licOf('paid'), unsure = licOf('unknown');
+  const fine2 = [...licOf('free'), ...licOf('system')].sort((a, b) => b.layers - a.layers);
+  const shown = licAll ? fine2 : fine2.slice(0, 4);
+  const head = paid.length ? `${plural(paid.length, 'font')} ${paid.length === 1 ? 'needs' : 'need'} a licence` : unsure.length ? 'No paid fonts found' : 'Every font is free to use';
+  const card = (f: LicFont, body: string) => `<section class="card fg"><div class="fg-t"><b title="${esc(f.family)}">${esc(f.family)}</b>${licBadge(f.kind === 'paid' ? 'commercial' : 'unknown')}<span class="grow"></span><span class="state">${plural(f.layers, 'layer')}</span></div>${body}</section>`;
+  return {
+    body: `${top}
+    <section class="card"><div class="stline"><div class="t"><small>Whole file · ${plural(lic.fonts.length, 'font')}</small><b>${head}</b></div></div>
+      <div class="tiles four"><div><b>${paid.length}</b><span>Paid</span></div><div><b>${licOf('free').length}</b><span>Free</span></div><div><b>${licOf('system').length}</b><span>System</span></div><div><b>${unsure.length}</b><span>Unknown</span></div></div></section>
+    ${paid.length ? `<div class="label"><h2>Paid</h2><span class="count">${plural(paid.length, 'font')}</span></div>${paid.map((f) => card(f, `<p class="meta">${usedLine(f)}</p>${swapField(f)}`)).join('')}` : ''}
+    ${unsure.length ? `<div class="label"><h2>Not sure</h2><span class="count">${plural(unsure.length, 'font')}</span></div>${unsure.map((f) => card(f, `<p class="meta">${esc(f.note)}</p><button class="btn full" data-licshow="${esc(f.family)}">Show its layers</button>`)).join('')}` : ''}
+    ${fine2.length ? `<div class="label"><h2>Fine to use</h2><span class="count">${plural(fine2.length, 'font')}</span></div>
+    <section class="card lrows">${shown.map((f) => `<div class="lrow"><span class="t"><b>${esc(f.family)}</b><span>${esc(f.note)} · ${plural(f.layers, 'layer')}</span></span>${licBadge(f.kind === 'free' ? 'OFL' : 'system')}</div>`).join('')}${fine2.length > 4 ? `<button class="lrow more" id="licall">${licAll ? 'Show less' : `Show ${fine2.length - 4} more`}${icon(ArrowDown01Icon, 16)}</button>` : ''}</section>` : ''}`,
+    foot: paid.length ? `<button class="btn pri wide" id="licswap"${licBusy || !paid.some((f) => f.alts.length) ? ' disabled' : ''}>${licBusy ? 'Swapping…' : `Swap ${plural(paid.filter((f) => f.alts.length).length, 'paid font')}`}</button>` : undefined,
+  };
+}
+
+function licDoneHtml() {
+  const r = licRes!;
+  const pairs = Object.entries(r.map).filter(([from]) => !r.failed.includes(from));
+  const left = licOf('paid').filter((f) => !pairs.some(([from]) => from === f.family));
+  const unsure = licOf('unknown');
+  const said = pairs.map(([a, b]) => `${esc(a)} is now ${esc(b)}`);
+  return {
+    body: `${subTop('home', '<b>Check font licences</b>')}
+    <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${left.length ? `${plural(pairs.length, 'font')} swapped` : 'No paid fonts left'}</h3><p>${said.length ? `${list(said, 3)}, in ${plural(r.styles, 'text style')} and ${plural(r.layers, 'layer')}.` : 'Nothing changed.'}${r.failed.length ? ` ${esc(list(r.failed))} could not be swapped.` : ''}</p></div>
+      <div class="tiles"><div><b>${pairs.length}</b><span>${pairs.length === 1 ? 'Font swapped' : 'Fonts swapped'}</span></div><div><b>${n0(r.styles)}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${n0(r.layers)}</b><span>${r.layers === 1 ? 'Layer' : 'Layers'}</span></div></div></section>
+    ${unsure.length ? `<section class="card"><div class="ht"><h3>${unsure.length === 1 ? `${esc(unsure[0].family)} is still not sure` : `${plural(unsure.length, 'font')} are still not sure`}</h3><p>Check where ${unsure.length === 1 ? 'it' : 'they'} came from before you share this file.</p></div>${unsure.map((f) => `<button class="btn full" data-licshow="${esc(f.family)}">Show ${unsure.length === 1 ? 'its' : `${esc(f.family)}'s`} ${plural(f.layers, 'layer')}</button>`).join('')}</section>` : ''}`,
+    foot: `<button class="btn pri wide" data-go="home">Done</button><button class="btn sec wide" id="licundo">Undo the swap</button>`,
+  };
+}
+
+function startLic() {
+  lic = null;
+  licStep = 0;
+  licN = '';
+  licAll = false;
+  post({ type: 'lic-scan' });
+  go('lic');
 }
 
 // ------------------------------------------------------------- see it on the web
@@ -487,6 +723,8 @@ const SCREENS: Record<Screen, () => { body: string; foot?: string }> = {
   creating: creatingHtml, done: doneHtml,
   'fix-select': fixSelectHtml, fix: fixHtml, fixed: fixedHtml,
   'web-styles': webStylesHtml, 'web-site': webSiteHtml, 'web-copied': webCopiedHtml,
+  lic: licHtml, 'lic-done': licDoneHtml,
+  'pic-select': picSelectHtml, 'pic-reading': picReadingHtml, pic: picHtml, 'pic-done': picDoneHtml,
 };
 
 function render() {
@@ -511,6 +749,10 @@ function go(s: Screen) {
   screen = s;
   dd = null;
   if (s === 'web-styles' && !webStyles) post({ type: 'web-styles' });
+  if (s === 'pic-select') {
+    picAsked = '';
+    askPicture();
+  }
   if (s === 'paste' || s === 'pastebox') pasteError = false;
   if (s !== 'preview' && s !== 'system' && s !== 'standins') buildError = '';
   render();
@@ -542,6 +784,7 @@ function handleText(t: string) {
   opts.styles = true;
   opts.variables = settings.variables;
   opts.specimen = settings.specimen;
+  opts.screens = true;
   go('preview');
   post({ type: 'check', payload: p });
 }
@@ -695,6 +938,32 @@ document.addEventListener('click', (e) => {
     return render();
   }
   if (q('#copy')) return void copyForChrome();
+  if (q('#licstart') || q('#licscan')) return startLic();
+  if (q('#picread')) return void startPicture();
+  if (q('#picstyles') && picRes) {
+    const roles = picRoles(picRes.fonts.length);
+    picBusy = true;
+    render();
+    return post({ type: 'pic-styles', styles: picRes.fonts.map((f, i) => ({ name: `Picture / ${roles[i]}`, family: picFamily(i), bold: picBold(i), size: f.size })) });
+  }
+  if (q('#pictext') && picRes) {
+    picBusy = true;
+    render();
+    return post({ type: 'pic-text', width: picRes.width, lines: picRes.fonts.flatMap((f, i) => f.lines.map((l) => ({ text: l.text, family: picFamily(i), bold: picBold(i), size: f.size, x: l.x, y: l.y }))) });
+  }
+  if (q('#licall')) {
+    licAll = !licAll;
+    return render();
+  }
+  if (q('#licswap')) {
+    const map: Record<string, string> = {};
+    for (const f of licOf('paid')) if (f.alts.length) map[f.family] = licTo.get(f.family) ?? f.alts[0];
+    licBusy = true;
+    render();
+    return post({ type: 'lic-swap', map });
+  }
+  if (q('#licundo')) return post({ type: 'lic-undo' });
+  if ((el = q('[data-licshow]'))) return post({ type: 'lic-show', family: el.dataset.licshow });
   if (q('#clear-sites')) {
     recent = [];
     render();
@@ -734,6 +1003,8 @@ document.addEventListener('click', (e) => {
     const fam = el.dataset.family!;
     if (key.startsWith('s:')) choice.set(key.slice(2), fam);
     else if (key.startsWith('f:')) fixTo.set(key.slice(2), fam);
+    else if (key.startsWith('l:')) licTo.set(key.slice(2), fam);
+    else if (key.startsWith('p:')) picTo.set(Number(key.slice(2)), fam);
     dd = null;
     render();
     return focusDd(key);
@@ -881,7 +1152,14 @@ window.onmessage = (e: MessageEvent) => {
     settings = msg.settings;
   } else if (msg.type === 'selection') {
     selection = msg.selection;
-    if (screen === 'fix-select') render();
+    if (!selection.image) {
+      picAsked = '';
+      if (screen === 'pic-select' && pic) {
+        URL.revokeObjectURL(pic.url);
+        pic = null;
+      }
+    } else if (screen === 'pic-select') askPicture();
+    if (screen === 'fix-select' || screen === 'pic-select') render();
   } else if (msg.type === 'fix-scanned') {
     scanning = false;
     scan = msg.result as Scan;
@@ -895,7 +1173,45 @@ window.onmessage = (e: MessageEvent) => {
     fixResult = msg.result as FixResult;
     webStyles = null;
     go('fixed');
+  } else if (msg.type === 'pic-bytes') {
+    if (pic) URL.revokeObjectURL(pic.url);
+    const bytes = msg.bytes as Uint8Array;
+    pic = { bytes, name: String(msg.name ?? ''), w: Number(msg.w), h: Number(msg.h), url: URL.createObjectURL(new Blob([bytes])) };
+    if (screen === 'pic-select') render();
+  } else if (msg.type === 'pic-styled') {
+    picBusy = false;
+    picDone = msg.result;
+    webStyles = null;
+    go('pic-done');
+  } else if (msg.type === 'pic-texted') {
+    picBusy = false;
+    toast(`${plural(msg.result.layers, 'text layer')} made`);
+    render();
+  } else if (msg.type === 'lic-progress') {
+    licStep = Number(msg.step) || 0;
+    if (msg.n) licN = String(msg.n);
+    if (screen === 'lic' && !lic) render();
+  } else if (msg.type === 'lic-scanned') {
+    lic = msg.result as LicScan;
+    licBusy = false;
+    if (screen === 'lic') render();
+  } else if (msg.type === 'lic-swapped') {
+    licBusy = false;
+    licRes = msg.result as LicResult;
+    webStyles = null;
+    go('lic-done');
+  } else if (msg.type === 'lic-undone') {
+    if (msg.ok) {
+      toast('Swap undone');
+      startLic();
+    } else toast(`Press ${isMac ? '⌘' : 'Ctrl'} Z to undo`);
   } else if (msg.type === 'error') {
+    licBusy = false;
+    picBusy = false;
+    if (String(msg.during ?? '').startsWith('lic') && screen === 'lic' && !lic) {
+      toast("Couldn't check this file");
+      return go('home');
+    }
     checking = false;
     scanning = false;
     if (msg.during === 'build' || screen === 'creating') {

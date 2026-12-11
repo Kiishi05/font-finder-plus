@@ -11,12 +11,23 @@ export interface OcrLine { text: string; confidence: number; bbox: OcrBox; basel
 let worker: Promise<Worker> | null = null;
 let progressTo: ((p: number) => void) | undefined;
 
+/** Where the reader's files come from. The extension serves its own; the Figma plugin hands in blob URLs. */
+export interface OcrSource { workerPath: string; corePath: string; langPath: string }
+let source: (() => OcrSource) | null = null;
+export const setOcrSource = (s: () => OcrSource) => (source = s);
+const extensionSource = (): OcrSource => ({
+  workerPath: chrome.runtime.getURL('ocr/worker.min.js'),
+  corePath: chrome.runtime.getURL('ocr/core'),
+  langPath: chrome.runtime.getURL('ocr/lang'),
+});
+
 function getWorker(onProgress?: (p: number) => void): Promise<Worker> {
   progressTo = onProgress;
+  const src = (source ?? extensionSource)();
   worker ??= createWorker('eng', 1, {
-    workerPath: chrome.runtime.getURL('ocr/worker.min.js'),
-    corePath: chrome.runtime.getURL('ocr/core'),
-    langPath: chrome.runtime.getURL('ocr/lang'),
+    workerPath: src.workerPath,
+    corePath: src.corePath,
+    langPath: src.langPath,
     workerBlobURL: false,
     gzip: true,
     cacheMethod: 'none',

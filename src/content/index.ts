@@ -1,3 +1,4 @@
+import { screenSizes } from './screens';
 import { LOOKALIKE_CHARS, finePrintsFromCanvas, printsFromCanvas, scaledPrintsFromCanvas } from '../shared/glyphprint';
 import { FINE_CHARS } from '../shared/finematch';
 import type { FetchFontReply, PingReply, ScanReply, ToContent } from '../shared/messages';
@@ -178,6 +179,9 @@ if (!window.__ffpLoaded) {
           reply({ ok: false, error: String((err as Error)?.message ?? err) });
         }
         return false;
+      case 'ffp:screens':
+        screenSizes(msg.probes).then((sizes) => reply({ ok: true, sizes }), (err) => reply({ ok: false, error: String((err as Error)?.message ?? err) }));
+        return true;
       case 'ffp:highlight-issue':
         reply({ ok: true, ...highlightElements(`issue:${msg.id}`, elementsForIssue(msg.id), msg.label) });
         return false;

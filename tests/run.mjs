@@ -755,6 +755,8 @@ try {
   check('Copy for Figma says Copied on the button', (await panel.locator('.pstatus button', { hasText: /^Copied$/ }).count()) === 1);
   check('Send to Figma copies the page for the plugin', figmaText.startsWith('FONT-FINDER-PLUS/FIGMA/1') && fp?.fonts?.length >= 4 && fp?.styles?.length >= 3, `${fp?.fonts?.length} fonts, ${fp?.styles?.length} styles, ${(figmaText.length / 1024).toFixed(0)} KB`);
   check('Figma payload has a stand-in, licence and vector preview for a paid font', fhn?.standIn?.family === 'Arimo' && /Monotype/.test(fhn?.getIt?.label ?? '') && fhn?.preview?.kind === 'svg' && fhn.preview.svg.includes('<path'), JSON.stringify({ s: fhn?.standIn, g: fhn?.getIt, p: fhn?.preview?.kind }));
+  const fh1 = fp?.styles?.find((st) => st.size === 48);
+  check('Copy for Figma reads sizes on a phone, a tablet and a desktop', fh1?.screens?.phone?.size === 32 && fh1.screens.tablet?.size === 40 && fh1.screens.desktop?.size === 48, JSON.stringify(fh1?.screens));
   const figNames = (fp?.fonts ?? []).map((f) => f.name.toLowerCase());
   check('each font is listed once in the Figma payload', figNames.length === new Set(figNames).size, figNames.join(', '));
   const facme = fp?.fonts?.find((f) => f.name === 'Acme Mono');

@@ -196,6 +196,8 @@ add('ParaType', 'https://www.paratype.com', 'commercial', ['Futura PT']);
 add('Dalton Maag', 'https://www.daltonmaag.com', 'commercial', ['Aktiv Grotesk', 'Effra']);
 add('Adobe', 'https://fonts.adobe.com', 'commercial', ['Myriad Pro', 'Minion Pro', 'Acumin Pro']);
 add('The U.S. Graphics Company', 'https://usgraphics.com', 'commercial', ['Berkeley Mono']);
+add('Latinotype', 'https://latinotype.com', 'commercial', ['Recoleta', 'Recoleta Alt']);
+add('Radomir Tinkov', 'https://www.tinkov.info', 'commercial', ['Gilroy']);
 add('Apple', 'https://developer.apple.com/fonts/', 'apple', ['SF Pro', 'SF Pro Display', 'SF Pro Text', 'SF Pro Rounded', 'SF Compact', 'SF Mono', 'New York', 'San Francisco']);
 
 // Free fonts that are not on Google Fonts.
