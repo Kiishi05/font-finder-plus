@@ -61,7 +61,11 @@ export interface FigmaStyle {
   group?: 'Headings' | 'Body' | 'Buttons & labels' | 'Code';
   label?: string;
   token?: string;
+  /** Size and line height at phone (390px), tablet (768px) and desktop (1440px) widths; null where it could not be read. */
+  screens?: { phone: FigmaScreenSize | null; tablet: FigmaScreenSize | null; desktop: FigmaScreenSize | null };
 }
+
+export interface FigmaScreenSize { size: number; lineHeight: number | null }
 
 export interface FigmaPayload {
   mark: typeof FIGMA_MARK;

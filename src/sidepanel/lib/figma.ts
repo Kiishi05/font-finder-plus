@@ -2,7 +2,7 @@
 // where to get it, its closest free stand-in and a preview, plus the page's
 // text styles. Everything is worked out here, on this computer.
 import { googleFontsUrl, adobeFontsUrl } from '../../shared/catalog';
-import { FIGMA_MARK, serializePayload, type FigmaFont, type FigmaPayload, type FigmaPreview, type FigmaStyle } from '../../shared/figma-payload';
+import { FIGMA_MARK, serializePayload, type FigmaFont, type FigmaPayload, type FigmaPreview, type FigmaScreenSize, type FigmaStyle } from '../../shared/figma-payload';
 import { knownFont, summaryFor } from '../../shared/licences';
 import { sendToTab } from '../../shared/messages';
 import { db } from '../../shared/db';
@@ -80,6 +80,21 @@ async function fontFor(f: PageFontUsage, tabId: number): Promise<FigmaFont> {
 }
 
 /** Everything the Figma plugin needs, as the text to paste. */
+/** Each style's size on a phone, a tablet and a desktop, read from the page at those widths. */
+async function addScreenSizes(styles: FigmaStyle[], tabId: number) {
+  if (!styles.length) return;
+  type Sizes = Record<'phone' | 'tablet' | 'desktop', Record<string, FigmaScreenSize | null> | null>;
+  const probes = styles.map((s, i) => ({ id: String(i), sample: s.sample, weight: s.weight }));
+  const r = await sendToTab<{ ok: boolean; sizes?: Sizes }>(tabId, { type: 'ffp:screens', probes }, 20000).catch(() => null);
+  const sz = r?.ok ? r.sizes : null;
+  if (!sz || (!sz.phone && !sz.tablet)) return;
+  styles.forEach((s, i) => {
+    const at = (n: keyof Sizes) => sz[n]?.[String(i)] ?? null;
+    const screens = { phone: at('phone'), tablet: at('tablet'), desktop: at('desktop') };
+    if (screens.phone || screens.tablet) s.screens = screens;
+  });
+}
+
 export async function buildFigmaPayload(scan: PageScan, tabId: number, system?: SystemScan | null): Promise<{ text: string; payload: FigmaPayload }> {
   let sys = system ?? null;
   if (!sys) {
@@ -124,6 +139,7 @@ export async function buildFigmaPayload(scan: PageScan, tabId: number, system?: 
     }));
   // A tidy system: near-duplicates merged, grouped and named like a style guide.
   const styles: FigmaStyle[] = organizeStyles(all);
+  await addScreenSizes(styles, tabId);
   const scale = named.length ? detectScale(named) : null;
   const payload: FigmaPayload = {
     mark: FIGMA_MARK,

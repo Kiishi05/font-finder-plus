@@ -12,6 +12,7 @@ export type ToContent =
   | { type: 'ffp:vary'; key: string; settings: string | null; weight: string | null }
   | { type: 'ffp:swaps' }
   | { type: 'ffp:system' }
+  | { type: 'ffp:screens'; probes: { id: string; sample: string; weight: string }[] }
   | { type: 'ffp:hide-ui'; hidden: boolean }
   | { type: 'ffp:select-area' }
   | { type: 'ffp:image-rect'; src: string }

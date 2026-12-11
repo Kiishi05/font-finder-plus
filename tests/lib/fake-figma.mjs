@@ -27,9 +27,13 @@ export function fakeFigma(available) {
   const variables = [];
   const page = { type: 'PAGE', name: 'Page 1', selection: [], children: [], findAllWithCriteria: () => page.children.filter((c) => c.type === 'TEXT') };
   const store = {};
+  const images = {};
   const handlers = {};
   const figma = {
-    root: { name: 'Northwind type' },
+    root: { name: 'Northwind type', findAllWithCriteria: ({ types }) => page.children.flatMap((c) => (types.includes(c.type) ? [c] : [])).concat(page.children.flatMap((c) => (c.type !== 'TEXT' && c.findAllWithCriteria ? c.findAllWithCriteria({ types }) : []))) },
+    loadAllPagesAsync: async () => { log.allPages = true; },
+    triggerUndo: () => { log.undoTriggered = (log.undoTriggered ?? 0) + 1; },
+    getImageByHash: (h) => (images[h] ? { getBytesAsync: async () => images[h] } : null),
     on: (ev, fn) => { handlers[ev] = fn; },
     commitUndo: () => { log.undo++; },
     currentPage: page,
@@ -81,7 +85,13 @@ export function fakeFigma(available) {
     variables: {
       getLocalVariableCollectionsAsync: async () => [...collections],
       getLocalVariablesAsync: async () => [...variables],
-      createVariableCollection: (name) => { const c = { id: `c${++id}`, name, modes: [{ modeId: 'm1' }] }; collections.push(c); return c; },
+      createVariableCollection: (name) => {
+        const c = { id: `c${++id}`, name, modes: [{ modeId: 'm1', name: 'Mode 1' }] };
+        c.renameMode = (m, n) => { c.modes.find((x) => x.modeId === m).name = n; };
+        c.addMode = (n) => { if (log.oneMode) throw new Error('Limited to 1 modes only'); const m = `m${c.modes.length + 1}`; c.modes.push({ modeId: m, name: n }); return m; };
+        collections.push(c);
+        return c;
+      },
       createVariable: (name, c, type) => {
         if (typeof c !== 'object') throw new Error('createVariable needs the collection');
         const v = { id: `v${++id}`, name, variableCollectionId: c.id, resolvedType: type, scopes: [], values: {}, setValueForMode: (m, val) => { if ((type === 'FLOAT') !== (typeof val === 'number')) throw new Error('wrong value type'); v.values[m] = val; } };
@@ -133,7 +143,16 @@ export function fakeFigma(available) {
     st.letterSpacing = letterSpacing;
     return st;
   };
-  return { figma, ui, log, textStyles, available, textLayer, page, frameOf, handStyle, handlers, store };
+  /** A layer filled with a picture. */
+  const imageLayer = (name, bytes, w, h) => {
+    const hash = `h${++id}`;
+    images[hash] = bytes;
+    const n = node('RECTANGLE', { name, width: w, height: h, fills: [{ type: 'IMAGE', imageHash: hash, visible: true }], absoluteTransform: [[1, 0, 100], [0, 1, 50]], parent: page });
+    page.children.push(n);
+    return n;
+  };
+  page.appendChild = (c) => page.children.push(c);
+  return { figma, ui, log, textStyles, available, textLayer, page, frameOf, handStyle, handlers, store, imageLayer };
 }
 
 export const styles = (family, list) => list.map((style) => ({ family, style }));

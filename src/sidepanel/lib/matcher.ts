@@ -30,9 +30,16 @@ let seq = 0;
 const pending = new Map<number, (r: { ok: boolean; results?: RawResult[]; error?: string }) => void>();
 interface RawResult { family: string; bold: boolean; total: number; perChar: number[]; heights: number; missing: number; onPage: boolean }
 
+/** Where the matcher's worker and letter index come from (the Figma plugin hands in its own). */
+export interface MatcherSource { worker: () => Worker; indexUrl: string; extraIndexUrl: string }
+let source: MatcherSource | null = null;
+export const setMatcherSource = (s: MatcherSource) => (source = s);
+const indexUrl = () => source?.indexUrl ?? chrome.runtime.getURL('data/glyph-index.bin.gz');
+const extraIndexUrl = () => source?.extraIndexUrl ?? chrome.runtime.getURL('data/fontshare-index.bin.gz');
+
 function getWorker() {
   if (worker) return worker;
-  worker = new Worker(new URL('../../workers/match.worker.ts', import.meta.url), { type: 'module' });
+  worker = source ? source.worker() : new Worker(new URL('../../workers/match.worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => {
     const cb = pending.get(e.data.id);
     if (cb) {
@@ -67,8 +74,8 @@ export function matchGlyphs(glyphs: QueryGlyph[], limit = 10, extra: PageFontFil
     getWorker().postMessage({
       id,
       type: 'match',
-      indexUrl: chrome.runtime.getURL('data/glyph-index.bin.gz'),
-      extraIndexUrl: chrome.runtime.getURL('data/fontshare-index.bin.gz'),
+      indexUrl: indexUrl(),
+      extraIndexUrl: extraIndexUrl(),
       families: meta.families,
       weights: meta.weights,
       glyphs: glyphs.map((g) => ({ ci: g.ci, bits: g.bits, aspect: g.aspect, h: g.h, bottom: g.bottom })),
@@ -94,8 +101,8 @@ export function lookalikeScores(src: { file?: ArrayBuffer; prints?: PrintQuery[]
     getWorker().postMessage({
       id,
       type: 'match',
-      indexUrl: chrome.runtime.getURL('data/glyph-index.bin.gz'),
-      extraIndexUrl: chrome.runtime.getURL('data/fontshare-index.bin.gz'),
+      indexUrl: indexUrl(),
+      extraIndexUrl: extraIndexUrl(),
       families: meta.families,
       weights: meta.weights,
       glyphs: src.prints ?? [],

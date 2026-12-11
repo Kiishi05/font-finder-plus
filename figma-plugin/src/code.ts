@@ -6,13 +6,14 @@
 // file's own text styles for the extension to try on a website.
 import type { FigmaFont, FigmaPayload, FigmaStyle } from '../../src/shared/figma-payload';
 import { familyIndex, findFamily, isItalicStyle, pickStyle, slug, textCase, weightOfStyle, type AvailableFont } from './match';
+import { freeAltsFor, licenceOf, type LicKind } from './licence';
 import { guessRoles, letterSpacingEm, lineHeightPx, type FigmaLetterSpacing, type FigmaLineHeight, type WebStyle } from './web';
 
 declare const __html__: string;
 
 type Index = ReturnType<typeof familyIndex>;
 interface Choice { key: string; family: string | null }
-interface Opts { styles: boolean; variables: boolean; specimen: boolean; naming?: 'site' | 'role' }
+interface Opts { styles: boolean; variables: boolean; specimen: boolean; screens?: boolean; naming?: 'site' | 'role' }
 interface Saved { realNames: string[]; weight: string; italic: boolean; site: string; font: string; licence?: string }
 interface Settings { variables: boolean; specimen: boolean; naming: 'site' | 'role' }
 const DEFAULT_SETTINGS: Settings = { variables: true, specimen: true, naming: 'site' };
@@ -171,7 +172,19 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
   // Variables: one collection per site, sizes and line heights bound to the styles.
   let collection: VariableCollection | null = null;
   const vars = new Map<string, Variable>();
-  if (opts.variables) {
+  // Sizes that change with the screen: one mode each for Phone, Tablet and Desktop.
+  type Sk = 'phone' | 'tablet' | 'desktop';
+  const at = (s: FigmaStyle, k: Sk, f: 'size' | 'lineHeight'): number | null => {
+    const sc = s.screens;
+    const order: Sk[] = k === 'phone' ? ['phone', 'tablet', 'desktop'] : k === 'tablet' ? ['tablet', 'desktop'] : ['desktop'];
+    for (const o of order) if (sc?.[o]) return sc[o]![f] ?? (f === 'lineHeight' ? s.lineHeight : s.size);
+    return f === 'size' ? s.size : s.lineHeight;
+  };
+  const differ = p.styles.some((s) => s.screens && (['phone', 'tablet'] as Sk[]).some((k) => Math.abs((at(s, k, 'size') ?? 0) - (at(s, 'desktop', 'size') ?? 0)) >= 0.5));
+  const wantModes = !!opts.screens && differ;
+  let modes: Record<Sk, string> | null = null;
+  let modesNote = '';
+  if (opts.variables || wantModes) {
     progress('Adding variables…');
     try {
       const name = `Typography · ${site}`;
@@ -187,15 +200,33 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         return v;
       };
       const mode = collection.modes[0].modeId;
+      if (wantModes) {
+        // Desktop is the first mode (what frames show by default), then Tablet and Phone.
+        try {
+          const c = collection;
+          const find = (n: string) => c.modes.find((m) => m.name === n)?.modeId;
+          if (!find('Desktop')) c.renameMode(mode, 'Desktop');
+          modes = { desktop: find('Desktop')!, tablet: find('Tablet') ?? c.addMode('Tablet'), phone: find('Phone') ?? c.addMode('Phone') };
+        } catch (err) {
+          modes = null;
+          const why = String((err as Error)?.message ?? err);
+          modesNote = /limit|plan|upgrade|mode/i.test(why) ? "This Figma plan allows one mode per collection, so the styles use the desktop sizes." : `The styles use the desktop sizes. ${why}`;
+        }
+      }
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const everyMode = (v: Variable, val: (k: Sk) => VariableValue) => {
+        if (modes) for (const k of ['desktop', 'tablet', 'phone'] as Sk[]) v.setValueForMode(modes[k], val(k));
+        else v.setValueForMode(mode, val('desktop'));
+      };
       for (const f of p.fonts) {
         const u = used.get(f.key)!;
         const v = getVar(`font/${slug(f.name)}`, 'STRING', ['FONT_FAMILY']);
-        v.setValueForMode(mode, u.family);
+        everyMode(v, () => u.family);
         v.description = u.real ? `${f.name} (installed).` : `${f.name} is not installed. ${u.family} stands in for it.`;
       }
       for (const s of p.styles) {
-        getVar(`size/${keyOf(s)}`, 'FLOAT', ['FONT_SIZE']).setValueForMode(mode, Math.round(s.size * 100) / 100);
-        if (s.lineHeight) getVar(`line-height/${keyOf(s)}`, 'FLOAT', ['LINE_HEIGHT']).setValueForMode(mode, Math.round(s.lineHeight * 100) / 100);
+        everyMode(getVar(`size/${keyOf(s)}`, 'FLOAT', ['FONT_SIZE']), (k) => r2(modes ? at(s, k, 'size')! : s.size));
+        if (s.lineHeight) everyMode(getVar(`line-height/${keyOf(s)}`, 'FLOAT', ['LINE_HEIGHT']), (k) => r2(modes ? at(s, k, 'lineHeight') ?? s.lineHeight! : s.lineHeight!));
       }
     } catch (err) {
       collection = null;
@@ -424,7 +455,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     }
     figma.viewport.scrollAndZoomIntoView([root]);
   }
-  return { styles: made, variables: vars.size, page: page?.name ?? null, missing: p.fonts.filter((f) => !used.get(f.key)!.real).map((f) => f.name) };
+  return { styles: made, variables: vars.size, modes: modes ? 3 : 0, modesNote, page: page?.name ?? null, missing: p.fonts.filter((f) => !used.get(f.key)!.real).map((f) => f.name) };
 }
 
 /** Swap stand-ins for real fonts that have been installed since. */
@@ -536,9 +567,85 @@ function selectedTexts(): TextNode[] {
   return [...new Set(out)];
 }
 
+/** The image fill of a selected layer (the top visible one), or null. */
+function imageOf(n: SceneNode): { node: SceneNode & GeometryMixin & LayoutMixin; hash: string } | null {
+  if (!('fills' in n) || n.fills === figma.mixed) return null;
+  const fills = n.fills as readonly Paint[];
+  for (let i = fills.length - 1; i >= 0; i--) {
+    const f = fills[i];
+    if (f.type === 'IMAGE' && f.visible !== false && f.imageHash) return { node: n as SceneNode & GeometryMixin & LayoutMixin, hash: f.imageHash };
+  }
+  return null;
+}
+const selectedImage = () => (figma.currentPage.selection.length === 1 ? imageOf(figma.currentPage.selection[0]) : null);
+
 function selectionInfo() {
   const sel = figma.currentPage.selection;
-  return { count: sel.length, name: sel.length === 1 ? sel[0].name : sel.length ? `${sel.length} layers` : '' };
+  const img = selectedImage();
+  return { count: sel.length, name: sel.length === 1 ? sel[0].name : sel.length ? `${sel.length} layers` : '', image: img ? { w: Math.round(img.node.width), h: Math.round(img.node.height) } : null };
+}
+
+// ------------------------------------------------------------- fonts in a picture
+
+interface PicStyle { name: string; family: string; bold: boolean; size: number }
+interface PicLine { text: string; family: string; bold: boolean; size: number; x: number; y: number }
+
+async function fontFor(ix: Index, family: string, bold: boolean): Promise<FontName | null> {
+  const fam = findFamily(ix, [family, 'Inter']);
+  if (!fam) return null;
+  const font = { family: fam.family, style: pickStyle(fam.styles, bold ? 700 : 400, false) ?? 'Regular' };
+  return (await load(font)) ? font : null;
+}
+
+/** Text styles from the fonts found in a picture ("Picture / Heading"). */
+async function pictureStyles(list: PicStyle[]) {
+  const ix = await getIndex(true);
+  const local = await figma.getLocalTextStylesAsync();
+  const names: string[] = [];
+  for (const s of list) {
+    const font = await fontFor(ix, s.family, s.bold);
+    if (!font) continue;
+    const st = local.find((x) => x.name === s.name) ?? figma.createTextStyle();
+    st.name = s.name;
+    st.fontName = font;
+    st.fontSize = Math.max(1, Math.round(s.size));
+    st.lineHeight = { unit: 'AUTO' };
+    st.description = `${font.family} ${font.style}, found in a picture by Font Finder Plus.`;
+    names.push(s.name);
+  }
+  if (names.length) figma.commitUndo();
+  return { styles: names.length, names };
+}
+
+/** The picture's text as real text layers in the matched fonts, in a frame next to the image, laid out like it. */
+async function pictureText(lines: PicLine[], picW: number) {
+  const img = selectedImage();
+  if (!img) throw new Error('Select the image again.');
+  const ix = await getIndex(true);
+  const k = img.node.width / Math.max(1, picW);
+  const frame = figma.createFrame();
+  frame.name = `Text from ${img.node.name}`;
+  frame.resize(Math.max(1, img.node.width), Math.max(1, img.node.height));
+  frame.fills = [];
+  frame.x = img.node.absoluteTransform[0][2] + img.node.width + 40;
+  frame.y = img.node.absoluteTransform[1][2];
+  let made = 0;
+  for (const l of lines) {
+    const font = await fontFor(ix, l.family, l.bold);
+    if (!font) continue;
+    const t = figma.createText();
+    t.fontName = font;
+    t.fontSize = Math.max(1, Math.round(l.size * k));
+    t.characters = l.text;
+    t.x = Math.round(l.x * k);
+    t.y = Math.round(l.y * k);
+    frame.appendChild(t);
+    made++;
+  }
+  figma.currentPage.selection = [frame];
+  figma.viewport.scrollAndZoomIntoView([img.node, frame]);
+  figma.commitUndo();
+  return { layers: made };
 }
 
 /** Fonts this Figma could use instead of a missing one, best first. */
@@ -642,6 +749,107 @@ async function fixSelection(map: Record<string, string>, link: boolean) {
   return { layers: fixed.size, linked, failed: [...failed], map };
 }
 
+// ------------------------------------------------------------- licence check
+
+interface LicFont { family: string; kind: LicKind; note: string; styles: string[]; layers: number; textStyles: number; alts: string[] }
+
+/** Every text layer in the file, on every page. */
+async function allTexts(): Promise<TextNode[]> {
+  if (typeof figma.loadAllPagesAsync === 'function') await figma.loadAllPagesAsync();
+  return figma.root.findAllWithCriteria({ types: ['TEXT'] });
+}
+
+const licStep = (step: number, n = '') => figma.ui.postMessage({ type: 'lic-progress', step, n });
+
+/** The fonts the whole file uses, each with its licence, where it is used and free fonts to swap a paid one for. */
+async function licenceScan(): Promise<{ texts: number; fonts: LicFont[] }> {
+  licStep(0);
+  const texts = await allTexts();
+  const by = new Map<string, { styles: Set<string>; layers: Set<string>; textStyles: Set<string> }>();
+  const entry = (fam: string) => {
+    let e = by.get(fam);
+    if (!e) by.set(fam, (e = { styles: new Set(), layers: new Set(), textStyles: new Set() }));
+    return e;
+  };
+  for (const t of texts) {
+    for (const seg of t.getStyledTextSegments(['fontName'])) {
+      const e = entry(seg.fontName.family);
+      e.styles.add(seg.fontName.style);
+      e.layers.add(t.id);
+    }
+  }
+  for (const st of await figma.getLocalTextStylesAsync()) {
+    const e = entry(st.fontName.family);
+    e.styles.add(st.fontName.style);
+    e.textStyles.add(st.id);
+  }
+  licStep(1, plural(by.size, 'font'));
+  const ix = await getIndex(true);
+  const fonts: LicFont[] = [...by].map(([family, e]) => {
+    const info = licenceOf(family);
+    const alts: string[] = [];
+    if (info.kind === 'paid' || info.kind === 'unknown') {
+      for (const a of [...freeAltsFor(family), 'Inter']) {
+        const hit = findFamily(ix, [a]);
+        if (hit && !alts.includes(hit.family) && squash(hit.family) !== squash(family)) alts.push(hit.family);
+      }
+    }
+    const order = (x: string) => weightOfStyle(x) + (isItalicStyle(x) ? 1 : 0);
+    return { family, kind: info.kind, note: info.note, styles: [...e.styles].sort((a, b) => order(a) - order(b)), layers: e.layers.size, textStyles: e.textStyles.size, alts: alts.slice(0, 4) };
+  });
+  fonts.sort((a, b) => b.layers - a.layers || a.family.localeCompare(b.family));
+  licStep(2);
+  return { texts: texts.length, fonts };
+}
+const plural = (n: number, one: string) => `${n.toLocaleString('en')} ${n === 1 ? one : `${one}s`}`;
+
+/** Swap each paid font for the free one picked, in text styles first, then in text layers. One undo step. */
+async function licenceSwap(map: Record<string, string>) {
+  const ix = await getIndex(true);
+  const target = async (fn: FontName): Promise<FontName | null> => {
+    const fam = findFamily(ix, [map[fn.family]]);
+    if (!fam) return null;
+    const font = { family: fam.family, style: pickStyle(fam.styles, weightOfStyle(fn.style), isItalicStyle(fn.style)) ?? 'Regular' };
+    return (await load(font)) ? font : null;
+  };
+  figma.commitUndo();
+  const failed = new Set<string>();
+  let styles = 0;
+  for (const st of await figma.getLocalTextStylesAsync()) {
+    if (!map[st.fontName.family]) continue;
+    const to = await target(st.fontName);
+    if (!to) { failed.add(st.fontName.family); continue; }
+    st.fontName = to;
+    styles++;
+  }
+  const layers = new Set<string>();
+  for (const t of await allTexts()) {
+    for (const seg of t.getStyledTextSegments(['fontName'])) {
+      if (!map[seg.fontName.family]) continue;
+      const to = await target(seg.fontName);
+      if (!to) { failed.add(seg.fontName.family); continue; }
+      t.setRangeFontName(seg.start, seg.end, to);
+      layers.add(t.id);
+    }
+    // Layers that use a swapped text style changed too.
+  }
+  figma.commitUndo();
+  return { fonts: Object.keys(map).filter((f) => !failed.has(f)).length, styles, layers: layers.size, failed: [...failed], map };
+}
+
+/** Select the layers that use a font (on the first page that has one). */
+async function licenceShow(family: string) {
+  const hits = (await allTexts()).filter((t) => t.getStyledTextSegments(['fontName']).some((s) => s.fontName.family === family));
+  if (!hits.length) return 0;
+  let p: BaseNode | null = hits[0].parent;
+  while (p && p.type !== 'PAGE') p = p.parent;
+  if (p && p.type === 'PAGE' && p !== figma.currentPage) await figma.setCurrentPageAsync(p);
+  const here = hits.filter((t) => { let q: BaseNode | null = t.parent; while (q && q.type !== 'PAGE') q = q.parent; return q === figma.currentPage; });
+  figma.currentPage.selection = here;
+  figma.viewport.scrollAndZoomIntoView(here);
+  return here.length;
+}
+
 async function init() {
   const [summary, settings, recent] = await Promise.all([standInSummary(), getSettings(), getRecent()]);
   const last = (await figma.clientStorage.getAsync('ffp-last-payload').catch(() => null)) as FigmaPayload | null;
@@ -687,6 +895,31 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
       figma.ui.postMessage({ type: 'fix-scanned', result: await scanSelection() });
     } else if (msg.type === 'fix-apply') {
       figma.ui.postMessage({ type: 'fixed', result: await fixSelection(msg.map as Record<string, string>, !!msg.link) });
+    } else if (msg.type === 'pic-bytes') {
+      const img = selectedImage();
+      if (!img) throw new Error('Select an image layer.');
+      const image = figma.getImageByHash(img.hash);
+      if (!image) throw new Error('This image could not be opened.');
+      figma.ui.postMessage({ type: 'pic-bytes', bytes: await image.getBytesAsync(), name: img.node.name, w: Math.round(img.node.width), h: Math.round(img.node.height) });
+    } else if (msg.type === 'pic-styles') {
+      figma.ui.postMessage({ type: 'pic-styled', result: await pictureStyles(msg.styles as PicStyle[]) });
+    } else if (msg.type === 'pic-text') {
+      const r = await pictureText(msg.lines as PicLine[], Number(msg.width));
+      figma.notify(`Font Finder Plus: ${r.layers} text layers made from the picture.`);
+      figma.ui.postMessage({ type: 'pic-texted', result: r });
+    } else if (msg.type === 'pic-show-styles') {
+      figma.notify('The styles are in the Text styles list (Picture).');
+    } else if (msg.type === 'lic-scan') {
+      figma.ui.postMessage({ type: 'lic-scanned', result: await licenceScan() });
+    } else if (msg.type === 'lic-swap') {
+      figma.ui.postMessage({ type: 'lic-swapped', result: await licenceSwap(msg.map as Record<string, string>) });
+    } else if (msg.type === 'lic-undo') {
+      const can = typeof figma.triggerUndo === 'function';
+      if (can) figma.triggerUndo();
+      figma.ui.postMessage({ type: 'lic-undone', ok: can });
+    } else if (msg.type === 'lic-show') {
+      const n = await licenceShow(String(msg.family));
+      if (!n) figma.notify('No layers use that font any more.');
     } else if (msg.type === 'open') figma.openExternal(String(msg.url));
     else if (msg.type === 'close') figma.closePlugin();
   } catch (err) {
