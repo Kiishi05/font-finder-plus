@@ -59,7 +59,9 @@ oenv.log.oneMode = true;
 await startPlugin(oenv, code);
 const one = (await run(oenv, { type: 'build', payload: sp, choices: [], opts: { styles: true, variables: true, specimen: false, screens: true } })).find((m) => m.type === 'built');
 check('a plan with one mode still builds, and says why modes were skipped', one?.result.modes === 0 && /one mode/.test(one.result.modesNote) && oenv.log.styles.length === sp.styles.length, one?.result.modesNote);
-const flat = (await run(fakeFigma([...base]).figma ? senv : senv, { type: 'build', payload, choices: [], opts: { styles: true, variables: true, specimen: false, screens: true } })).find((m) => m.type === 'built');
+const plain = JSON.parse(JSON.stringify(payload));
+plain.styles.forEach((s) => delete s.screens);
+const flat = (await run(senv, { type: 'build', payload: plain, choices: [], opts: { styles: true, variables: true, specimen: false, screens: true } })).find((m) => m.type === 'built');
 check('without screen sizes nothing changes', flat?.result.modes === 0 && !flat.result.modesNote);
 
 // ------------------------------------------------------------- fonts in a picture (sandbox)

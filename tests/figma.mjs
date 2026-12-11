@@ -22,6 +22,8 @@ const payloadText = fs.readFileSync(path.join(root, 'tests/output/figma-payload.
 const payload = JSON.parse(payloadText.slice(payloadText.indexOf('\n') + 1));
 const code = fs.readFileSync(path.join(root, 'figma-plugin/dist/code.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'figma-plugin/dist/ui.html'), 'utf8');
+// The plugin's own source (the built window also bundles shared reading code with dashes in its patterns).
+const uiOwn = ['ui.ts', 'ui.html', 'code.ts', 'web.ts', 'licence.ts', 'picture.ts'].map((f) => fs.readFileSync(path.join(root, 'figma-plugin/src', f), 'utf8')).join('\n');
 
 const env = fakeFigma([...base]);
 const ctx = vm.createContext({ figma: env.figma, __html__: '<html></html>', console, setTimeout, clearTimeout, Promise, JSON, Math, Map, Set, Array, Object, String, Number, Error, RegExp, Uint8Array });
@@ -74,7 +76,7 @@ check('specimen says which fonts are not installed', allText.some((t) => /Not in
 check('Google fonts also carry look-alikes, for when Figma lacks them', payload.fonts.filter((f) => f.catalogFamily).every((f) => f.standIn && f.standIn.family !== f.catalogFamily));
 check('a code font Figma lacks falls back to a code font, not Inter', allText.some((t) => /Free on Google Fonts, not installed in this Figma yet\. Shown with Geist Mono/.test(t)), allText.filter((t) => /Shown with/.test(t)).join(' | ').slice(0, 300));
 check('specimen links to where to get each font', env.log.links >= 1);
-check('no em dashes in plugin copy', !/—/.test(allText.join(' ')) && !/—/.test(html));
+check('no em dashes in plugin copy', !/—/.test(allText.join(' ')) && !/—/.test(uiOwn));
 
 // The user installs the real font, then clicks Check again.
 env.available.push(...styles(missingFont?.cssFamily ?? 'none', ['Roman', 'Bold', 'Italic']));
@@ -391,7 +393,7 @@ const rules = await page.evaluate(() => {
   return { noPulse: !/@keyframes\s+pulse/i.test(html) };
 });
 check('no pulsing animations', rules.noPulse);
-check('no em dashes in plugin copy', !/—/.test(html));
+check('no em dashes in plugin copy', !/—/.test(uiOwn));
 check('window has no script errors', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(`Screenshots: ${shots.length} in tests/output/figma-ui-*.png`);
