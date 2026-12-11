@@ -50,6 +50,10 @@ import { usePageScan, type TabState } from '../lib/hooks';
 export interface IdentifyRequest {
   srcUrl?: string;
   rect?: { x: number; y: number; w: number; h: number; dpr: number };
+  /** The area already taken as a PNG data URL (Select an area from the dock or the Page tab). */
+  shot?: string;
+  /** Fonts of the real text inside the area. */
+  inside?: Exact | null;
   tabId: number;
   pageUrl: string;
   /** Alt text and the post around the picture (from the hover card). */
@@ -110,16 +114,20 @@ async function canvasFromBlob(blob: Blob): Promise<HTMLCanvasElement> {
 async function captureRect(tabId: number, r: { x: number; y: number; w: number; h: number; dpr: number }): Promise<HTMLCanvasElement> {
   const tab = await chrome.tabs.get(tabId);
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
-  await sendToTab(tabId, { type: 'ffp:hide-ui', hidden: false });
-  const full = await canvasFromBlob(await (await fetch(dataUrl)).blob());
-  const img = await createImageBitmap(await (await fetch(dataUrl)).blob());
-  const k = full.width / img.width;
+  sendToTab(tabId, { type: 'ffp:hide-ui', hidden: false });
+  const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const sx = r.x * r.dpr, sy = r.y * r.dpr, sw = r.w * r.dpr, sh = r.h * r.dpr;
+  const k = Math.min(1, MAX_SIDE / Math.max(sw, sh));
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(r.w * r.dpr * k));
-  c.height = Math.max(1, Math.round(r.h * r.dpr * k));
-  c.getContext('2d')!.drawImage(full, r.x * r.dpr * k, r.y * r.dpr * k, c.width, c.height, 0, 0, c.width, c.height);
+  c.width = Math.max(1, Math.round(sw * k));
+  c.height = Math.max(1, Math.round(sh * k));
+  c.getContext('2d')!.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  bmp.close();
   return c;
 }
+
+/** An area already taken (a PNG data URL). */
+const canvasFromShot = async (shot: string) => canvasFromBlob(await (await fetch(shot)).blob());
 
 const hostOf = (url?: string) => {
   try {
@@ -241,10 +249,12 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       setBusy('loading');
       try {
         let canvas: HTMLCanvasElement | null = null;
-        if (pending.rect) {
-          // "Identify this picture" from the hover card: take that area of the screen.
+        if (pending.shot) {
+          canvas = await canvasFromShot(pending.shot);
+        } else if (pending.rect) {
+          // "Identify this picture" from the hover card: take that area of the screen
+          // (the page answers once it has repainted without the dock).
           await sendToTab(pending.tabId, { type: 'ffp:hide-ui', hidden: true });
-          await new Promise((r) => setTimeout(r, 120));
           canvas = await captureRect(pending.tabId, pending.rect);
         }
         if (!canvas && pending.srcUrl) {
@@ -264,6 +274,10 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
         let context = pending.context;
         if (!context?.length && pending.srcUrl) context = (await sendToTab<{ context?: string[] }>(pending.tabId, { type: 'ffp:picture-context', src: pending.srcUrl }))?.context;
         await load(canvas, pending.rect ? 'page' : 'image', pending.pageUrl, context ?? []);
+        if (pending.inside?.fonts.length) {
+          setExact(pending.inside);
+          setShowEditor(pending.inside.pictures > 0);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'The image could not be read.');
       } finally {
@@ -286,18 +300,15 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
     if (tab.tabId == null) return;
     setError(null);
     setOpenFail(null);
-    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null; inside: Exact | null }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
+    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null; inside: Exact | null; shot?: string }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
     if (!r) {
       setError('The page did not answer. Click the Font Finder Plus icon on the page first.');
       return;
     }
-    if (!r.rect) {
-      sendToTab(tab.tabId, { type: 'ffp:hide-ui', hidden: false });
-      return;
-    }
+    if (!r.rect) return;
     setBusy('loading');
     try {
-      const canvas = await captureRect(tab.tabId, r.rect);
+      const canvas = r.shot ? await canvasFromShot(r.shot) : await captureRect(tab.tabId, r.rect);
       // Same tick as load, so the area is never read as a picture when it is only real text.
       load(canvas, 'page', tab.ping?.url);
       // Real text in the area: its fonts are read exactly from the page, no guessing.

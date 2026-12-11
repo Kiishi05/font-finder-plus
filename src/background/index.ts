@@ -245,6 +245,23 @@ async function pictureHasText(windowId: number, r: { x: number; y: number; w: nu
   return hasText(ctx.getImageData(0, 0, sw, sh));
 }
 
+/** Screenshot the visible tab and cut out one area (CSS pixels), at once, as a PNG data URL. */
+async function captureArea(windowId: number, r: { x: number; y: number; w: number; h: number }, vw: number): Promise<string> {
+  const full = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+  const bmp = await createImageBitmap(await (await fetch(full)).blob());
+  const k = vw > 0 ? bmp.width / vw : 1;
+  const sx = Math.max(0, Math.round(r.x * k)), sy = Math.max(0, Math.round(r.y * k));
+  const w = Math.max(1, Math.min(bmp.width - sx, Math.round(r.w * k))), h = Math.max(1, Math.min(bmp.height - sy, Math.round(r.h * k)));
+  const c = new OffscreenCanvas(w, h);
+  c.getContext('2d')!.drawImage(bmp, sx, sy, w, h, 0, 0, w, h);
+  bmp.close();
+  const blob = await c.convertToBlob({ type: 'image/png' });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(bin)}`;
+}
+
 chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg'; url: string; as: 'text' | 'base64' } | { type: 'ffp:picture-text'; rect: { x: number; y: number; w: number; h: number; dpr: number } }, sender, reply) => {
   switch (msg.type) {
     case 'ffp:open-panel': {
@@ -256,6 +273,16 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       reply({ ok: true });
       return false;
     }
+    case 'ffp:capture-area': {
+      const windowId = sender.tab?.windowId;
+      if (windowId == null) return void reply({ ok: false });
+      captureArea(windowId, msg.rect, msg.vw).then((shot) => reply({ ok: true, shot }), () => reply({ ok: false }));
+      return true;
+    }
+    case 'ffp:area-picked':
+      // The dock's Select an area: the Image tab picks this up and reads it.
+      chrome.storage.session.set({ 'identify:pending': { ...msg.pending, tabId: sender.tab?.id ?? -1, context: [], at: Date.now() } }).then(() => reply({ ok: true }));
+      return true;
     case 'ffp:close-panel-request':
       if (sender.tab?.windowId != null) keepDock.set(sender.tab.windowId, Date.now());
       chrome.runtime.sendMessage({ type: 'ffp:close-panel' }, () => void chrome.runtime.lastError);

@@ -86,6 +86,12 @@ export function hideUi(hidden: boolean) {
   if (host) host.style.visibility = hidden ? 'hidden' : '';
 }
 
+let onArea: (() => void) | null = null;
+/** What the dock's Select an area does (set by the content script). */
+export function setAreaHandler(fn: () => void) {
+  onArea = fn;
+}
+
 export function setStateListener(fn: (on: boolean) => void) {
   onStateChange = fn;
 }
@@ -288,7 +294,10 @@ function ensureUi() {
         setPaused(!paused, true);
         break;
       case 'area':
-        openPanel({ view: 'image', select: true });
+        // Start the drag at once; the panel opens on the Image tab and reads the area when it's picked.
+        openPanel({ view: 'image' });
+        if (onArea) onArea();
+        else openPanel({ view: 'image', select: true });
         break;
       case 'fonts':
         openPanel({ view: 'page' });
@@ -1007,8 +1016,9 @@ function onKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.altKey || editable(e.composedPath()[0] ?? e.target)) return;
   const cardShown = !!current && !$<HTMLElement>('.card').hidden;
   if (e.key === 'Escape') {
-    // Chrome leaves full screen with Esc: never turn off then.
-    if (document.fullscreenElement) return;
+    // Chrome leaves full screen with Esc: never turn off then. While selecting an
+    // area, Esc only cancels the selection.
+    if (document.fullscreenElement || document.getElementById('ffp-select')) return;
     if (pinned) setPinned(false);
     else {
       userOff();

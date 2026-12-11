@@ -181,17 +181,14 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   // No text with a font: offer to read the letters from a picture of the area instead.
   const selectArea = async () => {
     if (tab.tabId == null) return;
-    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
+    const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null; shot?: string; inside?: unknown }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
     if (!r) {
       toast('No answer. Reload the page');
       return;
     }
-    if (!r.rect) {
-      sendToTab(tab.tabId, { type: 'ffp:hide-ui', hidden: false });
-      return;
-    }
-    // The Image tab picks this up and reads the area (the same path as Identify this picture).
-    await chrome.storage.session.set({ 'identify:pending': { rect: r.rect, tabId: tab.tabId, pageUrl: tab.ping?.url ?? '', context: [], at: Date.now() } });
+    if (!r.rect) return;
+    // The Image tab picks this up and reads the area (already taken when the drag ended).
+    await chrome.storage.session.set({ 'identify:pending': { rect: r.rect, shot: r.shot, inside: r.inside, tabId: tab.tabId, pageUrl: tab.ping?.url ?? '', context: [], at: Date.now() } });
   };
 
   const keysList = (

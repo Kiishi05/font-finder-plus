@@ -4,9 +4,10 @@ import { FINE_CHARS } from '../shared/finematch';
 import type { FetchFontReply, PingReply, ScanReply, ToContent } from '../shared/messages';
 import { arrayBufferToBase64 } from '../shared/messages';
 import { clearRenderCache } from './detect';
-import { dockShowing, hideUi, refreshCard, highlightElements, highlightKey, isInspecting, isPaused, pause, setPanelOpen, setStateListener, start, stop } from './inspector';
-import { fontsInRect, scanPage, watchNewFonts } from './scan';
-import { afterPaint, imageRect, selectArea } from './select';
+import { dockShowing, hideUi, setAreaHandler, refreshCard, highlightElements, highlightKey, isInspecting, isPaused, pause, setPanelOpen, setStateListener, start, stop } from './inspector';
+import { scanPage, watchNewFonts } from './scan';
+import { afterPaint, imageRect } from './select';
+import { pickArea, pickAreaForPanel } from './area';
 import { contextForSrc } from './context';
 
 /** Chrome's PDF viewer: the page is only a frame around the PDF, which extensions cannot read. */
@@ -31,6 +32,7 @@ const MAX_FONT_BYTES = 4 * 1024 * 1024;
 if (!window.__ffpLoaded) {
   window.__ffpLoaded = true;
 
+  setAreaHandler(() => void pickAreaForPanel());
   setStateListener((on) => {
     chrome.runtime.sendMessage({ type: 'ffp:inspector-state', on, url: location.href }, () => void chrome.runtime.lastError);
   });
@@ -154,10 +156,7 @@ if (!window.__ffpLoaded) {
         return true;
       }
       case 'ffp:select-area':
-        hideUi(true);
-        selectArea().then((r) => {
-          reply({ ok: true, rect: r, inside: r ? fontsInRect(r) : null });
-        });
+        pickArea().then((a) => reply({ ok: true, rect: a?.rect ?? null, inside: a?.inside ?? null, shot: a?.shot }));
         return true;
       case 'ffp:image-rect': {
         const r = imageRect(msg.src);
@@ -170,6 +169,11 @@ if (!window.__ffpLoaded) {
         return false;
       case 'ffp:hide-ui':
         hideUi(msg.hidden);
+        // Hiding: answer once the page has repainted without the dock, so a screenshot can follow at once.
+        if (msg.hidden) {
+          afterPaint(() => reply({ ok: true }));
+          return true;
+        }
         reply({ ok: true });
         return false;
       case 'ffp:system':

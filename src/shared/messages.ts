@@ -102,6 +102,8 @@ export type ToExtension =
   | { type: 'ffp:inject'; tabId: number; startInspecting: boolean; auto?: boolean }
   | { type: 'ffp:identify-rect'; rect: { x: number; y: number; w: number; h: number; dpr: number }; pageUrl: string; context?: string[] }
   /** From the dock on the page: open the side panel, optionally at a tab or a font. */
+  | { type: 'ffp:capture-area'; rect: { x: number; y: number; w: number; h: number; dpr: number }; vw: number }
+  | { type: 'ffp:area-picked'; pending: { rect: { x: number; y: number; w: number; h: number; dpr: number }; shot?: string; inside?: unknown; pageUrl: string } }
   | { type: 'ffp:open-panel'; view?: 'page' | 'system' | 'image' | 'detail'; select?: boolean; family?: string }
   | { type: 'ffp:close-panel-request' }
   /** From the page: you turned Font Finder Plus off there (dock X or Esc). */

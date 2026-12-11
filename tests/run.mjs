@@ -842,10 +842,19 @@ try {
   const hb = await page.locator('h1').boundingBox();
   await page.mouse.move(hb.x - 4, hb.y - 4);
   await page.mouse.down();
-  await page.mouse.move(hb.x + hb.width * 0.6, hb.y + hb.height * 0.5, { steps: 5 });
+  // Dragging draws at most once a frame: time 30 moves.
+  const dragT0 = Date.now();
+  await page.mouse.move(hb.x + hb.width * 0.6, hb.y + hb.height * 0.5, { steps: 30 });
+  const dragMs = Date.now() - dragT0;
+  const frameCost = await page.evaluate(() => { const c = document.getElementById('ffp-select'); if (!c) return -1; const t = performance.now(); for (let i = 0; i < 20; i++) c.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 + i, clientY: 100 + i, bubbles: true })); return performance.now() - t; });
+  check('dragging a selection stays light (20 moves under 10ms of work)', frameCost >= 0 && frameCost < 10, `${frameCost.toFixed(2)}ms, 30 real moves in ${dragMs}ms`);
+  await page.mouse.move(hb.x + hb.width * 0.6, hb.y + hb.height * 0.5);
+  const upT0 = Date.now();
   await page.mouse.up();
   // Keep the page in front: the screenshot is of the visible tab (in real use the side panel sits beside it).
   await panel.waitForSelector('.ipic canvas', { timeout: 10000 }).catch(() => {});
+  const openMs = Date.now() - upT0;
+  check('the selected area opens in under 1.5 seconds', openMs < 1500, `${openMs}ms`);
   await panel.bringToFront();
   await panel.waitForSelector('.iexact', { timeout: 10000 }).catch(() => {});
   const exactText = await panel.locator('body').innerText();
