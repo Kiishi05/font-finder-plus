@@ -1,4 +1,5 @@
 import { screenSizes } from './screens';
+import { cssFamily } from '../shared/cssfamily';
 import { LOOKALIKE_CHARS, finePrintsFromCanvas, printsFromCanvas, scaledPrintsFromCanvas } from '../shared/glyphprint';
 import { FINE_CHARS } from '../shared/finematch';
 import type { FetchFontReply, PingReply, ScanReply, ToContent } from '../shared/messages';
@@ -95,7 +96,7 @@ if (!window.__ffpLoaded) {
         return false;
       case 'ffp:measure': {
         // Measure the font the way this page draws it (works even when its file cannot be downloaded).
-        const fam = `"${msg.family.replace(/"/g, '')}"`;
+        const fam = cssFamily(msg.family);
         document.fonts
           .load(`${msg.style} ${msg.weight} 40px ${fam}`, SHAPE_TEXT)
           .catch(() => undefined)
@@ -105,7 +106,7 @@ if (!window.__ffpLoaded) {
       }
       case 'ffp:prints': {
         // Letter prints of a font as this page draws it, for finding look-alikes.
-        const fam = `"${msg.family.replace(/"/g, '')}"`;
+        const fam = cssFamily(msg.family);
         document.fonts
           .load(`${msg.style} ${msg.weight} 40px ${fam}`, LOOKALIKE_CHARS)
           .catch(() => undefined)
@@ -115,7 +116,7 @@ if (!window.__ffpLoaded) {
       }
       case 'ffp:fine-prints': {
         // Sharper letter prints of a font as this page draws it (second look at look-alikes).
-        const fam = `"${msg.family.replace(/"/g, '')}"`;
+        const fam = cssFamily(msg.family);
         document.fonts
           .load(`${msg.style} ${msg.weight} 40px ${fam}`, FINE_CHARS)
           .catch(() => undefined)
@@ -133,7 +134,7 @@ if (!window.__ffpLoaded) {
       }
       case 'ffp:specimen': {
         // A line of text drawn in the font the way this page draws it (preview for Figma).
-        const fam = `"${msg.family.replace(/"/g, '')}"`;
+        const fam = cssFamily(msg.family);
         document.fonts
           .load(`${msg.style} ${msg.weight} 48px ${fam}`, msg.text)
           .catch(() => undefined)

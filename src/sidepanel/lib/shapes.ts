@@ -1,3 +1,4 @@
+import { canDraw, cssFamily } from '../../shared/cssfamily';
 import { shapeOf } from '../../shared/similar';
 import { shapeFromCanvas, type Shape } from '../../shared/shape';
 import { sendToTab } from '../../shared/messages';
@@ -49,8 +50,8 @@ export async function shapeFor(opts: { catalogFamily: string | null; files: Face
     const s = await measureOnPage(tabId, opts.family);
     if (s) return { shape: s, from: 'page', notRegular: false };
   }
-  if (opts.kind !== 'web') {
-    const s = shapeFromCanvas(`"${opts.family.replace(/"/g, '')}", "FFP NotDef"`);
+  if (opts.kind !== 'web' && canDraw(opts.family)) {
+    const s = shapeFromCanvas(`${cssFamily(opts.family)}, "FFP NotDef"`);
     if (s) return { shape: s, from: 'rendered', notRegular: false };
   }
   return null;

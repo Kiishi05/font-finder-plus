@@ -20,6 +20,8 @@ import { shapeFromCanvas } from '../../shared/shape';
 import { facesForCoverage } from './coverage';
 import { getFontBytes } from './fonts';
 import { googleFamily } from '../../shared/catalog';
+import { canDraw, cssFamily } from '../../shared/cssfamily';
+import { sameKind } from '../../shared/kind';
 import { fontshareFamily } from '../../shared/freecatalog';
 
 const cache = new Map<string, Promise<Map<string, number> | null>>();
@@ -30,8 +32,10 @@ async function printsFor(src: { tabId: number | null; family: string; weight: st
     const r = await sendToTab<{ ok: boolean; prints?: PrintQuery[] }>(src.tabId, { type: 'ffp:prints', family: src.family, weight: src.weight, style: src.style }, 8000);
     return r?.ok && r.prints && r.prints.length >= 10 ? r.prints : null;
   }
-  const fam = `"${src.family.replace(/"/g, '')}", "FFP NotDef"`;
-  await document.fonts.load(`${src.style} ${src.weight} 40px "${src.family.replace(/"/g, '')}"`).catch(() => undefined);
+  const fam = `${cssFamily(src.family)}, "FFP NotDef"`;
+  await document.fonts.load(`${src.style} ${src.weight} 40px ${cssFamily(src.family)}`).catch(() => undefined);
+  // Not on this computer: drawing it would only give empty boxes, which match nothing real.
+  if (!canDraw(src.family)) return null;
   const prints = printsFromCanvas(fam, src.weight, src.style);
   return prints.length >= 10 ? prints : null;
 }
@@ -117,8 +121,6 @@ export function systemStandIns(...names: (string | null | undefined)[]): Match[]
 }
 
 export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise<LookalikeResult | null> {
-  const fixed = systemStandIns(i.family, i.catalogFamily);
-  if (fixed && !i.catalogFamily) return Promise.resolve({ matches: fixed, letters: false, x: null });
   const key = `${i.onPage ? tabId : 'saved'}|${i.fontId}|${i.weight}|${i.style}|${i.catalogFamily ?? ''}`;
   let p = results.get(key);
   if (!p) {
@@ -146,18 +148,25 @@ export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise
         notRegular = r?.notRegular ?? false;
       }
       if (!letters && i.kind !== 'web') letters = await letterScores({ tabId, family: i.family, weight: i.weight, style: i.style, onPage: false });
-      if (!shape) return null;
-      const wide = blendMatches(shape, letters, { exclude: i.catalogFamily ?? undefined, classification, limit: 400, ignoreWeight: notRegular });
+      if (!shape) {
+        // Nothing could be measured. Only a font built into computers gets its well-known free equivalent then.
+        const fixed = i.catalogFamily ? null : systemStandIns(i.family);
+        return fixed ? { matches: fixed, letters: false, x: null } : null;
+      }
+      const all = blendMatches(shape, letters, { exclude: i.catalogFamily ?? undefined, classification, limit: 400, ignoreWeight: notRegular });
+      // Same kind of font first (mono with mono, serif with serif), before the closer look.
+      const kind = sameKind(all, classification, shape);
+      const wide = kind.length >= 5 ? kind : all;
       const coarse = wide.slice(0, FINE_SHORTLIST + 5);
       if (!letters) {
         // Proportions alone can pair fonts with different letter shapes (rounded with sharp): never call these close.
         const named = isRoundedFamily(i.family);
         const list = named ? [...wide].sort((a, b) => Number(isRoundedFamily(b.family)) - Number(isRoundedFamily(a.family))) : coarse;
-        return { matches: list.slice(0, 10).map((m) => ({ ...m, score: Math.min(m.score, CLOSE_MATCH - 6) })), letters: false, x: shape.x ?? null };
+        return { matches: sameKind(list, classification, shape).slice(0, 10).map((m) => ({ ...m, score: Math.min(m.score, CLOSE_MATCH - 6) })), letters: false, x: shape.x ?? null };
       }
       // A sharper second look at the best candidates.
       const drawHere = (css: string): Sharp => ({ fine: finePrintsFromCanvas(css, i.weight, i.style), scaled: scaledPrintsFromCanvas(css, i.weight, i.style) });
-      const query = pageDraws && !local ? await pageFinePrints(tabId!, i) : local ? drawHere(`"${local}"`) : i.kind !== 'web' ? drawHere(`"${i.family.replace(/"/g, '')}", "FFP NotDef"`) : null;
+      const query = pageDraws && !local ? await pageFinePrints(tabId!, i) : local ? drawHere(`"${local}"`) : i.kind !== 'web' && canDraw(i.family) ? drawHere(`${cssFamily(i.family)}, "FFP NotDef"`) : null;
       // Rounded stroke ends (Nunito, Arial Rounded) are the first thing people see: a rounded font
       // gets rounded look-alikes, even when sharper fonts share its proportions.
       const qCorner = query?.fine.H?.corner ?? null;
@@ -165,7 +174,9 @@ export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise
       const fine = query ? await fineScores(query, shortlist.map((m) => m.family), i.weight) : null;
       let matches = fine && fine.scores.size ? rerankFine(pool, fine.scores) : pool;
       if (fine) matches = roundedRerank(matches, qCorner, fine.corners, i.family);
-      matches = matches.filter((m) => !NOT_TEXT_FONT.test(m.family)).slice(0, 10);
+      const clean = matches.filter((m) => !NOT_TEXT_FONT.test(m.family));
+      const kept = sameKind(clean, classification, shape);
+      matches = (kept.length ? kept : clean).slice(0, 10);
       return { matches, letters: true, x: shape.x ?? null };
     })().catch(() => null);
     results.set(key, p);

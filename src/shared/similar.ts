@@ -6,6 +6,7 @@ import fsShapesJson from './data/fontshare-shapes.json';
 import { fontshareFamily } from './freecatalog';
 import { googleFamily } from './catalog';
 import { unpackShape, type Shape } from './shape';
+import { measuredMono } from './kind';
 import type { Classification } from './types';
 
 const raw = (shapesJson as unknown as { families: Record<string, (number | null)[]> }).families;
@@ -33,6 +34,11 @@ const val = (s: Shape, k: Feat): number | null => {
   return k === 'contrast' ? Math.log(Math.max(0.2, v)) : v;
 };
 
+/** Some catalogue entries call a mono font sans (Cascadia Mono, Noto Sans Mono): every letter the same width says mono. */
+function realKind(c: Classification, shape: Shape): Classification {
+  return (c === 'sans' || c === 'script') && measuredMono(shape) ? 'mono' : c;
+}
+
 interface Entry { family: string; shape: Shape; c: Classification; p: number; source?: 'google' | 'fontshare' }
 let entries: Entry[] | null = null;
 const stats = {} as Record<string, { mean: number; sd: number }>;
@@ -49,7 +55,8 @@ function load(): Entry[] {
     // Little-used families made first for another alphabet often borrow their Latin
     // letters; widely used ones (Poppins, Hind, Heebo) stay.
     if ((gf.ps && (gf.p ?? 9999) > 300) || /\b(Symbols|Math|Emoji|Music)\b/.test(family)) continue;
-    const e: Entry = { family, shape: unpackShape(arr), c: gf.c, p: gf.p ?? 9999 };
+    const shape = unpackShape(arr);
+    const e: Entry = { family, shape, c: realKind(gf.c, shape), p: gf.p ?? 9999 };
     // Script versions of a family ("Noto Sans Tamil") share its Latin letters. Keep the best known one.
     const sig = arr.join(',');
     const prev = seen.get(sig);
@@ -59,7 +66,8 @@ function load(): Entry[] {
   for (const [family, arr] of Object.entries(fsRaw)) {
     const ff = fontshareFamily(family);
     if (!ff) continue;
-    seen.set(`fontshare:${family}`, { family, shape: unpackShape(arr), c: ff.c, p: 600, source: 'fontshare' });
+    const shape = unpackShape(arr);
+    seen.set(`fontshare:${family}`, { family, shape, c: realKind(ff.c, shape), p: 600, source: 'fontshare' });
   }
   entries = [...seen.values()];
   for (const k of FEATS) {

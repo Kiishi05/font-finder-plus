@@ -1236,6 +1236,28 @@ try {
   const old = nt.serializePayload({ version: 1, site: { host: 'x', url: 'x', title: 'x' }, scannedAt: '', fonts: [{ key: 'sf', name: 'San Francisco', standIn: { family: 'Libre Barcode 39', score: 18, reason: '' }, alternatives: [{ family: 'Inter', score: 15 }, { family: 'Libre Barcode 128', score: 12 }] }], styles: [], scale: null });
   const clean = nt.parsePayload(old)?.fonts[0];
   check('a pasted copy never stands in with a barcode font', clean?.standIn?.family === 'Inter' && clean.alternatives.length === 0, JSON.stringify(clean && [clean.standIn, clean.alternatives]));
+  const tmp7 = path.join(root, 'node_modules/.cache/ffp-kind.mjs');
+  await build({ stdin: { contents: "export { similarTo } from './src/shared/similar.ts'; export { sameKind, measuredMono } from './src/shared/kind.ts'; export { cssFamily } from './src/shared/cssfamily.ts'; export { unpackShape } from './src/shared/shape.ts'; export { googleFamily } from './src/shared/catalog.ts'; import s from './src/shared/data/gf-shapes.json'; export const fams = s.families;", resolveDir: root, loader: 'ts' }, outfile: tmp7, format: 'esm', bundle: true, platform: 'node', logLevel: 'silent', loader: { '.json': 'json' } });
+  const kd = await import(tmp7);
+  const kindBad = []; const kindN = { mono: 0, serif: 0, sans: 0 }; let unkMonoBad = 0; let unkTextBad = 0;
+  for (const [name, arr] of Object.entries(kd.fams)) {
+    const g0 = kd.googleFamily(name); const shape = kd.unpackShape(arr);
+    if (!g0 || !shape || !g0.s.includes('latin') || g0.s.some((x) => /japanese|korean|chinese/.test(x))) continue;
+    const g = { c: (g0.c === 'sans' || g0.c === 'script') && kd.measuredMono(shape) ? 'mono' : g0.c };
+    if (!(g.c in kindN) || kindN[g.c] >= 60) continue;
+    kindN[g.c]++;
+    const wide = kd.similarTo(shape, { exclude: name, classification: g.c, limit: 400 });
+    const top = kd.sameKind(wide, g.c, shape).slice(0, 10);
+    if (!top.length || top.some((m) => m.c !== g.c)) kindBad.push(`${name}(${g.c}): ${top.slice(0, 3).map((m) => `${m.family}/${m.c}`).join(', ')}`);
+    // The same font with no record of what kind it is (a custom web font): its letters decide.
+    const blind = kd.sameKind(kd.similarTo(shape, { exclude: name, limit: 400 }), 'unknown', shape).slice(0, 10);
+    const looksMono = kd.measuredMono(shape);
+    if (g.c === 'mono' && !looksMono && name !== 'Iosevka Charon') unkMonoBad++;
+    if (blind.some((m) => (m.c === 'mono') !== looksMono)) unkTextBad++;
+  }
+  check('stand-ins are always the same kind: mono gets mono, serif gets serif, sans gets sans', kindBad.length === 0 && kindN.mono >= 30 && kindN.serif >= 60 && kindN.sans >= 60, `${JSON.stringify(kindN)} ${kindBad.slice(0, 4).join('; ')}`);
+  check('an unknown custom font is told apart as mono or not from its own letters', unkMonoBad === 0 && unkTextBad === 0, `mono given non-mono: ${unkMonoBad}, text given mono: ${unkTextBad}`);
+  check('San Francisco is drawn as the real system font, never as a missing name (which falls back to Times)', /^system-ui/.test(kd.cssFamily('San Francisco')) && /^system-ui/.test(kd.cssFamily('SF Pro Text')) && /^ui-monospace/.test(kd.cssFamily('SF Mono')) && kd.cssFamily('Inter') === '"Inter"', [kd.cssFamily('San Francisco'), kd.cssFamily('SF Mono')].join(' | '));
   const tmp4 = path.join(root, 'node_modules/.cache/ffp-names.mjs');
   await build({ stdin: { contents: "export * from './src/sidepanel/lib/fontnames.ts'; export * from './src/shared/freecatalog.ts'; export * from './src/shared/licences.ts';", resolveDir: root, loader: 'ts' }, outfile: tmp4, format: 'esm', bundle: true, platform: 'node', logLevel: 'silent', loader: { '.json': 'json' } });
   const nm = await import(tmp4);
