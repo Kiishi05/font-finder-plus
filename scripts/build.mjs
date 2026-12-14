@@ -34,6 +34,7 @@ await build({
     emptyOutDir: false,
     target: 'chrome116',
     sourcemap: false,
+    minify: process.env.FFP_NOMIN ? false : undefined,
     chunkSizeWarningLimit: 2000,
     rollupOptions: { input: path.join(root, 'src/sidepanel/sidepanel.html') },
     watch: watch ? {} : null,

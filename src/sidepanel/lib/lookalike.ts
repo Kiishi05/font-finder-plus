@@ -244,7 +244,10 @@ function googleFinePrints(family: string, weight: string): Promise<Sharp | null>
       const face = new FontFace(name, await (await fetch(url)).arrayBuffer(), { weight: String(want) });
       await face.load();
       document.fonts.add(face);
-      const prints: Sharp = { fine: finePrintsFromCanvas(`"${name}"`, String(want)), scaled: scaledPrintsFromCanvas(`"${name}"`, String(want)) };
+      await breathe();
+      const fine = finePrintsFromCanvas(`"${name}"`, String(want));
+      await breathe();
+      const prints: Sharp = { fine, scaled: scaledPrintsFromCanvas(`"${name}"`, String(want)) };
       document.fonts.delete(face);
       return prints;
     })().catch(() => null);
@@ -263,6 +266,21 @@ async function pageFinePrints(tabId: number, i: LookalikeInput): Promise<Sharp |
   };
 }
 
+/**
+ * Look-alikes are worked out in the side panel while you use it. Give the panel a
+ * turn between each heavy step, so a click or a new picture is never kept waiting.
+ */
+async function breathe(): Promise<void> {
+  await new Promise((r) => setTimeout(r, 0));
+  while (performance.now() < holdUntil) await new Promise((r) => setTimeout(r, Math.max(16, holdUntil - performance.now())));
+}
+
+let holdUntil = 0;
+/** Something you asked for is on its way (a picture you just picked): background matching waits for it. */
+export function holdBackgroundWork(ms = 2500, replace = false): void {
+  holdUntil = replace ? performance.now() + ms : Math.max(holdUntil, performance.now() + ms);
+}
+
 async function fineScores(q: Sharp, families: string[], weight: string): Promise<{ scores: Map<string, number>; corners: Map<string, number> } | null> {
   if (Object.values(q.fine).filter(Boolean).length < 15) return null;
   const scores = new Map<string, number>();
@@ -270,6 +288,7 @@ async function fineScores(q: Sharp, families: string[], weight: string): Promise
   await Promise.all(
     families.map(async (f) => {
       const c = await googleFinePrints(f, weight);
+      await breathe();
       const v = c ? fineAndScaled(fineFontScore(q.fine, c.fine), scaledFontScore(q.scaled, c.scaled)) : null;
       if (v != null) scores.set(f, v);
       if (c?.fine.H?.corner != null) corners.set(f, c.fine.H.corner);

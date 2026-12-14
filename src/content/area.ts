@@ -10,13 +10,25 @@ export interface PickedArea {
   shot?: string;
 }
 
+/** Tell the side panel a selection is on, so it keeps its own work out of the way. */
+function selecting(state: 'on' | 'taken' | 'off') {
+  try {
+    chrome.runtime.sendMessage({ type: 'ffp:area-selecting', state }, () => void chrome.runtime.lastError);
+  } catch {
+    /* the extension was reloaded */
+  }
+}
+
 export async function pickArea(): Promise<PickedArea | null> {
   hideUi(true);
+  selecting('on');
   const rect = await selectArea();
   if (!rect) {
     hideUi(false);
+    selecting('off');
     return null;
   }
+  selecting('taken');
   // The overlay and the dock are gone from the screen: take the picture first, then read the page.
   const res = await new Promise<{ ok?: boolean; shot?: string } | undefined>((done) =>
     chrome.runtime.sendMessage({ type: 'ffp:capture-area', rect, vw: innerWidth }, (r) => {

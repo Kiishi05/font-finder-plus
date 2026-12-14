@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { holdBackgroundWork } from './lib/lookalike';
 import { ArrowUp01Icon, Settings01Icon, SidebarRightIcon } from '../shared/icons';
 import type { PageFontUsage } from '../shared/types';
 import { Icon } from './components/Icon';
@@ -58,6 +59,7 @@ export function App() {
     const take = (v: unknown) => {
       const p = v as (IdentifyRequest & { at: number }) | undefined;
       if (p && Date.now() - p.at < 60000) {
+        holdBackgroundWork();
         pendingAt.current = Date.now();
         setPending(p);
         setView({ name: 'image' });
@@ -68,7 +70,18 @@ export function App() {
       if (area === 'session' && changes['identify:pending']?.newValue) take(changes['identify:pending'].newValue);
     };
     chrome.storage.onChanged.addListener(on);
-    return () => chrome.storage.onChanged.removeListener(on);
+    // While you drag out an area on the page, and until its picture is here, nothing else runs first.
+    const onMsg = (m: { type?: string; state?: string }) => {
+      if (m?.type !== 'ffp:area-selecting') return;
+      if (m.state === 'on') holdBackgroundWork(20000);
+      else if (m.state === 'taken') holdBackgroundWork(3000, true);
+      else holdBackgroundWork(0, true);
+    };
+    chrome.runtime.onMessage.addListener(onMsg);
+    return () => {
+      chrome.storage.onChanged.removeListener(on);
+      chrome.runtime.onMessage.removeListener(onMsg);
+    };
   }, []);
 
   // The dock on the page asks for a view (Every font, Type system, Read an area, a font's details).

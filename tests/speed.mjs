@@ -88,6 +88,8 @@ try {
       if (area === 'session' && c['identify:pending']?.newValue && !self.__pend) self.__pend = { at: Date.now(), v: c['identify:pending'].newValue };
     });
   });
+  let prof = null;
+  if (process.env.PROF) { prof = await panel.context().newCDPSession(panel); await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 500 }); await prof.send('Profiler.start'); }
   const up = await sw.evaluate(() => Date.now());
   await page.mouse.up();
   // 3. The picture is taken the moment you let go and handed to the Image tab.
@@ -103,8 +105,16 @@ try {
   check('the fonts of the real text in the area come with it', /Fraunces/.test(JSON.stringify(pending?.inside ?? null)), JSON.stringify(pending?.inside?.fonts?.map((f) => f.name) ?? null));
 
   // 4. The Image tab opens that picture quickly.
-  await panel.waitForSelector('.ipic canvas', { timeout: 8000 }).catch(() => {});
+  // Poll by asking the page directly: Playwright's own wait polls on animation frames, which a
+  // background panel page in the test browser runs late, so it would time the test, not the panel.
+  for (let i = 0; i < 320; i++) {
+    const t0 = Date.now(); const st = await panel.evaluate(() => [!!document.querySelector('.ipic canvas'), document.querySelector('.tabs [aria-selected=true], [role=tab][aria-selected=true]')?.textContent, document.body.innerText.slice(0, 80).replace(/\s+/g, ' ')]);
+    if (process.env.TRACE) console.log(Date.now() - up, Date.now() - t0, JSON.stringify(st));
+    if (st[0]) break;
+    await new Promise((r) => setTimeout(r, 25));
+  }
   const openMs = (await sw.evaluate(() => Date.now())) - up;
+  if (prof) { const { profile } = await prof.send('Profiler.stop'); (await import("node:fs")).writeFileSync(process.env.PROF, JSON.stringify(profile)); }
   const size = await panel.evaluate(() => { const c = document.querySelector('.ipic canvas'); return c ? [c.width, c.height] : null; });
   check('the Image tab shows the area in under 1.5 seconds of letting go', !!size && openMs < 1500, `${openMs}ms, ${JSON.stringify(size)}`);
   await panel.waitForSelector('.iexact', { timeout: 5000 }).catch(() => {});
