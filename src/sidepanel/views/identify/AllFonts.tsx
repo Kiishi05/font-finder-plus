@@ -70,8 +70,9 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     const described = namesFromContext(lines.map((l) => l.text)).map((n) => ({ ...n, line: lines.findIndex((l) => l.text.includes(n.name)) })).filter((n) => n.line >= 0);
     const found = [...(list ? [...list.values()] : []), ...findFontNames(lines).filter((n) => !list?.has(n.line)), ...described];
     // Only real fonts: a name written in the picture counts when it is in a catalogue we
-    // know. Words that merely look like a name (a heading, a file name) are left out.
-    const inImage = found.filter((n) => n.kind !== 'unknown');
+    // know, or is one of the names in a list of fonts. A lone heading or a file name that
+    // merely looks like a name is left out.
+    const inImage = found.filter((n) => n.kind !== 'unknown' || !!list?.has(n.line));
     const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     // The post's names come first: they are spelled out, while lettering in a picture can be misread.
     const fromPost = postNames.filter((n) => !inImage.some((m) => squash(m.name) === squash(n.name)));
