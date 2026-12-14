@@ -1,5 +1,6 @@
 // What Font Finder Plus copies for its Figma plugin. The extension writes it to
 // the clipboard; the plugin reads it from a paste. Shared by both sides.
+import { NOT_TEXT_FONT } from './nottext';
 import type { LicenseType } from './types';
 
 /** First line of the copied text, so the plugin can tell it apart from other pastes. */
@@ -83,7 +84,15 @@ export function parsePayload(text: string): FigmaPayload | null {
   if (!t.startsWith(FIGMA_MARK)) return null;
   try {
     const p = JSON.parse(t.slice(FIGMA_MARK.length).trim()) as FigmaPayload;
-    return p && p.version === 1 && Array.isArray(p.fonts) && Array.isArray(p.styles) ? p : null;
+    if (!(p && p.version === 1 && Array.isArray(p.fonts) && Array.isArray(p.styles))) return null;
+    // Never stand in with a font that is not for text (a barcode or icon font), even from an older copy.
+    const textual = (family: string | undefined) => !!family && !NOT_TEXT_FONT.test(family);
+    for (const f of p.fonts) {
+      const all = [f.standIn, ...(f.alternatives ?? [])].filter((x): x is { family: string; score: number } => !!x && textual(x.family));
+      f.standIn = f.standIn && textual(f.standIn.family) ? f.standIn : all[0] ? { family: all[0].family, score: all[0].score, reason: '' } : null;
+      f.alternatives = (f.alternatives ?? []).filter((a) => textual(a.family) && a.family !== f.standIn?.family);
+    }
+    return p;
   } catch {
     return null;
   }

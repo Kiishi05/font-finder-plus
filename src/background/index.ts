@@ -47,25 +47,28 @@ async function toggleInspector(tabId: number, forceOn?: boolean) {
   const on = forceOn ?? !state.inspecting;
   if (on) await chrome.storage.session.remove([closedKey(tabId), pausedKey(tabId)]).catch(() => undefined);
   await sendToTab(tabId, { type: 'ffp:inspect', on });
-  const windowId = await chrome.tabs.get(tabId).then((t) => t.windowId, () => null);
-  if (windowId != null) await setOn(windowId, on);
+  await setTabOn(tabId, on);
   return { ok: true, inspecting: on };
 }
 
-// ------------------------------------------------------------------ on as you browse
-// Once you turn Font Finder Plus on in a window, it stays on as you move between
-// tabs and open new pages, until you turn it off (the icon, the dock's X, Esc or
-// closing the side panel). Chrome only lets it start by itself on sites it may
-// read: every site once you allow it, otherwise only the page you clicked it on.
+// ------------------------------------------------------------------ on in its own tab
+// The dock belongs to the tab you turned it on in. It follows you to new pages in
+// that tab and is still there when you come back to it, but it never starts by
+// itself in your other tabs. It stays until you turn it off (the icon, the dock's X,
+// Esc or closing the side panel).
 
-const onKey = (windowId: number) => `on:${windowId}`;
-async function isOn(windowId: number): Promise<boolean> {
-  const st = await chrome.storage.session.get(onKey(windowId)).catch(() => ({}) as Record<string, unknown>);
-  return !!st[onKey(windowId)];
+const tabOnKey = (tabId: number) => `tabon:${tabId}`;
+async function tabOn(tabId: number): Promise<boolean> {
+  const st = await chrome.storage.session.get(tabOnKey(tabId)).catch(() => ({}) as Record<string, unknown>);
+  return !!st[tabOnKey(tabId)];
 }
-async function setOn(windowId: number, on: boolean) {
-  await chrome.storage.session.set({ [onKey(windowId)]: on }).catch(() => undefined);
+async function setTabOn(tabId: number, on: boolean) {
+  if (on) await chrome.storage.session.set({ [tabOnKey(tabId)]: true }).catch(() => undefined);
+  else await chrome.storage.session.remove(tabOnKey(tabId)).catch(() => undefined);
 }
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove([tabOnKey(tabId), `closed:${tabId}`, `paused:${tabId}`, `injectError:${tabId}`, `needsAccess:${tabId}`]).catch(() => undefined);
+});
 
 /** Missing access to a site (normal without "every site"); the side panel offers it. */
 const NO_ACCESS = /must request permission|cannot access contents of url|permission to access/i;
@@ -89,8 +92,8 @@ async function followInto(tabId: number) {
   if (await closedIn(tabId)) return;
   const ping = await sendToTab<PingReply>(tabId, { type: 'ffp:ping' }, 600);
   if (ping) {
-    // Paused by you: leave it paused.
-    if (!ping.inspecting && !(await pausedIn(tabId))) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
+    // Paused by you: leave it paused (the dock still shows). Hidden or off: show it again.
+    if ((!ping.inspecting && !(await pausedIn(tabId))) || ping.showing === false) await sendToTab(tabId, { type: 'ffp:inspect', on: true });
     return;
   }
   try {
@@ -110,18 +113,11 @@ async function followInto(tabId: number) {
   await sendToTab(tabId, { type: 'ffp:inspect', on: true });
 }
 
-// The tab you were on in each window, to turn the dock off there when you switch away.
-const activeTab = new Map<number, number>();
-chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
-  const prev = activeTab.get(windowId);
-  activeTab.set(windowId, tabId);
+// Coming back to a tab: its dock is shown again if it was on there (a page Chrome
+// put to sleep, or a dock left hidden by a screenshot, comes back too).
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   chrome.tabs.get(tabId).then((t) => recordTab(tabId, t.url), () => undefined);
-  if (!(await isOn(windowId))) return;
-  if (prev != null && prev !== tabId) {
-    sendToTab(prev, { type: 'ffp:inspect', on: false }, 500);
-    sendToTab(prev, { type: 'ffp:highlight', key: null }, 500);
-  }
-  followInto(tabId);
+  if (await tabOn(tabId)) followInto(tabId);
 });
 
 // ------------------------------------------------------------------ Fonts I've seen
@@ -172,8 +168,6 @@ chrome.runtime.onConnect.addListener((port) => {
   openPanels.add(windowId);
   // Opening the panel reads the page you are on for Fonts I've seen.
   chrome.tabs.query({ active: true, windowId }).then(([t]) => { if (t?.id != null) recordTab(t.id, t.url); }, () => undefined);
-  // An open side panel means Font Finder Plus is on in this window.
-  setOn(windowId, true);
   tellTabs(windowId, true);
   port.onDisconnect.addListener(async () => {
     openPanels.delete(windowId);
@@ -186,9 +180,12 @@ chrome.runtime.onConnect.addListener((port) => {
     const kept = keepDock.get(windowId);
     keepDock.delete(windowId);
     if (kept && Date.now() - kept < 3000) return;
-    await setOn(windowId, false);
     const tabs = await chrome.tabs.query({ windowId });
-    for (const t of tabs) if (t.id != null) sendToTab(t.id, { type: 'ffp:inspect', on: false }, 500);
+    for (const t of tabs) {
+      if (t.id == null || !(await tabOn(t.id))) continue;
+      await setTabOn(t.id, false);
+      sendToTab(t.id, { type: 'ffp:inspect', on: false }, 500);
+    }
   });
 });
 
@@ -216,7 +213,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status === 'loading') chrome.storage.session.remove([`injectError:${tabId}`, `needsAccess:${tabId}`]).catch(() => undefined);
   if (info.status !== 'complete') return;
-  if (tab.active && (await isOn(tab.windowId))) await followInto(tabId);
+  if (await tabOn(tabId)) await followInto(tabId);
   recordTab(tabId, tab.url);
 });
 
@@ -318,9 +315,10 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       return false;
     case 'ffp:inject':
       // The panel reading a new page by itself: start the dock only where you have not closed it.
+      // It reads the page without starting the dock, unless the dock is on in that tab.
       if (msg.auto) {
         ensureInjected(msg.tabId).then(async (st) => {
-          if (st.ok) await followInto(msg.tabId);
+          if (st.ok && (await tabOn(msg.tabId))) await followInto(msg.tabId);
           reply(st);
         });
         return true;
@@ -331,7 +329,10 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       // You turned the dock on in a page: that page counts as read for Fonts I've seen.
       if (msg.on && sender.tab?.id != null) recordTab(sender.tab.id, sender.tab.url);
       // Turned on again in this tab (from the panel or the dock): it follows you to new pages there again.
-      if (msg.on && sender.tab?.id != null) chrome.storage.session.remove(closedKey(sender.tab.id)).catch(() => undefined);
+      if (msg.on && sender.tab?.id != null) {
+        chrome.storage.session.remove(closedKey(sender.tab.id)).catch(() => undefined);
+        setTabOn(sender.tab.id, true);
+      }
       return false;
     case 'ffp:user-pause':
       if (sender.tab?.id != null) {
@@ -348,6 +349,7 @@ chrome.runtime.onMessage.addListener((msg: ToExtension | { type: 'ffp:fetch-bg';
       // Only this tab: the dock stays on in your other tabs.
       // Closed, not paused: the next time it opens there, it starts ready to point.
       if (sender.tab?.id != null) {
+        setTabOn(sender.tab.id, false);
         chrome.storage.session.set({ [closedKey(sender.tab.id)]: true }).catch(() => undefined);
         chrome.storage.session.remove(pausedKey(sender.tab.id)).catch(() => undefined);
       }

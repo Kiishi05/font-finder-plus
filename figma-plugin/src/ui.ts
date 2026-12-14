@@ -305,7 +305,7 @@ function screensCard() {
   }
   return `<div class="label"><h2>Sizes by screen</h2><span class="count">px</span></div>
   <section class="card"><p class="sub">The text gets ${list.some((s) => sizeAt(s, 'phone') < sizeAt(s, 'desktop')) ? 'bigger' : 'a different size'} on wider screens. With Screen size modes on, each style changes with the screen.</p>
-    <table class="bp"><thead><tr><th>Style</th>${SCREEN_KEYS.map(([, l, ic]) => `<th><span>${icon(ic, 14)}${l}</span></th>`).join('')}</tr></thead><tbody>${list.map((s) => `<tr><td>${esc(shortLabel(s))}</td>${SCREEN_KEYS.map(([k]) => `<td${k !== 'desktop' && Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) < 0.5 ? ' class="same"' : ''}>${num(sizeAt(s, k))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <table class="bp"><thead><tr><th>Style</th>${SCREEN_KEYS.map(([, l, ic]) => `<th><span>${icon(ic, 14)}${l}</span></th>`).join('')}</tr></thead><tbody>${list.map((s) => `<tr><td>${esc(shortLabel(s))}</td>${SCREEN_KEYS.map(([k]) => `<td${k !== 'desktop' && Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) < 0.5 ? ' class="same"' : ''}>${Math.round(sizeAt(s, k))}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p class="meta">Grey sizes are the same as on desktop.</p></section>`;
 }
 

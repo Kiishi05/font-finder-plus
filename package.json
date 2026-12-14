@@ -20,7 +20,8 @@
     "build:shapes": "node scripts/build-gf-shapes.mjs",
     "build:glyphs": "node scripts/build-glyph-index.mjs",
     "build:unicode": "node scripts/build-unicode-names.mjs",
-    "test:speed": "npm run build:test && node tests/speed.mjs"
+    "test:speed": "npm run build:test && node tests/speed.mjs",
+    "test:tabs": "npm run build:test && node tests/dock-tabs.mjs"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "4.3.5",

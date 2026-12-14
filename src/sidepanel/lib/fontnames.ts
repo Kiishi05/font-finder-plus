@@ -90,7 +90,7 @@ export function possibleName(lines: OcrLine[], headingLine: number | null, known
   const words = text.split(/\s+/).filter(Boolean);
   if (!words.length || words.length > 3 || text.length < 3 || text.length > 30) return null;
   if (!words.every((w) => /^[A-Z0-9][\p{L}0-9'’&.-]*$/u.test(w)) || words.some((w) => COMMON_HEADINGS.test(w))) return null;
-  if (known.some((n) => squash(n.name) === squash(text))) return null;
+  if (known.some((n) => squash(n.name) === squash(text)) || !plausibleName(text)) return null;
   return { name: text.replace(/[.:!]+$/, ''), kind: 'unknown', known: null, line: headingLine };
 }
 
@@ -104,7 +104,23 @@ const NAME_THEN_LINK = new RegExp(`${NAME}\\s*[—–:-]+\\s*${FONT_LINK}`, 'gu'
 // "Font: Lil Grotesk", "Typeface — Amiamie", "set in Söhne".
 // "Lil Grotesk is a geometric sans serif font family".
 const IS_A = new RegExp(`${NAME}\\s+(?:is|was)\\s+an?\\s+(?:new\\s+|free\\s+)?(?:[\\p{L}-]+\\s+){0,5}(?:font|typeface|type family|font family|typefamily|family of fonts)\\b`, 'gu');
-const LABELLED = new RegExp(`\\b(?:font|typeface|type|set in|fonts? used|typefaces? used)\\s*[:—–-]+\\s*${NAME}`, 'giu');
+// The label is a word of its own followed by ":" or a spaced dash, so file names like
+// "font-finder-plus.zip" are not read as "Font: finder-plus.zip". The name itself must
+// start with a capital.
+const LABELLED = new RegExp(`(?<![\\w-])(?:[Ff]onts?|[Tt]ypefaces?|[Tt]ype|[Ss]et in|[Ff]onts? used|[Tt]ypefaces? used)(?:\\s*:|\\s+[—–-]+)\\s*${NAME}`, 'gu');
+
+/**
+ * Could this be the name of a typeface we do not know? Not a file name
+ * ("finder-plus-0.1.0.zip"), a size ("11.3 MB"), a link, or text cut short ("…").
+ */
+export function plausibleName(name: string): boolean {
+  const t = name.trim();
+  if (!/^\p{Lu}/u.test(t)) return false;
+  if (/\.\.|…|\.(?:zip|png|jpe?g|gif|webp|svg|pdf|html?|css|js|json|txt|ttf|otf|woff2?|mp4|mov)\b/i.test(t)) return false;
+  if (/\b\d+(?:\.\d+)?\s*(?:kb|mb|gb|px|pt|%)\b/i.test(t) || /https?:|www\.|@|\//i.test(t)) return false;
+  const letters = (t.match(/\p{L}/gu) ?? []).length;
+  return letters >= 3 && letters >= t.replace(/\s/g, '').length * 0.6;
+}
 
 /**
  * Font names in the text around a picture (alt text, the post it is in). Names
@@ -123,7 +139,7 @@ export function namesFromContext(context: string[] | undefined): NamedFont[] {
     const hit = ix.get(squash(name.replace(STYLE, ' ')));
     if (hit) {
       if (!found.has(hit.name)) found.set(hit.name, { name: hit.name, kind: hit.kind, known: hit.known, line: -1 });
-    } else if (sure && ![...found.keys()].some((k) => squash(k) === squash(name))) {
+    } else if (sure && plausibleName(name) && ![...found.keys()].some((k) => squash(k) === squash(name))) {
       found.set(name, { name, kind: 'unknown', known: null, line: -1 });
     }
   };

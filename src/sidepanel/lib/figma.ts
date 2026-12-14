@@ -9,7 +9,7 @@ import { db } from '../../shared/db';
 import { bestFileUrl, fontId } from '../../shared/records';
 import type { PageFontUsage, PageScan, SystemScan } from '../../shared/types';
 import { getFontBytes, outlineText } from './fonts';
-import { freeLookalikes } from './lookalike';
+import { freeLookalikes, systemStandIns } from './lookalike';
 import { organizeStyles } from '../../shared/styleguide';
 import { detectScale, nameStyles } from './system';
 
@@ -62,7 +62,8 @@ async function fontFor(f: PageFontUsage, tabId: number): Promise<FigmaFont> {
     catalogFamily,
     classification: rec?.classification ?? f.classification,
     kind: f.kind === 'local' ? 'local' : 'web',
-    licence: { type: lic, name: sum.name, short: sum.short, url: sum.url },
+    // Built into phones and computers (San Francisco, Segoe UI): free to use there, not something to buy.
+    licence: { type: lic === 'commercial' && f.kind !== 'web' && systemStandIns(name, f.family) ? 'system' : lic, name: sum.name, short: sum.short, url: sum.url },
     source: SOURCE_NAME[f.source] ?? f.source,
     host: f.sourceHost ?? null,
     foundry: rec?.foundry ?? rec?.parsed?.manufacturer ?? known?.by ?? null,

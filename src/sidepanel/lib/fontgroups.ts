@@ -2,7 +2,7 @@
 // blocks are set in the same font. Shared by the extension and the Figma plugin.
 import { googleFamily } from '../../shared/catalog';
 import { groupBlocks, type TextBlock } from './blocks';
-import { lookupName, nameLike, type NamedFont } from './fontnames';
+import { lookupName, nameLike, plausibleName, type NamedFont } from './fontnames';
 import type { ImageMatch } from './matcher';
 import type { OcrLine } from './ocr';
 
@@ -102,6 +102,7 @@ export function fontList(lines: OcrLine[]): Map<number, NamedFont> | null {
     if (!nameLike(t)) return;
     const hit = lookupName(t);
     if (hit) listed++;
+    if (!hit && !plausibleName(t)) return;
     named.set(i, hit ? { ...hit, line: i } : { name: t, kind: 'unknown', known: null, line: i });
   });
   // A list: several short lines that read as names, at least two of them fonts we know.

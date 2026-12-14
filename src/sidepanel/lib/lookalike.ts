@@ -4,7 +4,7 @@
 import { printsFromCanvas, type PrintQuery } from '../../shared/glyphprint';
 import { sendToTab } from '../../shared/messages';
 import type { Shape } from '../../shared/shape';
-import { isRoundedFamily, similarTo, type Match } from '../../shared/similar';
+import { NOT_TEXT_FONT, isRoundedFamily, similarTo, type Match } from '../../shared/similar';
 import type { Classification } from '../../shared/types';
 import { lookalikeScores } from './matcher';
 import { db } from '../../shared/db';
@@ -92,7 +92,33 @@ const results = new Map<string, Promise<LookalikeResult | null>>();
  * measured as the page draws it, at the weight it uses (variable fonts often
  * store a different default weight in the file).
  */
+// Fonts built into phones and computers have well-known free stand-ins. Measuring them
+// on a page is unreliable (the page may draw something else), so these are fixed.
+const SYSTEM_STAND_INS: [RegExp, string[], string][] = [
+  [/^(?:san francisco|sf pro(?: (?:text|display|rounded))?|sf ui(?: (?:text|display))?|-apple-system|system-ui|blinkmacsystemfont|\.?sf ns(?: text| display)?)$/i, ['Inter', 'Geist', 'Roboto'], "Close to Apple's system font"],
+  [/^sf (?:mono|ns mono)$|^menlo$|^monaco$/i, ['JetBrains Mono', 'Roboto Mono', 'IBM Plex Mono'], "Close to Apple's code font"],
+  [/^new york(?: (?:small|medium|large))?$/i, ['Source Serif 4', 'Newsreader', 'Literata'], "Close to Apple's serif"],
+  [/^segoe ui(?: variable)?$/i, ['Noto Sans', 'Open Sans', 'Lato'], 'Close to the Windows system font'],
+  [/^helvetica(?: neue)?$/i, ['Inter', 'Arimo', 'Figtree'], 'Close to Helvetica'],
+  [/^arial$/i, ['Arimo', 'Inter', 'Roboto'], 'Same widths as Arial'],
+  [/^times(?: new roman)?$/i, ['Tinos', 'Libre Baskerville', 'Source Serif 4'], 'Same widths as Times'],
+  [/^courier(?: new)?$/i, ['Cousine', 'Courier Prime', 'IBM Plex Mono'], 'Same widths as Courier'],
+  [/^georgia$/i, ['Gelasio', 'Source Serif 4', 'Lora'], 'Same widths as Georgia'],
+];
+
+/** The fixed free stand-ins for a font built into phones and computers, or null. */
+export function systemStandIns(...names: (string | null | undefined)[]): Match[] | null {
+  for (const n of names) {
+    const t = (n ?? '').trim().replace(/^["']|["']$/g, '');
+    const hit = SYSTEM_STAND_INS.find(([re]) => re.test(t));
+    if (hit) return hit[1].map((family, k) => ({ family, score: 90 - k * 6, reason: hit[2], c: (/mono|code/i.test(hit[2]) ? 'mono' : /serif|times|georgia/i.test(hit[2]) ? 'serif' : 'sans') as Classification, p: 1, source: 'google' as const }));
+  }
+  return null;
+}
+
 export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise<LookalikeResult | null> {
+  const fixed = systemStandIns(i.family, i.catalogFamily);
+  if (fixed && !i.catalogFamily) return Promise.resolve({ matches: fixed, letters: false, x: null });
   const key = `${i.onPage ? tabId : 'saved'}|${i.fontId}|${i.weight}|${i.style}|${i.catalogFamily ?? ''}`;
   let p = results.get(key);
   if (!p) {
@@ -139,7 +165,7 @@ export function freeLookalikes(i: LookalikeInput, tabId: number | null): Promise
       const fine = query ? await fineScores(query, shortlist.map((m) => m.family), i.weight) : null;
       let matches = fine && fine.scores.size ? rerankFine(pool, fine.scores) : pool;
       if (fine) matches = roundedRerank(matches, qCorner, fine.corners, i.family);
-      matches = matches.slice(0, 10);
+      matches = matches.filter((m) => !NOT_TEXT_FONT.test(m.family)).slice(0, 10);
       return { matches, letters: true, x: shape.x ?? null };
     })().catch(() => null);
     results.set(key, p);

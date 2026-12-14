@@ -106,6 +106,20 @@ function text(chars: string, font: FontName, size: number, opts: { color?: RGB; 
   return t;
 }
 
+/**
+ * The site's own words as a sample, when they read as a sentence. Bits of a page
+ * ("Today 2 Today 2 Today 2", "• Walked through…") give way to the fallback.
+ */
+function sentenceOr(sample: string | null | undefined, fallback: string): string {
+  const t = (sample ?? '').replace(/^[\s•·\-\u2013\u2014*>]+/, '').replace(/\s+/g, ' ').trim();
+  const words = t.split(' ').filter((w) => /\p{L}{2,}/u.test(w));
+  if (words.length < 5) return fallback;
+  const unique = new Set(words.map((w) => w.toLowerCase()));
+  if (unique.size < words.length * 0.7) return fallback;
+  if (/[•·]/.test(t) || (t.match(/\d/g) ?? []).length > t.length * 0.2) return fallback;
+  return t;
+}
+
 function row(name: string, gap: number, padX: number, padY: number): FrameNode {
   const fr = figma.createFrame();
   fr.name = name;
@@ -433,10 +447,14 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       right.primaryAxisSizingMode = 'FIXED';
       right.resize(604, right.height);
       right.fills = [];
+      // Big headings draw past their line box (descenders, accents): never cut them off.
+      right.clipsContent = false;
+      r.clipsContent = false;
       r.appendChild(right);
       const button = g === 'Buttons & labels';
       const sample = column(label, button ? 16 : 4, 0);
       sample.fills = [];
+      sample.clipsContent = false;
       sample.counterAxisSizingMode = 'FIXED';
       sample.resize(604, sample.height);
       right.appendChild(sample);
@@ -444,7 +462,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         g === 'Headings' ? label.replace(/\s*\(.*\)$/, '')
           : g === 'Code' ? 'const total = price * 1.2;'
             : button ? (/link/i.test(s.token ?? s.name) ? 'LINK' : 'BUTTON')
-              : (s.sample || 'The quick brown fox jumps over the lazy dog.').slice(0, 160);
+              : sentenceOr(s.sample, 'The quick brown fox jumps over the lazy dog.').slice(0, 160);
       const id = styleIds.get(keyOf(s));
       for (const chars of [first, button ? weightName(s.weight).toUpperCase() : weightName(s.weight)]) {
         const t = text(chars, ui.regular, 14, { color: BLACK, width: 604 });

@@ -1,5 +1,6 @@
 // Similar fonts and pairs, from measured shapes (see shape.ts). Only Google
 // Fonts families are suggested, so every suggestion is free to use.
+import { NOT_TEXT_FONT } from './nottext';
 import shapesJson from './data/gf-shapes.json';
 import fsShapesJson from './data/fontshare-shapes.json';
 import { fontshareFamily } from './freecatalog';
@@ -161,6 +162,8 @@ export interface Match {
  * Google Fonts families closest in shape. `score` is a 0 to 100 similarity of
  * measured proportions, not a guarantee that the fonts look alike.
  */
+export { NOT_TEXT_FONT };
+
 export function similarTo(target: Shape, opts: { exclude?: string; classification?: Classification; limit?: number; ignoreWeight?: boolean } = {}): Match[] {
   const list = load();
   const cls = opts.classification && opts.classification !== 'unknown' ? opts.classification : null;
@@ -168,6 +171,7 @@ export function similarTo(target: Shape, opts: { exclude?: string; classificatio
   const scored = list
     // Leave out the font itself and its own variants ("Montserrat Alternates").
     .filter((e) => !ex || (e.family.toLowerCase() !== ex && !e.family.toLowerCase().startsWith(ex + ' ')))
+    .filter((e) => !NOT_TEXT_FONT.test(e.family))
     .map((e) => {
       const d = diffs(target, e.shape);
       let dist = distance(d, !!opts.ignoreWeight);
