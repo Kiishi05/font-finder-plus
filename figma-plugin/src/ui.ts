@@ -319,7 +319,6 @@ function previewHtmlScreen() {
     body: `${subTop('home', `<span>Page /</span><b>${esc(p.site.host)}</b>`)}
     ${buildError ? `<div class="alert" role="alert" id="builderr">${icon(Alert02Icon, 16)}<span>${/read-only|view|permission/i.test(buildError) ? "Couldn't create the styles. This file is view-only, so duplicate it to your drafts first." : `Couldn't create the styles. ${esc(/[.!?]$/.test(buildError) ? buildError : `${buildError}.`)}`}</span></div>` : ''}
     <section class="card"><div class="stline"><div class="t"><small>Captured page</small><b>${esc(p.site.host)}</b></div><span class="count">${plural(p.fonts.length, 'font')}</span></div>
-      <div class="meter" role="img" aria-label="${status ? `${r.length} of ${p.fonts.length} fonts are in Figma` : 'Checking'}"><i style="transform:scaleX(${status ? r.length / Math.max(1, p.fonts.length) : 0})"></i></div>
       <p class="sub">${status ? `${r.length} of ${p.fonts.length} fonts are in Figma.${r.length < p.fonts.length ? ' Free look-alikes stand in for the rest.' : ''}` : 'Checking which fonts this Figma has…'}</p>
       ${p.scale ? `<button class="btn full" data-go="system">See the type system</button>` : ''}</section>
     <div class="label"><h2>By font</h2><span class="count">${plural(p.fonts.length, 'font')}</span></div>

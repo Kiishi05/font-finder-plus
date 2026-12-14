@@ -13,7 +13,7 @@ import type { PageScan } from '../../../shared/types';
 import { db } from '../../../shared/db';
 import { Icon } from '../../components/Icon';
 import type { TextBlock } from '../../lib/blocks';
-import { findFontNames, lookupName, namesFromContext, possibleName, type NamedFont } from '../../lib/fontnames';
+import { findFontNames, lookupName, namesFromContext, type NamedFont } from '../../lib/fontnames';
 import { useGoogleFontReady } from '../../lib/google';
 import { cutGlyphs } from '../../lib/imageprep';
 import { ensureRecord, newImageCollection, pageFontFiles, recordForName, saveWithImage } from '../../lib/imagefonts';
@@ -69,10 +69,9 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     // "Lil Grotesk is a geometric sans serif font family", written in the image.
     const described = namesFromContext(lines.map((l) => l.text)).map((n) => ({ ...n, line: lines.findIndex((l) => l.text.includes(n.name)) })).filter((n) => n.line >= 0);
     const found = [...(list ? [...list.values()] : []), ...findFontNames(lines).filter((n) => !list?.has(n.line)), ...described];
-    // The biggest text, if the post is about a typeface, may be the font's own name.
-    const biggest = [...blocks].sort((a, b) => b.size - a.size)[0];
-    const guess = possibleName(lines, biggest && biggest.lines.length === 1 ? biggest.lines[0].index : null, found);
-    const inImage = guess ? [guess, ...found] : found;
+    // Only real fonts: a name written in the picture counts when it is in a catalogue we
+    // know. Words that merely look like a name (a heading, a file name) are left out.
+    const inImage = found.filter((n) => n.kind !== 'unknown');
     const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     // The post's names come first: they are spelled out, while lettering in a picture can be misread.
     const fromPost = postNames.filter((n) => !inImage.some((m) => squash(m.name) === squash(n.name)));
