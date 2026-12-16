@@ -232,10 +232,10 @@ function pasteHtml() {
   return {
     body: `${subTop('home', '<b>Bring a website in</b>')}
     <section class="card pastecard">
-      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Font Finder Plus. Press Copy for Figma in Chrome first.</span></div>` : ''}
+      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Fynder. Press Copy for Figma in Chrome first.</span></div>` : ''}
       <div class="ht"><h3>Paste a website's type</h3><p>Copy it in Chrome, then paste it here.</p></div>
       ${dropZone(true)}
-      ${howTo('How it works', ['In Chrome, open Font Finder Plus', 'Press Copy for Figma', `Come back and press ${kbd('V')}`])}
+      ${howTo('How it works', ['In Chrome, open Fynder', 'Press Copy for Figma', `Come back and press ${kbd('V')}`])}
       <button class="btn full" data-go="pastebox" id="showmanual">Paste into a box instead</button>
     </section>`,
   };
@@ -245,7 +245,7 @@ function pasteBoxHtml() {
   return {
     body: `${subTop('paste', '<b>Bring a website in</b>')}
     <section class="card">
-      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Font Finder Plus. Press Copy for Figma in Chrome first.</span></div>` : ''}
+      ${pasteError ? `<div class="alert" role="alert">${icon(Alert02Icon, 16)}<span>Not from Fynder. Press Copy for Figma in Chrome first.</span></div>` : ''}
       <div class="ht"><h3>Paste into a box</h3><p>For when ${kbd('V')} doesn't reach this window.</p></div>
       <textarea class="field" id="manual" placeholder="Paste here" aria-label="Paste here">${esc(pasteText)}</textarea>
       <button class="btn pri full" id="readbox"${pasteText.trim() ? '' : ' disabled'}>Read it</button>
@@ -445,7 +445,7 @@ function fixHtml() {
     ${s.fonts.map((f) => `<section class="card fg"><div class="fg-t"><b title="${esc(f.family)}">${esc(f.family)}</b>${licBadge(f.licence)}<span class="grow"></span><span class="state">${plural(f.layers, 'layer')}</span></div>
       <p class="meta">${esc(f.styles.join(', '))}</p>
       ${f.candidates.length ? ddField(`f:${f.family}`, fixTo.get(f.family)!, f.candidates.map((c) => ({ ...c, has: true })), `Replacement for ${f.family}`) : '<p class="sub">No font in this Figma to swap in.</p>'}</section>`).join('')}
-    <section class="card rows">${optRow('Link to text styles', "Use this file's Font Finder Plus styles where font and size match", sw('id="link"', link, 'Link to text styles'))}</section>`,
+    <section class="card rows">${optRow('Link to text styles', "Use this file's Fynder styles where font and size match", sw('id="link"', link, 'Link to text styles'))}</section>`,
     foot: `<button class="btn pri wide" id="fixapply"${can.length ? '' : ' disabled'}>Fix ${plural(s.layers, 'layer')}</button>`,
   };
 }
@@ -709,8 +709,8 @@ function webSiteHtml() {
 function webCopiedHtml() {
   return {
     body: `${subTop('web-site', '<b>See it on the web</b>')}
-    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, actions: `<button class="btn" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Font Finder Plus', 'System, then Paste type from Figma']] })}
-    <p class="sr" id="copied-how">In Chrome, open ${esc(copiedSite)}, click Font Finder Plus, then System → Paste type from Figma.</p>`,
+    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, actions: `<button class="btn" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Fynder', 'System, then Paste type from Figma']] })}
+    <p class="sr" id="copied-how">In Chrome, open ${esc(copiedSite)}, click Fynder, then System → Paste type from Figma.</p>`,
   };
 }
 
@@ -771,7 +771,7 @@ function handleText(t: string) {
     pasteError = true;
     if (screen !== 'pastebox') screen = 'paste';
     render();
-    toast('Not from Font Finder Plus');
+    toast('Not from Fynder');
     return;
   }
   payload = p;

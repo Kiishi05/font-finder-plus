@@ -135,7 +135,7 @@ export function MyFontsView({ tab, toast, onBack }: Props) {
         {ready ? (
           <EmptyState title="Reading this page" busy><p>Finding its text styles. It takes a moment.</p></EmptyState>
         ) : (
-          <EmptyState title="Open a page first"><p>Click the Font Finder Plus icon on a page, then come back here.</p></EmptyState>
+          <EmptyState title="Open a page first"><p>Click the Fynder icon on a page, then come back here.</p></EmptyState>
         )}
       </div>
     );
@@ -466,7 +466,7 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
   };
   const first = rows[0];
   return (
-    <Block fixed id="mf-export" title="Export" info="Copy your styles as CSS or Tailwind, or paste them into the Font Finder Plus Figma plugin." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
+    <Block fixed id="mf-export" title="Export" info="Copy your styles as CSS or Tailwind, or paste them into the Fynder Figma plugin." count={`${rows.length} ${rows.length === 1 ? 'style' : 'styles'}`}>
       <div className="lab">
         <span id="mf-names">Style names</span>
         <div className="seg" role="group" aria-labelledby="mf-names">
@@ -494,7 +494,7 @@ function ExportStep({ cssOf, rows, names, setNames, format, setFormat, site, toa
               ))}
             </div>
           <button className="btn wide" onClick={copy}><Icon icon={copied ? Tick02Icon : FigmaIcon} size={16} />{copied ? 'Copied' : 'Copy for Figma'}</button>
-          <p className="sub foot">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Font Finder Plus plugin and paste.</p>
+          <p className="sub foot">Copies {rows.length} text {rows.length === 1 ? 'style' : 'styles'}. In Figma, run the Fynder plugin and paste.</p>
         </>
       ) : (
         <>

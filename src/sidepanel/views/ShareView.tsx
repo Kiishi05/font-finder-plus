@@ -90,7 +90,7 @@ export function ShareView({ fontId, onBack, toast, from = 'Details' }: { fontId:
                   <textarea className="field" rows={3} maxLength={MAX_TEXT} value={text} onChange={(e) => setText(e.target.value)} aria-label="Card text" />
                 </label>
                 <div className="row">
-                  <span className="grow">Watermark “Font Finder Plus”</span>
+                  <span className="grow">Watermark “Fynder”</span>
                   <button className="switch sm" role="switch" aria-checked={watermark} aria-label="Watermark" onClick={() => setWatermark(!watermark)} />
                 </div>
               </section>

@@ -160,7 +160,7 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
   const doExport = async () => {
     setMenu(null);
     const data = await exportLibrary();
-    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `font-finder-plus-library-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `fynder-library-${new Date().toISOString().slice(0, 10)}.json`);
     toast('Library exported');
   };
   const importInput = (
@@ -267,7 +267,7 @@ export function LibraryView({ tester, onTester, onOpen, onBoards, onSeen, toast 
           {menu === 'lib' && (
             <div className="lmenu" role="menu">
               <button role="menuitem" title="Save your library as a file, to back it up or move it to another computer" onClick={doExport}><Icon icon={Download01Icon} size={16} />Export library</button>
-              <button role="menuitem" title="Add fonts from a Font Finder Plus library file" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a library file</button>
+              <button role="menuitem" title="Add fonts from a Fynder library file" onClick={() => fileRef.current?.click()}><Icon icon={Upload01Icon} size={16} />Import a library file</button>
               <div className="sep" />
               <button role="menuitem" onClick={() => openEditor(null)}><Icon icon={PlusSignIcon} size={16} />New collection</button>
             </div>

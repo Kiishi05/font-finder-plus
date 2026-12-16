@@ -47,7 +47,7 @@ if (!window.__ffpLoaded) {
       }
       case 'ffp:panel-state':
         setPanelOpen(msg.open);
-        // Closing Font Finder puts back the page's own fonts after "See it on the web".
+        // Closing Fynder puts back the page's own fonts after "See it on the web".
         if (!msg.open && typeApplied()) {
           undoType();
           refreshCard();

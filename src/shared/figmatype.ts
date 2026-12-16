@@ -1,4 +1,4 @@
-// "Paste type from Figma": the text styles the Font Finder Plus Figma plugin
+// "Paste type from Figma": the text styles the Fynder Figma plugin
 // copies, so they can be tried on a real website. Shared format:
 //   {"ffp":"figma-type","v":1,"name":"Northwind type","styles":[
 //     {"name":"Display","role":"h1","family":"Fraunces","weight":600,"size":64,"lineHeight":68,"letterSpacing":-0.02}]}

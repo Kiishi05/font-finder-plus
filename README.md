@@ -1,4 +1,4 @@
-# Font Finder Plus
+# Fynder
 
 A Chrome extension (Manifest V3) for designers and developers. Hover any text to see the font that is really rendering, see every font a page uses, save fonts to collections, and copy their CSS.
 
@@ -9,7 +9,7 @@ Status: Phases 1 to 6 are complete (Identify, Understand, Swap and Pair, System 
 1. `npm install`
 2. `npm run build` (creates `dist/`)
 3. Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked**, choose the `dist` folder.
-4. Pin Font Finder Plus from the puzzle icon.
+4. Pin Fynder from the puzzle icon.
 
 After pulling new code: `git pull && npm install && npm run build`, then click the reload arrow on the extension card and refresh the tab you are testing.
 
@@ -53,7 +53,7 @@ After pulling new code: `git pull && npm install && npm run build`, then click t
   - Match it: each letter is compared, shape by shape, with the same letter in Regular and Bold of 1,357 Latin Google Fonts families (`public/data/glyph-index.bin.gz`, built by `npm run build:glyphs`). The 10 closest are shown with a score, the reason (closest letters, matching letter heights), your text in that font, a side-by-side with your image, the licence, and whether the font has every letter of your text. Save keeps the image with the font in your library.
   - Honest results: they are called closest matches, low confidence is flagged with tips (tighter crop, bigger image, straighten, fix letters), and only real Google Fonts names are shown. Paid fonts are not in the index, but for a picture from a web page the fonts that page loads are compared too (labelled On this page), so a picture drawn in a site's own paid font can still be named.
   - History: recent searches are kept on this computer, with the image and the matches.
-- **Share cards** (font detail, Share card): a PNG image of the font in 1200×675 (landscape) or 1080×1350 (portrait), light, dark or green, with your text, an optional second font for the text, and an optional "Font Finder Plus" watermark. Download or copy it.
+- **Share cards** (font detail, Share card): a PNG image of the font in 1200×675 (landscape) or 1080×1350 (portrait), light, dark or green, with your text, an optional second font for the text, and an optional "Fynder" watermark. Download or copy it.
 - **Specimen boards** (Library, Boards): several saved fonts together with your text and each font's alphabet, light or dark, downloadable as a PNG 1200 wide.
 - **Where you saw it** (font detail, in your library): screenshots of pages where you found the font (Chrome's visible-tab capture; the hover card is hidden for the picture).
 - **Library export and import** (Library): one JSON file with saved fonts, notes, collections and boards. Import adds to what is there: matching fonts and collections are merged, nothing is deleted. Screenshots and downloaded font files are not included.
@@ -89,7 +89,7 @@ Library > **Fonts I've seen** keeps a history of the fonts on the pages you read
 
 ## Figma plugin
 
-**Send to Figma** (bottom of the Page tab, or the Figma section of the System tab) copies every font on the page with its licence, where to get it, a preview and its closest free stand-in, plus the page's text styles. Paste it into the Font Finder Plus Figma plugin to get text styles, variables and a specimen page, with installed and missing fonts marked. The specimen page is a style guide: a block per font (alphabet, an Aa card, and a light grey box with status, licence, foundry and where to get it), then each text style with its font, size, line height, letter spacing, paragraph spacing and weight beside a sample. See [figma-plugin/README.md](figma-plugin/README.md) to load it (`npm run build:figma`, then in the Figma desktop app: Plugins > Development > Import plugin from manifest).
+**Send to Figma** (bottom of the Page tab, or the Figma section of the System tab) copies every font on the page with its licence, where to get it, a preview and its closest free stand-in, plus the page's text styles. Paste it into the Fynder Figma plugin to get text styles, variables and a specimen page, with installed and missing fonts marked. The specimen page is a style guide: a block per font (alphabet, an Aa card, and a light grey box with status, licence, foundry and where to get it), then each text style with its font, size, line height, letter spacing, paragraph spacing and weight beside a sample. See [figma-plugin/README.md](figma-plugin/README.md) to load it (`npm run build:figma`, then in the Figma desktop app: Plugins > Development > Import plugin from manifest).
 
 ## Permissions, and why each one is needed
 
@@ -162,7 +162,7 @@ A free look-alike is still a different font. Paid fonts have no free copy, so ch
 `npm run build:free` builds `src/shared/data/free-catalog.json` from:
 
 - **Fontshare** (Indian Type Foundry, api.fontshare.com): every family with its licence (ITF Free Font License, or SIL OFL), designers and weights. Fontshare families are also measured like Google Fonts (`fontshare-shapes.json`, `public/data/fontshare-index.bin.gz`), so they can be suggested as look-alikes, tried on the page and found in images.
-- **Font Squirrel** (its public font list): names, foundries and links. Font Squirrel lists fonts free for commercial use; each font keeps its own licence, so Font Finder Plus says to check it.
+- **Font Squirrel** (its public font list): names, foundries and links. Font Squirrel lists fonts free for commercial use; each font keeps its own licence, so Fynder says to check it.
 - **Bye Bye Binary**, **Collletttivo** and **Open Foundry** (their font pages): names and links.
 
 These lists confirm a font's name (for example a name written in an image) and say where to get it. A name in none of them is shown as not confirmed.

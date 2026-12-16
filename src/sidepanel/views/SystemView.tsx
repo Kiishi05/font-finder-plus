@@ -434,7 +434,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
       {(mode === 'field' || mode === 'busy') && (
         <div className="fpbody">
           <ol className="fpsteps">
-            <li>In Figma, open the Font Finder Plus plugin.</li>
+            <li>In Figma, open the Fynder plugin.</li>
             <li>Choose See it on the web, then paste here.</li>
           </ol>
           <div className="fpfield">
@@ -853,7 +853,7 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast(`Downloaded ${file}`);
   };
-  const options = [...EXPORTS.map((e) => ({ value: e.id as ExportChoice, label: e.label, hint: e.file })), { value: 'figma' as ExportChoice, label: 'Figma (Font Finder Plus plugin)', hint: 'Paste in the plugin' }];
+  const options = [...EXPORTS.map((e) => ({ value: e.id as ExportChoice, label: e.label, hint: e.file })), { value: 'figma' as ExportChoice, label: 'Figma (Fynder plugin)', hint: 'Paste in the plugin' }];
   return (
     <Block id="sys-export" title="Use this type system" info="Copy it as code, or paste it into a design tool." count={`${styles.length} ${styles.length === 1 ? 'style' : 'styles'}`}>
       <Dropdown<ExportChoice> label="Export format" value={format} onChange={setFormat} options={options} />
@@ -861,7 +861,7 @@ function ExportCard({ styles, scan, system, tabId, toast }: { styles: NamedStyle
         <>
           <ol className="figsteps">
             <li>Copy for Figma below.</li>
-            <li>In Figma, run the Font Finder Plus plugin.</li>
+            <li>In Figma, run the Fynder plugin.</li>
             <li>Paste. You get {styles.length} text {styles.length === 1 ? 'style' : 'styles'}, and each font with its licence and closest free stand-in.</li>
           </ol>
           <button className="btn wide" onClick={copy} disabled={busy || tabId == null}>
@@ -918,7 +918,7 @@ function CompareCard({ tabId, scan, system, styles }: { tabId: number | null; sc
         <Icon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
       </button>
       {open && (!others.length ? (
-        <p className="sub">Open another site in a new tab and click the Font Finder Plus icon there (or switch to it with the panel open). It then appears here to compare with this page.</p>
+        <p className="sub">Open another site in a new tab and click the Fynder icon there (or switch to it with the panel open). It then appears here to compare with this page.</p>
       ) : (
         <>
           {other && <Comparison a={{ scan, system, styles }} b={other.saved} />}

@@ -3,7 +3,9 @@
 import { db } from '../../shared/db';
 import type { Board, Collection, FontRecord, SavedFont } from '../../shared/types';
 
-export const BACKUP_FORMAT = 'font-finder-plus-library';
+export const BACKUP_FORMAT = 'fynder-library';
+/** Library files saved before the name changed. Still opened. */
+const OLD_FORMATS = ['font-finder-plus-library'];
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -35,8 +37,8 @@ export interface ImportResult { fonts: number; collections: number; boards: numb
 /** Add a backup to the library. Nothing already here is deleted; matching fonts and collections are merged. */
 export async function importLibrary(data: unknown): Promise<ImportResult> {
   const b = data as Partial<Backup>;
-  if (!b || b.format !== BACKUP_FORMAT || !Array.isArray(b.savedFonts) || !Array.isArray(b.fonts)) {
-    throw new Error('This file is not a Font Finder Plus library export.');
+  if (!b || (b.format !== BACKUP_FORMAT && !OLD_FORMATS.includes(String(b.format))) || !Array.isArray(b.savedFonts) || !Array.isArray(b.fonts)) {
+    throw new Error('This file is not a Fynder library export.');
   }
   const result: ImportResult = { fonts: 0, collections: 0, boards: 0, merged: 0 };
   await db.transaction('rw', [db.fonts, db.savedFonts, db.collections, db.boards], async () => {

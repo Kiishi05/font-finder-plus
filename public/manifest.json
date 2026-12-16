@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Font Finder Plus",
-  "short_name": "Finder+",
+  "name": "Fynder",
+  "short_name": "Fynder",
   "version": "0.1.0",
   "description": "Identify the real fonts on any website or image, save them to collections, and copy their CSS.",
   "minimum_chrome_version": "116",

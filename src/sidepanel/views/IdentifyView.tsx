@@ -302,7 +302,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
     setOpenFail(null);
     const r = await sendToTab<{ rect: { x: number; y: number; w: number; h: number; dpr: number } | null; inside: Exact | null; shot?: string }>(tab.tabId, { type: 'ffp:select-area' }, 120000);
     if (!r) {
-      setError('The page did not answer. Click the Font Finder Plus icon on the page first.');
+      setError('The page did not answer. Click the Fynder icon on the page first.');
       return;
     }
     if (!r.rect) return;
@@ -317,7 +317,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
         setShowEditor(r.inside.pictures > 0);
       }
     } catch {
-      setError('Chrome did not allow a screenshot of this page. Click the Font Finder Plus icon on the page and try again.');
+      setError('Chrome did not allow a screenshot of this page. Click the Fynder icon on the page and try again.');
     } finally {
       setBusy(null);
     }
@@ -505,7 +505,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
           </div>
           <div className="irow2">
             <button className="btn primary" onClick={() => fileRef.current?.click()}><Icon icon={ImgFileIcon} size={16} />Choose another file</button>
-            <button className="btn" onClick={selectArea} disabled={!tab.ping || !!busy} title={tab.ping ? undefined : 'Click the Font Finder Plus icon on the page first'}><Icon icon={ScanImageIcon} size={16} />Select an area instead</button>
+            <button className="btn" onClick={selectArea} disabled={!tab.ping || !!busy} title={tab.ping ? undefined : 'Click the Fynder icon on the page first'}><Icon icon={ScanImageIcon} size={16} />Select an area instead</button>
           </div>
         </section>
       )}
@@ -636,7 +636,7 @@ function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect:
           </span>
         </button>
         <div className="irow2">
-          <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Font Finder Plus icon on the page first'}>
+          <button className="btn primary" onClick={onSelect} disabled={!canSelect || busy} title={canSelect ? 'Drag over the text you want on the page' : 'Click the Fynder icon on the page first'}>
             <Icon icon={ScanImageIcon} size={16} />Select an area
           </button>
           <button className="btn" onClick={onUpload} disabled={busy}>
@@ -646,7 +646,7 @@ function StartCard({ canSelect, busy, onSelect, onUpload, onFile }: { canSelect:
       </section>
       <TipCard>
         On any page, right-click a picture and choose Identify the font in this image.
-        {!canSelect && ' To select an area, first click the Font Finder Plus icon on the page.'}
+        {!canSelect && ' To select an area, first click the Fynder icon on the page.'}
       </TipCard>
     </div>
   );

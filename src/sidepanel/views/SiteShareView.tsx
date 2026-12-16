@@ -119,7 +119,7 @@ export function SiteShareView({ tab, onBack, toast }: { tab: TabState; onBack: (
                   <button aria-pressed={size === 'portrait'} onClick={() => setSize('portrait')}>Portrait</button>
                 </div>
                 <div className="row">
-                  <span className="grow">Watermark “Font Finder Plus”</span>
+                  <span className="grow">Watermark “Fynder”</span>
                   <button className="switch" role="switch" aria-checked={watermark} aria-label="Watermark" onClick={() => setWatermark(!watermark)} />
                 </div>
               </section>

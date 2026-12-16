@@ -212,7 +212,7 @@ export async function drawShareCard(canvas: HTMLCanvasElement, o: ShareOptions):
 
 function drawMark(c: CanvasRenderingContext2D, t: (typeof THEMES)[Theme], right: number, baseline: number, size: number) {
   c.font = `600 ${size}px ${UI}`;
-  const label = 'Font Finder Plus';
+  const label = 'Fynder';
   const w = c.measureText(label).width;
   c.fillStyle = t.ink;
   c.fillText(label, right - w, baseline);
@@ -295,7 +295,7 @@ export async function drawBoard(canvas: HTMLCanvasElement, o: BoardOptions): Pro
   c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'}`, padX, fy + 16 * k);
   if (o.watermark) {
     c.font = `400 ${cap}px ${UI}`;
-    const label = 'Font Finder Plus';
+    const label = 'Fynder';
     const w = c.measureText(label).width;
     const x = W - padX - w;
     c.fillStyle = t.mark;
@@ -399,7 +399,7 @@ export async function drawSiteCard(canvas: HTMLCanvasElement, o: { size: CardSiz
   c.fillText(`${o.fonts.length} ${o.fonts.length === 1 ? 'FONT' : 'FONTS'}`, padX, fy + 16 * k);
   if (o.watermark) {
     c.font = `400 ${cap}px ${UI}`;
-    const label = 'Font Finder Plus';
+    const label = 'Fynder';
     const w = c.measureText(label).width;
     const x = W - padX - w;
     c.fillStyle = t.mark;
@@ -477,7 +477,7 @@ export async function drawFontCard(canvas: HTMLCanvasElement, o: { size: CardSiz
   c.fillText(o.by.toUpperCase().slice(0, 40), padX, fy + 16 * k);
   if (o.watermark) {
     c.font = `400 ${cap}px ${UI}`;
-    const label = 'Font Finder Plus';
+    const label = 'Fynder';
     const w = c.measureText(label).width;
     const x = W - padX - w;
     c.fillStyle = t.mark;

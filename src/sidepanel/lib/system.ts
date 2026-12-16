@@ -160,7 +160,7 @@ export const EXPORTS: { id: ExportFormat; label: string; file: string; note: str
 export function exportSystem(format: ExportFormat, styles: NamedStyle[], host: string): string {
   const fams = families(styles);
   const fam = (s: NamedStyle) => fams.get(s.fontKey)!;
-  const head = `Type system from ${host}, made with Font Finder Plus`;
+  const head = `Type system from ${host}, made with Fynder`;
   if (format === 'css') {
     const gi = googleImport(styles, fams);
     const lines = [`/* ${head} */`];
@@ -350,7 +350,7 @@ export function prettyStyleName(name: string): string {
 
 /** A clean scale as CSS custom properties. */
 export function cleanScaleCss(rows: { name: string; size: number; ideal: number }[], base: number, ratio: number, host: string): string {
-  const lines = [`/* Clean type scale for ${host}: ${base}px body, each step ${ratio}× the one before. Made with Font Finder Plus */`, ':root {'];
+  const lines = [`/* Clean type scale for ${host}: ${base}px body, each step ${ratio}× the one before. Made with Fynder */`, ':root {'];
   const seen = new Set<string>();
   for (const r of rows) {
     if (seen.has(r.name)) continue;

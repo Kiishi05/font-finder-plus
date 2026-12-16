@@ -86,7 +86,7 @@ export function SettingsView({ settings, update, toast, onBack }: Props) {
 
   const doExport = async () => {
     const data = await exportLibrary();
-    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `font-finder-plus-library-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `fynder-library-${new Date().toISOString().slice(0, 10)}.json`);
     toast('Library exported');
   };
 

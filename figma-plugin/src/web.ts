@@ -41,7 +41,7 @@ export interface WebStyle {
   /** em */
   letterSpacing: number;
   role: Role;
-  /** Paid, when Font Finder Plus made the style and knew the licence. */
+  /** Paid, when Fynder made the style and knew the licence. */
   paid: boolean;
   /** The real font, when this style uses a stand-in for it. */
   standInFor: string | null;

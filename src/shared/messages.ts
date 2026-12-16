@@ -106,7 +106,7 @@ export type ToExtension =
   | { type: 'ffp:area-picked'; pending: { rect: { x: number; y: number; w: number; h: number; dpr: number }; shot?: string; inside?: unknown; pageUrl: string } }
   | { type: 'ffp:open-panel'; view?: 'page' | 'system' | 'image' | 'detail'; select?: boolean; family?: string }
   | { type: 'ffp:close-panel-request' }
-  /** From the page: you turned Font Finder Plus off there (dock X or Esc). */
+  /** From the page: you turned Fynder off there (dock X or Esc). */
   | { type: 'ffp:user-off' }
   | { type: 'ffp:user-pause'; paused: boolean }
   | { type: 'ffp:tab-paused?' }

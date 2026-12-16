@@ -175,7 +175,7 @@ chrome.runtime.onConnect.addListener((port) => {
     await new Promise((r) => setTimeout(r, 600));
     if (openPanels.has(windowId)) return;
     tellTabs(windowId, false);
-    // Closing the panel with its X turns Font Finder Plus off on the page too,
+    // Closing the panel with its X turns Fynder off on the page too,
     // unless the dock's own panel button closed it (then only the panel goes).
     const kept = keepDock.get(windowId);
     keepDock.delete(windowId);

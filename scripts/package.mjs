@@ -1,4 +1,4 @@
-// Builds dist/ and zips it for the Chrome Web Store: release/font-finder-plus-<version>.zip
+// Builds dist/ and zips it for the Chrome Web Store: release/fynder-<version>.zip
 // No extra dependencies: a small zip writer using Node's zlib.
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -75,6 +75,6 @@ end.writeUInt32LE(cdSize, 12); end.writeUInt32LE(offset, 16);
 
 const outDir = path.join(root, 'release');
 fs.mkdirSync(outDir, { recursive: true });
-const out = path.join(outDir, `font-finder-plus-${manifest.version}.zip`);
+const out = path.join(outDir, `fynder-${manifest.version}.zip`);
 fs.writeFileSync(out, Buffer.concat([...local, ...central, end]));
 console.log(`Packed ${files.length} files: ${path.relative(root, out)} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);

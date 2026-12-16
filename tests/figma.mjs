@@ -142,7 +142,7 @@ check('settings are saved', sset?.settings?.specimen === false && sset.settings.
 const fenv = fakeFigma([...base]);
 vm.runInContext(code, vm.createContext({ figma: fenv.figma, __html__: '', console, setTimeout, clearTimeout, Promise, JSON, Math, Map, Set, Array, Object, String, Number, Error, RegExp, Uint8Array }));
 await new Promise((r) => setTimeout(r, 20));
-// Create the site's styles first, so JetBrains Mono (not in this Figma) has a Font Finder Plus style to link to.
+// Create the site's styles first, so JetBrains Mono (not in this Figma) has a Fynder style to link to.
 await run(fenv, { type: 'check', payload });
 await run(fenv, { type: 'build', payload, choices: [], opts: { styles: true, variables: false, specimen: false, naming: 'role' } });
 check('styles can be named by role (Settings)', fenv.log.styles.some((s) => s.name === 'Headings/Heading 1') && fenv.log.styles.every((s) => !s.name.startsWith('127.0.0.1/')), fenv.log.styles.map((s) => s.name).slice(0, 4).join(' | '));
@@ -163,7 +163,7 @@ check('Fix offers replacements this Figma has', haas?.candidates.length >= 1 && 
 const [fixedMsg] = await run(fenv, { type: 'fix-apply', map: { 'Neue Haas Unica': 'Arimo', 'JetBrains Mono': 'Geist Mono' }, link: true });
 const fx = fixedMsg?.result;
 check('Fix swaps missing fonts and keeps the weight', fx?.layers === 3 && !t1.hasMissingFont && !t4.hasMissingFont && t1.segments()[0].fontName.family === 'Arimo' && t1.segments()[1].fontName.style === 'Bold', JSON.stringify(t1.segments().map((s) => s.fontName)));
-check('Fix links runs to a matching Font Finder Plus text style', fx?.linked === 1 && !!t3.segments()[0].textStyleId && !t3.hasMissingFont, `${fx?.linked} linked, ${JSON.stringify(t3.segments()[0].fontName)}`);
+check('Fix links runs to a matching Fynder text style', fx?.linked === 1 && !!t3.segments()[0].textStyleId && !t3.hasMissingFont, `${fx?.linked} linked, ${JSON.stringify(t3.segments()[0].fontName)}`);
 check('Fix leaves installed fonts alone and is one undo step', t2.segments()[0].fontName.family === 'Fraunces' && fenv.log.undo === 1);
 const [scanned2] = await run(fenv, { type: 'fix-scan' });
 check('after fixing, nothing is left to fix', scanned2?.result?.fonts.length === 0);
@@ -234,7 +234,7 @@ await page.click('[data-go="home"]');
 // Bring a website in: a wrong paste, then the real one.
 await paste('hello');
 await page.waitForSelector('.alert');
-check('other pastes get a clear, short message', /Not from Font Finder Plus/.test(await mainText()) && /^Not from Font Finder Plus$/.test(await page.textContent('#toast')));
+check('other pastes get a clear, short message', /Not from Fynder/.test(await mainText()) && /^Not from Fynder$/.test(await page.textContent('#toast')));
 await shot('paste-error', true);
 await page.click('#showmanual');
 check('Paste into a box is offered', (await page.locator('#manual').count()) === 1 && (await page.locator('#readbox').isDisabled()));
@@ -346,7 +346,7 @@ try { wp = JSON.parse(copied); } catch {}
 check('Copy for Chrome copies the figma-type JSON', !!wp && Object.keys(wp).join(',') === 'ffp,v,name,site,styles' && wp.ffp === 'figma-type' && wp.v === 1 && wp.name === 'Northwind type' && wp.site === 'https://ledgerly.example/pricing', copied?.slice(0, 120));
 const d = wp?.styles?.find((s) => s.name === 'Display');
 check('each style carries role, family, weight and web units', wp?.styles?.length === 5 && !!d && Object.keys(d).join(',') === 'name,role,family,weight,size,lineHeight,letterSpacing' && d.role === 'h1' && d.family === 'Fraunces' && d.weight === 600 && d.size === 64 && d.lineHeight === 68 && d.letterSpacing === -0.02 && wp.styles.find((s) => s.name === 'Body')?.lineHeight === 20.4 && wp.styles.find((s) => s.name === 'Caption')?.role === 'caption', JSON.stringify(wp?.styles));
-check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open ledgerly.example/pricing, click Font Finder Plus, then System → Paste type from Figma.');
+check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open ledgerly.example/pricing, click Fynder, then System → Paste type from Figma.');
 check('Copy again sits under the empty-state text, like the other empty states', (await page.locator('.estate .eacts #copy').count()) === 1 && (await page.locator('.foot').count()) === 0);
 check('the site is remembered', await waitSent((m) => m.type === 'remember-site' && m.site === 'ledgerly.example/pricing'));
 check('no Open in Chrome button pretends to work', !/Open .* in Chrome/.test(await mainText()));

@@ -142,7 +142,7 @@ export function exportMine(format: 'css' | 'tailwind', rows: MyRow[], names: Nam
   const vars = fontVars(rows);
   const keys = styleNames(rows, names);
   const fams = vars.map((v) => `  --font-${v.slot}: ${quote(v.font.catalogFamily ?? v.font.name)}, ${GENERIC[v.font.classification]};`);
-  const head = `/* ${host}'s type in ${[...new Set(vars.map((v) => v.font.name))].join(' and ')}, made with Font Finder Plus */`;
+  const head = `/* ${host}'s type in ${[...new Set(vars.map((v) => v.font.name))].join(' and ')}, made with Fynder */`;
   const gi = googleImport(rows);
   const lines = [head];
   if (gi) lines.push(`@import url('${gi}');`);

@@ -275,7 +275,7 @@ export function FontDetail({ fontId, usage, tabId, pageHost, onBack, onShare, pa
           </a>
         )}
         {data.source === 'adobe' && !gf && <p className="dnote">This site loads it from Adobe Fonts. To use it, add it to a web project with your own Adobe plan (most Creative Cloud plans include Adobe Fonts), or license it from the foundry.</p>}
-        {data.source === 'image' && !gf && <p className="dnote">This font was named in an image. Font Finder Plus does not have its file, so previews below use a stand-in and its letters and languages cannot be checked.</p>}
+        {data.source === 'image' && !gf && <p className="dnote">This font was named in an image. Fynder does not have its file, so previews below use a stand-in and its letters and languages cannot be checked.</p>}
       </section>
 
       <SectionNav items={SECTIONS} />

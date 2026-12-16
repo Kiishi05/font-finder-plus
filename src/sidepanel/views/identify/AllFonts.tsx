@@ -384,7 +384,7 @@ export function WhereToGet({ name }: { name: string }) {
   const k = knownFont(name);
   if (k) return <a className="btn sm getlink" href={k.url} target="_blank" rel="noreferrer">{k.licence === 'commercial' ? `Buy from ${k.by}` : `Get it from ${k.by}`}</a>;
   return (
-    <a className="btn sm getlink" href={`https://www.google.com/search?q=${encodeURIComponent(`"${name}" font`)}`} target="_blank" rel="noreferrer" title="Not in the catalogues Font Finder Plus knows. Opens a web search.">
+    <a className="btn sm getlink" href={`https://www.google.com/search?q=${encodeURIComponent(`"${name}" font`)}`} target="_blank" rel="noreferrer" title="Not in the catalogues Fynder knows. Opens a web search.">
       Search the web
     </a>
   );

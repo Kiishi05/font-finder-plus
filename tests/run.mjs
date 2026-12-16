@@ -421,7 +421,7 @@ try {
   await panel.locator('button[aria-label="More"]').click();
   const [edl] = await Promise.all([panel.waitForEvent('download'), panel.locator('.lmenu button', { hasText: 'Export library' }).click()]);
   const backup = JSON.parse(fs.readFileSync(await edl.path(), 'utf8'));
-  check('library export has fonts, collections and boards', backup.format === 'font-finder-plus-library' && backup.savedFonts.length >= 1 && backup.collections.some((c) => c.name === 'Editorial') && backup.boards.length === 1);
+  check('library export has fonts, collections and boards', backup.format === 'fynder-library' && backup.savedFonts.length >= 1 && backup.collections.some((c) => c.name === 'Editorial') && backup.boards.length === 1);
   backup.collections.push({ id: 999, name: 'Imported set', color: '#3346FF', createdAt: 1 });
   backup.savedFonts.push({ fontId: 'Lora::google', collectionIds: [999], notes: 'from a backup', sitesSeen: ['example.com'], createdAt: 1, updatedAt: 1 });
   backup.fonts.push({ id: 'Lora::google', family: 'Lora', source: 'google', kind: 'web', classification: 'serif', licenseType: 'OFL', designers: [], catalogFamily: 'Lora', displayName: 'Lora', updatedAt: 1 });
@@ -578,7 +578,7 @@ try {
   const wf = await exported();
   check('Webflow export is a setup guide: fonts, variables, tag styles and classes', /Site settings > Fonts/.test(wf) && /Variables panel/.test(wf) && /All H1 Headings/.test(wf) && /Body \(All Pages\)/.test(wf), wf.slice(0, 160));
   check('one export dropdown with Copy and Download', (await panel.locator('#sys-export .sysdd').count()) === 1 && (await panel.locator('#sys-export button', { hasText: /^Copy$/ }).count()) === 1 && (await panel.locator('#sys-export button', { hasText: 'Download' }).count()) === 1);
-  await pickExport('Figma (Font Finder Plus plugin)');
+  await pickExport('Figma (Fynder plugin)');
   check('Figma is in the same dropdown, with Copy for Figma', (await panel.locator('#sys-export button', { hasText: 'Copy for Figma' }).count()) === 1);
   await pickExport('CSS variables');
   // Phase 10: type system health check
@@ -753,7 +753,7 @@ try {
   const fhn = fp?.fonts?.find((f) => f.name === 'Helvetica Neue LT Pro');
   await panel.waitForFunction(() => [...document.querySelectorAll('.pstatus button')].some((b) => b.textContent === 'Copied'), null, { timeout: 5000 }).catch(() => {});
   check('Copy for Figma says Copied on the button', (await panel.locator('.pstatus button', { hasText: /^Copied$/ }).count()) === 1);
-  check('Send to Figma copies the page for the plugin', figmaText.startsWith('FONT-FINDER-PLUS/FIGMA/1') && fp?.fonts?.length >= 4 && fp?.styles?.length >= 3, `${fp?.fonts?.length} fonts, ${fp?.styles?.length} styles, ${(figmaText.length / 1024).toFixed(0)} KB`);
+  check('Send to Figma copies the page for the plugin', figmaText.startsWith('FYNDER/FIGMA/1') && fp?.fonts?.length >= 4 && fp?.styles?.length >= 3, `${fp?.fonts?.length} fonts, ${fp?.styles?.length} styles, ${(figmaText.length / 1024).toFixed(0)} KB`);
   check('Figma payload has a stand-in, licence and vector preview for a paid font', fhn?.standIn?.family === 'Arimo' && /Monotype/.test(fhn?.getIt?.label ?? '') && fhn?.preview?.kind === 'svg' && fhn.preview.svg.includes('<path'), JSON.stringify({ s: fhn?.standIn, g: fhn?.getIt, p: fhn?.preview?.kind }));
   const fh1 = fp?.styles?.find((st) => st.size === 48);
   check('Copy for Figma reads sizes on a phone, a tablet and a desktop', fh1?.screens?.phone?.size === 32 && fh1.screens.tablet?.size === 40 && fh1.screens.desktop?.size === 48, JSON.stringify(fh1?.screens));
@@ -1223,7 +1223,7 @@ try {
   const postN = oc.namesFromContext(['Two fresh grotesks this week', 'noirblancrouge.com/fonts/lil-grot… — Lil Grotesk', 'usemodify.com/fonts/lunchtyp… — Lunchtype', '12 replies']);
   check('font names in the post around a picture are found (Lil Grotesk not confirmed, Lunchtype confirmed)', postN.some((n) => n.name === 'Lil Grotesk' && n.kind === 'unknown') && postN.some((n) => n.name === 'Lunchtype' && n.kind !== 'unknown'), JSON.stringify(postN.map((n) => [n.name, n.kind])));
   check('an ordinary post names no fonts', oc.namesFromContext(['Just landed in Lisbon', 'Great coffee and a long walk by the river today']).length === 0);
-  const zipN = oc.namesFromContext(['Latest extension zip, Figma plugin zip and checklist', 'ZIP font-finder-pl….0.zip 11.3 MB', 'ZIP font-find…-plugin.zip 7.2 MB', 'Font Finder Plus fonts and type']);
+  const zipN = oc.namesFromContext(['Latest extension zip, Figma plugin zip and checklist', 'ZIP font-finder-pl….0.zip 11.3 MB', 'ZIP font-find…-plugin.zip 7.2 MB', 'Fynder fonts and type']);
   check('file names in a screenshot are not read as font names (font-finder-plus.zip)', !zipN.some((n) => n.kind === 'unknown'), JSON.stringify(zipN.map((n) => [n.name, n.kind])));
   const labelN = oc.namesFromContext(['Font: Lil Grotesk', 'Typeface — Amiamie']);
   check('a labelled font name is still found ("Font: Lil Grotesk")', labelN.some((n) => n.name === 'Lil Grotesk') && labelN.some((n) => n.name === 'Amiamie'), JSON.stringify(labelN.map((n) => n.name)));

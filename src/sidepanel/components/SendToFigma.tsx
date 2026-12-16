@@ -5,7 +5,7 @@ import { buildFigmaPayload } from '../lib/figma';
 import { copyToClipboard } from '../lib/hooks';
 import { Icon } from './Icon';
 
-/** Copies the page's fonts and type styles for the Font Finder Plus Figma plugin. */
+/** Copies the page's fonts and type styles for the Fynder Figma plugin. */
 export function SendToFigma({ scan, tabId, system, toast, primary, label = 'Send to Figma', className = 'btn sm' }: { scan: PageScan; tabId: number | null; system?: SystemScan | null; toast: (m: string) => void; primary?: boolean; label?: string; className?: string }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -33,7 +33,7 @@ export function SendToFigma({ scan, tabId, system, toast, primary, label = 'Send
       className={`${className}${primary ? ' primary' : ''}`}
       onClick={send}
       disabled={busy || tabId == null}
-      title="Copies every font, its licence, a free stand-in and the type styles for the Font Finder Plus Figma plugin"
+      title="Copies every font, its licence, a free stand-in and the type styles for the Fynder Figma plugin"
     >
       <Icon icon={copied ? Tick02Icon : FigmaIcon} size={15} />
       {busy ? 'Preparing…' : copied ? 'Copied' : label}

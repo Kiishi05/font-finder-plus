@@ -1,4 +1,4 @@
-// Font Finder Plus for Figma. Takes what the browser extension copied (a
+// Fynder for Figma. Takes what the browser extension copied (a
 // website's fonts and text styles), shows which fonts this Figma has, and builds
 // text styles, variables and a specimen page. Free stand-ins fill in for fonts
 // that are not installed; "Check again" swaps the real fonts in once they are.
@@ -24,7 +24,7 @@ const FALLBACKS: Record<string, string[]> = {
   serif: ['Source Serif 4', 'Merriweather', 'Lora', 'Georgia', 'Times New Roman'],
   script: ['Dancing Script', 'Pacifico'],
 };
-/** Common sans serifs, for a missing font Font Finder Plus knows nothing about. */
+/** Common sans serifs, for a missing font Fynder knows nothing about. */
 const SANS = ['Inter', 'Arimo', 'Roboto', 'Helvetica Neue', 'Helvetica', 'Arial'];
 const TIMEOUT = 8000;
 
@@ -68,7 +68,7 @@ let uiFonts: { regular: FontName; medium: FontName; semibold: FontName; bold: Fo
 async function loadUiFonts() {
   if (uiFonts) return uiFonts;
   const ix = await getIndex();
-  // Font Finder Plus's own font is Geist; Inter (always in Figma) when Geist is not available.
+  // Fynder's own font is Geist; Inter (always in Figma) when Geist is not available.
   const uiFam = findFamily(ix, ['Geist', UI_FAMILY]);
   const fam = uiFam ? uiFam.family : 'Inter';
   const styles = uiFam?.styles ?? ['Regular', 'Medium', 'Semi Bold', 'Bold'];
@@ -271,7 +271,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       st.textCase = textCase(s.transform);
       st.description = u.real
         ? `${f.name} ${s.weight}${italic ? ' italic' : ''}, ${lhText(s)}. From ${site}.`
-        : `Real font: ${f.name} ${s.weight}${italic ? ' italic' : ''} (not installed). Stand-in: ${font.family} ${font.style}. From ${site}. Run Font Finder Plus > Check again after installing it.`;
+        : `Real font: ${f.name} ${s.weight}${italic ? ' italic' : ''} (not installed). Stand-in: ${font.family} ${font.style}. From ${site}. Run Fynder > Check again after installing it.`;
       const saved: Saved = { realNames: namesOf(f).filter((x): x is string => !!x), weight: s.weight, italic, site, font: f.name, licence: f.licence.type };
       st.setPluginData('ffp', JSON.stringify(saved));
       if (collection) {
@@ -628,7 +628,7 @@ async function pictureStyles(list: PicStyle[]) {
     st.fontName = font;
     st.fontSize = Math.max(1, Math.round(s.size));
     st.lineHeight = { unit: 'AUTO' };
-    st.description = `${font.family} ${font.style}, found in a picture by Font Finder Plus.`;
+    st.description = `${font.family} ${font.style}, found in a picture by Fynder.`;
     names.push(s.name);
   }
   if (names.length) figma.commitUndo();
@@ -679,7 +679,7 @@ function candidatesFor(family: string, ix: Index): { list: Candidate[]; licence:
   };
   // The same family under another name, or with other styles (only the style is missing).
   add(family, null);
-  // The look-alikes Font Finder Plus found for it, from the last paste.
+  // The look-alikes Fynder found for it, from the last paste.
   const f = lastPayload?.fonts.find((x) => namesOf(x).some((n) => n && squash(n) === squash(family)));
   if (f) {
     add(f.standIn?.family, f.standIn?.score ?? null);
@@ -886,7 +886,7 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
     } else if (msg.type === 'build') {
       const r = await build(msg.payload as FigmaPayload, msg.choices as Choice[], msg.opts as Opts);
       figma.ui.postMessage({ type: 'built', result: r });
-      figma.notify(`Font Finder Plus: ${r.styles} text styles${r.page ? ` and the page "${r.page}"` : ''} created.`);
+      figma.notify(`Fynder: ${r.styles} text styles${r.page ? ` and the page "${r.page}"` : ''} created.`);
     } else if (msg.type === 'recheck') {
       const result = await recheck();
       figma.ui.postMessage({ type: 'rechecked', result: { ...result, standIns: await standInSummary() } });
@@ -923,7 +923,7 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
       figma.ui.postMessage({ type: 'pic-styled', result: await pictureStyles(msg.styles as PicStyle[]) });
     } else if (msg.type === 'pic-text') {
       const r = await pictureText(msg.lines as PicLine[], Number(msg.width));
-      figma.notify(`Font Finder Plus: ${r.layers} text layers made from the picture.`);
+      figma.notify(`Fynder: ${r.layers} text layers made from the picture.`);
       figma.ui.postMessage({ type: 'pic-texted', result: r });
     } else if (msg.type === 'pic-show-styles') {
       figma.notify('The styles are in the Text styles list (Picture).');

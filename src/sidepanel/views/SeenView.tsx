@@ -53,7 +53,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
     toast(list.includes(h) ? `Paused on ${h}` : `Recording again on ${h}`);
   };
   // With access to every site, each page you open is kept (in the background).
-  // Without it, only the pages you read with Font Finder Plus.
+  // Without it, only the pages you read with Fynder.
   const [access, setAccess] = useState<boolean | null>(null);
   useEffect(() => { hasAllSitesAccess().then(setAccess); }, []);
   const allowAll = async () => {
@@ -115,7 +115,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
         {recbar}
         <EmptyState drawing="plain" title="Nothing recorded yet">
           {access === false
-            ? <p>Read a site with Font Finder Plus<br />and its fonts show up here.</p>
+            ? <p>Read a site with Fynder<br />and its fonts show up here.</p>
             : <p>Browse as usual. The fonts on pages<br />you open show up here.</p>}
         </EmptyState>
       </div>

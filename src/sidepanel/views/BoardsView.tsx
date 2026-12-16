@@ -171,7 +171,7 @@ export function BoardEditor({ id, onBack, toast }: { id: number; onBack: () => v
           </div>
         </div>
         <div className="lbswitch">
-          <span className="st2"><b>Show the credit line</b><span>“Font Finder Plus” at the bottom</span></span>
+          <span className="st2"><b>Show the credit line</b><span>“Fynder” at the bottom</span></span>
           <button className="switch" role="switch" aria-checked={watermark} aria-label="Show the credit line" onClick={() => setWatermark(!watermark)} />
         </div>
       </Block>

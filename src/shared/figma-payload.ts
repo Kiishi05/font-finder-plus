@@ -1,10 +1,12 @@
-// What Font Finder Plus copies for its Figma plugin. The extension writes it to
+// What Fynder copies for its Figma plugin. The extension writes it to
 // the clipboard; the plugin reads it from a paste. Shared by both sides.
 import { NOT_TEXT_FONT } from './nottext';
 import type { LicenseType } from './types';
 
 /** First line of the copied text, so the plugin can tell it apart from other pastes. */
-export const FIGMA_MARK = 'FONT-FINDER-PLUS/FIGMA/1';
+export const FIGMA_MARK = 'FYNDER/FIGMA/1';
+/** What copies made before the name changed start with. Still read. */
+const OLD_MARKS = ['FONT-FINDER-PLUS/FIGMA/1'];
 
 export type FigmaPreview =
   | { kind: 'svg'; svg: string; width: number; height: number }
@@ -78,12 +80,13 @@ export interface FigmaPayload {
   scale: { ratio: number; name: string } | null;
 }
 
-/** Read a paste. Returns null when it is not from Font Finder Plus. */
+/** Read a paste. Returns null when it is not from Fynder. */
 export function parsePayload(text: string): FigmaPayload | null {
   const t = text.trim();
-  if (!t.startsWith(FIGMA_MARK)) return null;
+  const mark = [FIGMA_MARK, ...OLD_MARKS].find((m) => t.startsWith(m));
+  if (!mark) return null;
   try {
-    const p = JSON.parse(t.slice(FIGMA_MARK.length).trim()) as FigmaPayload;
+    const p = JSON.parse(t.slice(mark.length).trim()) as FigmaPayload;
     if (!(p && p.version === 1 && Array.isArray(p.fonts) && Array.isArray(p.styles))) return null;
     // Never stand in with a font that is not for text (a barcode or icon font), even from an older copy.
     const textual = (family: string | undefined) => !!family && !NOT_TEXT_FONT.test(family);

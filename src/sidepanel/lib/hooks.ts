@@ -112,7 +112,7 @@ function scanOnce(tabId: number, key: string): Promise<ScanReply | null> {
 }
 
 /**
- * Fonts I've seen: read the page you are on as soon as Font Finder Plus can
+ * Fonts I've seen: read the page you are on as soon as Fynder can
  * reach it, whichever view the panel shows, and keep its fonts.
  */
 export function useRecordCurrentPage(tabId: number | null, url: string | undefined, reachable: boolean, enabled: boolean) {

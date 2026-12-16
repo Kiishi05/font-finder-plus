@@ -1,5 +1,5 @@
 // Fonts I've seen: an optional history of the fonts on pages you read with
-// Font Finder Plus. On unless turned off in Settings; kept only in this
+// Fynder. On unless turned off in Settings; kept only in this
 // browser's local database; paused or deleted per site, or all at once.
 import { db } from './db';
 import { getSettings, setSettings } from './settings';
