@@ -32,7 +32,10 @@ export function orderImageMatches<T extends Ranked>(list: T[], limit: number): T
     out.push(...sorted.slice(i, j).sort((a, b) => (googleFamily(a.family)?.p ?? 9999) - (googleFamily(b.family)?.p ?? 9999)));
     i = j;
   }
-  return out.slice(0, limit);
+  // The order always follows the score people see: a font shown at 89% never sits under one at 87%.
+  // The tie rules above only decide between fonts that show the same score.
+  const shown = (r: T) => shownScore(r.total);
+  return out.map((r, k) => ({ r, k })).sort((a, b) => shown(b.r) - shown(a.r) || a.k - b.k).map((x) => x.r).slice(0, limit);
 }
 
 export type Verdict = 'exact' | 'close' | 'unlikely';

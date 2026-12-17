@@ -23,7 +23,7 @@ export interface ImageMatch {
   /** A font the page itself uses (not from Google Fonts). */
   onPage: boolean;
   /** A font built into this computer (SF Pro on a Mac, Segoe UI on Windows): drawn with this CSS. */
-  system?: { css: string; where: string };
+  system?: { css: string; where: string; installed?: true };
 }
 
 export interface PageFontFile { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null }
@@ -65,6 +65,40 @@ function installed(css: string): boolean {
   return ['monospace', 'serif', 'sans-serif'].filter((f) => Math.abs(width(`${css}, ${f}`) - width(f)) > 0.5).length >= 2;
 }
 
+/**
+ * Fonts installed on this computer that are not in the letter index (bought or downloaded fonts:
+ * Gotham, Helvetica Now, a studio's own font). They cannot be read either, so their letters are
+ * drawn by the browser too. Nothing is uploaded: the comparison happens here.
+ */
+let localFamilies: string[] = [];
+const localSet = new Set<string>();
+const NOT_LATIN_TEXT = /emoji|symbol|wingding|webding|dingbat|braille|ornament|lastresort|icon|marlett|bodoni ornaments|zapf dingbats|^\./i;
+export function useLocalFamilies(families: string[]): void {
+  const known = new Set(meta.families.map((f) => f.toLowerCase()));
+  const next = [...new Set(families)].filter((f) => f && !known.has(f.toLowerCase()) && !NOT_LATIN_TEXT.test(f) && !SYSTEM_FONTS.some((x) => x.family === f)).slice(0, 600);
+  if (next.join('|') === localFamilies.join('|')) return;
+  localFamilies = next;
+  systemPrints = null;
+}
+/** Asks Chrome for the fonts on this computer when it is already allowed, or when `ask` (from a click). */
+export async function loadLocalFamilies(ask = false): Promise<boolean> {
+  const w = window as unknown as { queryLocalFonts?: () => Promise<{ family: string }[]> };
+  if (typeof w.queryLocalFonts !== 'function') return false;
+  try {
+    if (!ask) {
+      const st = await navigator.permissions.query({ name: 'local-fonts' as PermissionName });
+      if (st.state !== 'granted') return false;
+    }
+    useLocalFamilies((await w.queryLocalFonts()).map((f) => f.family));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const localFamiliesCount = () => localFamilies.length;
+/** Whether this browser can list installed fonts at all (Chrome on a computer). */
+export const localFontsCanAsk = () => typeof (window as unknown as { queryLocalFonts?: unknown }).queryLocalFonts === 'function';
+
 interface SystemPrints { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null; regularPrints: Uint8Array; boldPrints: Uint8Array | null; system: true }
 let systemPrints: SystemPrints[] | null = null;
 /** Letter prints of the fonts built into this computer, drawn once. */
@@ -87,11 +121,24 @@ function systemFonts(): SystemPrints[] {
     seen.add(key);
     systemPrints.push({ family: f.family, regular: null, bold: null, regularPrints: regular, boldPrints: recordsFromCanvas(f.css, '700'), system: true });
   }
+  localSet.clear();
+  for (const family of localFamilies) {
+    const css = `"${family.replace(/"/g, '')}"`;
+    if (!installed(css)) continue;
+    const regular = recordsFromCanvas(css, '400');
+    if (!regular) continue;
+    const key = Array.from(regular.subarray(0, 400)).join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    localSet.add(family);
+    systemPrints.push({ family, regular: null, bold: null, regularPrints: regular, boldPrints: recordsFromCanvas(css, '700'), system: true });
+  }
   return systemPrints;
 }
-const systemInfo = (family: string) => {
+const systemInfo = (family: string): { css: string; where: string; installed?: true } | undefined => {
   const f = SYSTEM_FONTS.find((x) => x.family === family);
-  return f ? { css: f.css, where: f.where } : undefined;
+  if (f) return { css: f.css, where: f.where };
+  return localSet.has(family) ? { css: `"${family.replace(/"/g, '')}"`, where: 'this computer', installed: true } : undefined;
 };
 
 let worker: Worker | null = null;
@@ -137,7 +184,7 @@ export function matchGlyphs(glyphs: QueryGlyph[], limit = 10, extra: PageFontFil
           const score = Math.round(Math.max(0, Math.min(1, (x.total - 0.75) / 0.23)) * 100);
           if (x.onPage) parts.unshift('A font this page uses.');
           const system = x.system ? systemInfo(x.family) : undefined;
-          if (system) parts.unshift(`A font built into ${system.where}.`);
+          if (system) parts.unshift(system.installed ? 'A font installed on this computer.' : `A font built into ${system.where}.`);
           return { family: x.family, bold: x.bold, score, reason: parts.join(' '), best, missing: x.missing, onPage: x.onPage, ...(system ? { system } : {}) };
         }),
       );

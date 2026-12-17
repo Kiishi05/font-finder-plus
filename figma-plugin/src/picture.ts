@@ -3,8 +3,8 @@
 import { googleFamily } from '../../src/shared/catalog';
 import { freeFont } from '../../src/shared/freecatalog';
 import { imageVerdict, type Verdict } from '../../src/shared/imagerank';
-import { averaged, blockSize, blocksFor, sameFontGroups } from '../../src/sidepanel/lib/fontgroups';
-import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, scaleLine } from '../../src/sidepanel/lib/imageprep';
+import { averaged, blockSize, blocksFor, sameFontGroups, settleWeak } from '../../src/sidepanel/lib/fontgroups';
+import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, readingSize, scaleLine } from '../../src/sidepanel/lib/imageprep';
 import { matchGlyphs, setMatcherSource, type ImageMatch } from '../../src/sidepanel/lib/matcher';
 import { recognize, setOcrSource, type OcrLine } from '../../src/sidepanel/lib/ocr';
 import { splitSamples } from '../../src/sidepanel/lib/segments';
@@ -131,7 +131,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
   let lines: OcrLine[] = splitSamples(await recognize(img, (p) => step(0, '', p)));
   const heights = lines.map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
   const typical = heights[Math.floor(heights.length / 2)] ?? 0;
-  if (typical && typical < 16 && img.width * img.height * 4 < 30e6) {
+  if (typical && (typical < 16 || readingSize(lines) < 24) && img.width * img.height * 4 < 30e6) {
     img = enlarge(img, 2);
     lines = lines.map((l) => scaleLine(l, 2));
     k *= 2;
@@ -141,10 +141,10 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
   const lists: ImageMatch[][] = [];
   for (let i = 0; i < blocks.length; i++) {
     const glyphs = cutGlyphs(img, blocks[i].lines, {});
-    lists.push(glyphs.length >= 2 ? await matchGlyphs(glyphs, 80).catch(() => []) : []);
+    lists.push(glyphs.length >= 2 ? await matchGlyphs(glyphs, glyphs.length < 4 ? 600 : 80).catch(() => []) : []);
     step(2, `${i + 1} of ${blocks.length}`, (i + 1) / blocks.length);
   }
-  const allGroups = sameFontGroups(lists, blocks.map(() => false));
+  const allGroups = settleWeak(sameFontGroups(lists, blocks.map(() => false)), lists, blocks.map((b) => b.text.replace(/\W/g, '').length), blocks.map(() => false)).groups;
   const groups = allGroups.filter((g) => g.some((i) => lists[i]?.length));
   const px = original.getContext('2d')!.getImageData(0, 0, original.width, original.height);
   const bgRgb = edgeColour(px);
@@ -157,7 +157,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
       letters = glyphs.length;
       const sizes = g.map((i) => blockSize(blocks[i]));
       const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
-      all = mixed ? averaged(g.map((i) => lists[i] ?? [])) : await matchGlyphs(glyphs, 80).catch(() => all);
+      all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : await matchGlyphs(glyphs, 80).catch(() => all);
     }
     // Only real look-alikes: the best, then others over 30% and within 5 points of it.
     const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - 5)).slice(0, 4);
@@ -167,6 +167,15 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     // Lowercase letters without ascenders are about half the font size in most fonts.
     const size = Math.round(Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
     fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), size, lines: ls.map(box), crop: cropOf(original, box(ls[0])) });
+  }
+  // Two results naming the same family (a bold header row and the list under it) are one font.
+  for (let a = 0; a < fonts.length; a++) {
+    for (let b = fonts.length - 1; b > a; b--) {
+      if (fonts[a].matches[0]?.family !== fonts[b].matches[0]?.family) continue;
+      const [big, small] = fonts[a].lines.length >= fonts[b].lines.length ? [fonts[a], fonts[b]] : [fonts[b], fonts[a]];
+      fonts[a] = { ...big, size: Math.max(big.size, small.size), lines: [...big.lines, ...small.lines].sort((x, y) => x.y - y.y || x.x - y.x) };
+      fonts.splice(b, 1);
+    }
   }
   fonts.sort((a, b) => b.size - a.size);
   // Lines in no matched font still belong in the editable copy.

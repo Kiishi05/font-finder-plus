@@ -26,52 +26,104 @@ interface IndustryInfo {
   label: string;
   /** Kinds of font this industry usually stays away from, and why. */
   avoid: { test: (f: string) => boolean; what: string; why: string }[];
+  /** Looks that feel wrong here, as a heading or as body text. */
+  off?: Style[];
   heading: string[];
   body: string[];
   /** Said when the fonts fit. */
   fits: string;
 }
+/**
+ * The look of a font, the way a designer sorts them: what people feel before they read a word.
+ * Measured from the letters (contrast, width, the "a"), with the catalogue's kind.
+ */
+export type Style = 'elegant' | 'book' | 'slab' | 'grotesk' | 'geometric' | 'humanist' | 'rounded' | 'condensed' | 'mono' | 'script' | 'display' | 'chunky';
+export function styleOf(family: string): Style | null {
+  const k = kindOf(family);
+  if (k === 'mono') return 'mono';
+  if (k === 'script') return 'script';
+  if (isRoundedFamily(family)) return 'rounded';
+  const s = shapeOf(family);
+  if (k === 'unknown' || !s) return null;
+  const con = s.contrast ?? 1;
+  if (k === 'serif') {
+    if (/\bSlab\b/i.test(family) || con < 1.35) return 'slab';
+    // Capitals only (Cinzel, Trajan-like): carved, classical.
+    if (s.x / s.cap >= 0.85) return 'elegant';
+    return con >= 2.85 ? 'elegant' : 'book';
+  }
+  if (k === 'display') {
+    if (con >= 4) return 'elegant';
+    // Joined-up, slanted letters (Lobster): a script, whatever the catalogue says.
+    if ((s.sq ?? 1) < 0.7) return 'script';
+    if (s.w >= 0.68 || (s.stem ?? 0) >= 0.17 || /\b(Pixel|2P|Bit|Bungee|Blocks?)\b/i.test(family)) return 'chunky';
+    if ((s.round ?? 0) >= 0.95 && (s.tl ?? 1) < 0.75) return 'rounded';
+    return 'display';
+  }
+  // Sans.
+  if (con >= 4) return 'elegant';
+  if (s.w <= 0.46 || s.x / s.cap >= 0.95 || /\b(Condensed|Compressed|Narrow)\b/.test(family)) return 'condensed';
+  if (s.a2 === 0 || ((s.round ?? 0) >= 0.99 && (s.ap ?? 1) < 0.4)) return 'geometric';
+  if ((s.ap ?? 0) >= 0.4) return 'humanist';
+  return 'grotesk';
+}
+/** What each look says, in a few words (shown under "may not suit"). */
+const FEELS: Record<Style, string> = {
+  elegant: 'High-contrast serifs feel formal and grown-up',
+  book: 'Traditional book serifs feel classic and serious',
+  slab: 'Slab serifs feel sturdy and rugged',
+  grotesk: 'Plain sans serifs feel neutral and businesslike',
+  geometric: 'Geometric sans serifs feel modern and clean',
+  humanist: 'Open sans serifs feel friendly and plain',
+  rounded: 'Rounded letters feel soft and playful',
+  condensed: 'Tall, narrow letters feel loud and urgent',
+  mono: 'Mono letters feel technical, like code',
+  script: 'Handwritten letters feel casual and personal',
+  display: 'Decorative letters can feel like a gimmick',
+  chunky: 'Chunky display letters feel like a toy or a game',
+};
+
 const isKind = (k: Classification) => (f: string) => kindOf(f) === k;
 const rounded = (f: string) => isRoundedFamily(f);
 const SCRIPT = { test: isKind('script'), what: 'a handwritten font', why: 'reads as too casual' };
 const DISPLAY_BODY = { test: isKind('display'), what: 'a decorative display font', why: 'can feel like a gimmick' };
 export const INDUSTRIES: Record<Industry, IndustryInfo> = {
-  tech: { label: 'Tech and software', avoid: [SCRIPT], heading: ['Inter', 'Geist', 'Space Grotesk', 'Manrope'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Clean, even shapes suit software and data.' },
-  finance: { label: 'Finance and banking', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Inter', 'IBM Plex Sans', 'Source Serif 4', 'Manrope'], body: ['Inter', 'IBM Plex Sans', 'Public Sans'], fits: 'Steady, sober shapes build trust.' },
-  health: { label: 'Health and care', avoid: [SCRIPT, DISPLAY_BODY], heading: ['Nunito Sans', 'Source Sans 3', 'Lora', 'DM Sans'], body: ['Source Sans 3', 'Nunito Sans', 'Atkinson Hyperlegible'], fits: 'Open, friendly shapes that stay easy to read.' },
-  education: { label: 'Education', avoid: [SCRIPT], heading: ['Lexend', 'Fraunces', 'Nunito', 'Literata'], body: ['Lexend', 'Atkinson Hyperlegible', 'Literata'], fits: 'Clear letters that are easy for every reader.' },
-  kids: { label: 'Kids and play', avoid: [], heading: ['Baloo 2', 'Fredoka', 'Nunito', 'Sniglet'], body: ['Nunito', 'Andika', 'Lexend'], fits: 'Soft, friendly shapes suit young readers.' },
-  fashion: { label: 'Fashion', avoid: [{ test: rounded, what: 'a rounded font', why: 'reads as casual, not refined' }], heading: ['Playfair Display', 'Bodoni Moda', 'Cormorant Garamond', 'Italiana'], body: ['Jost', 'Montserrat', 'Inter'], fits: 'High contrast and fine detail feel refined.' },
-  food: { label: 'Food and drink', avoid: [], heading: ['Fraunces', 'Young Serif', 'DM Serif Display', 'Bricolage Grotesque'], body: ['DM Sans', 'Work Sans', 'Inter'], fits: 'Warm shapes with character suit food.' },
-  editorial: { label: 'News and publishing', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too light' }], heading: ['Newsreader', 'Playfair Display', 'Source Serif 4', 'Fraunces'], body: ['Source Serif 4', 'Newsreader', 'Literata', 'Inter'], fits: 'Book-like text faces are made for long reading.' },
-  legal: { label: 'Legal and government', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Public Sans', 'Source Serif 4', 'Libre Baskerville', 'IBM Plex Sans'], body: ['Public Sans', 'Source Sans 3', 'Source Serif 4'], fits: 'Plain, formal shapes read as serious and fair.' },
-  creative: { label: 'Creative studio', avoid: [], heading: ['Syne', 'Space Grotesk', 'Instrument Serif', 'Bricolage Grotesque'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Room for character: let the heading lead.' },
-  art: { label: 'Art and design', avoid: [], heading: ['Instrument Serif', 'Syne', 'Fraunces', 'DM Serif Display'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Expressive headings with a quiet body let the work lead.' },
-  architecture: { label: 'Architecture', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Manrope', 'Archivo', 'Cormorant Garamond', 'Jost'], body: ['Inter', 'Manrope', 'Work Sans'], fits: 'Precise, geometric shapes echo built space.' },
-  retail: { label: 'Shopping and retail', avoid: [SCRIPT], heading: ['DM Sans', 'Outfit', 'Plus Jakarta Sans', 'Playfair Display'], body: ['Inter', 'DM Sans', 'Plus Jakarta Sans'], fits: 'Clear, friendly shapes keep prices and products easy to scan.' },
-  travel: { label: 'Travel and hospitality', avoid: [], heading: ['Fraunces', 'Playfair Display', 'Outfit', 'DM Serif Display'], body: ['Inter', 'DM Sans', 'Nunito Sans'], fits: 'Warm headings invite; a plain body keeps bookings clear.' },
-  sports: { label: 'Sports and fitness', avoid: [SCRIPT], heading: ['Oswald', 'Barlow Condensed', 'Anton', 'Archivo'], body: ['Barlow', 'Inter', 'Archivo'], fits: 'Strong, condensed headings feel fast and bold.' },
-  games: { label: 'Games', avoid: [], heading: ['Press Start 2P', 'Bungee', 'Russo One', 'Space Grotesk'], body: ['Inter', 'Rubik', 'Space Grotesk'], fits: 'Headings can play; keep the body easy to read.' },
-  music: { label: 'Music and entertainment', avoid: [], heading: ['Syne', 'Bebas Neue', 'Anton', 'Unbounded'], body: ['Inter', 'DM Sans', 'Manrope'], fits: 'Loud, poster-like headings suit shows and releases.' },
-  nonprofit: { label: 'Charity and non-profit', avoid: [DISPLAY_BODY], heading: ['Source Serif 4', 'Nunito Sans', 'Lora', 'Public Sans'], body: ['Source Sans 3', 'Public Sans', 'Nunito Sans'], fits: 'Honest, open shapes build trust.' },
-  beauty: { label: 'Beauty and wellness', avoid: [], heading: ['Cormorant Garamond', 'Italiana', 'Playfair Display', 'Marcellus'], body: ['Jost', 'Lato', 'Nunito Sans'], fits: 'Light, elegant shapes feel calm and cared for.' },
-  automotive: { label: 'Cars and transport', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Archivo', 'Barlow', 'Saira', 'Rajdhani'], body: ['Inter', 'Barlow', 'Archivo'], fits: 'Wide, engineered shapes feel solid and fast.' },
-  advertising: { label: 'Advertising and art direction', avoid: [], heading: ['Syne', 'Instrument Serif', 'Bricolage Grotesque', 'Anton'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Bold headings sell the idea; a plain body keeps it clear.' },
-  marketing: { label: 'Marketing and agencies', avoid: [SCRIPT], heading: ['Plus Jakarta Sans', 'Bricolage Grotesque', 'Outfit', 'Space Grotesk'], body: ['Inter', 'DM Sans', 'Plus Jakarta Sans'], fits: 'Confident, friendly shapes that read fast.' },
-  photography: { label: 'Photography', avoid: [], heading: ['Cormorant Garamond', 'Instrument Serif', 'Jost', 'Syne'], body: ['Inter', 'Jost', 'DM Sans'], fits: 'Quiet, thin type steps back so the pictures lead.' },
-  film: { label: 'Film and video', avoid: [], heading: ['Bebas Neue', 'Oswald', 'Playfair Display', 'Syne'], body: ['Inter', 'DM Sans', 'Manrope'], fits: 'Tall, poster-like headings feel cinematic.' },
-  interior: { label: 'Interior design', avoid: [], heading: ['Cormorant Garamond', 'Marcellus', 'Jost', 'DM Serif Display'], body: ['Jost', 'Inter', 'Lato'], fits: 'Elegant, airy shapes feel styled and calm.' },
-  realestate: { label: 'Real estate', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too casual' }], heading: ['Playfair Display', 'Manrope', 'DM Serif Display', 'Outfit'], body: ['Inter', 'Manrope', 'DM Sans'], fits: 'Solid, polished shapes build trust in big buys.' },
-  luxury: { label: 'Luxury and jewellery', avoid: [{ test: rounded, what: 'a rounded font', why: 'reads as casual, not refined' }], heading: ['Bodoni Moda', 'Cormorant Garamond', 'Italiana', 'Cinzel'], body: ['Jost', 'Lato', 'Inter'], fits: 'High contrast and fine serifs feel rare and costly.' },
-  events: { label: 'Weddings and events', avoid: [], heading: ['Cormorant Garamond', 'Playfair Display', 'Great Vibes', 'Italiana'], body: ['Lato', 'Jost', 'Nunito Sans'], fits: 'Graceful headings feel special; keep details plain.' },
-  crypto: { label: 'Crypto and Web3', avoid: [SCRIPT], heading: ['Space Grotesk', 'Unbounded', 'Sora', 'Geist'], body: ['Inter', 'Geist', 'Sora'], fits: 'Sharp, technical shapes feel new and precise.' },
-  ai: { label: 'AI products', avoid: [SCRIPT], heading: ['Geist', 'Inter', 'Instrument Serif', 'Sora'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Calm, neutral shapes keep the product clear.' },
-  science: { label: 'Science and research', avoid: [SCRIPT, DISPLAY_BODY], heading: ['IBM Plex Sans', 'Source Serif 4', 'Inter', 'Newsreader'], body: ['Source Serif 4', 'IBM Plex Sans', 'Inter'], fits: 'Plain, exact shapes suit facts and data.' },
-  energy: { label: 'Energy and sustainability', avoid: [SCRIPT], heading: ['Manrope', 'Outfit', 'Fraunces', 'DM Sans'], body: ['Inter', 'DM Sans', 'Nunito Sans'], fits: 'Fresh, open shapes feel clean and hopeful.' },
-  consulting: { label: 'Consulting and business', avoid: [SCRIPT, DISPLAY_BODY], heading: ['Inter', 'Source Serif 4', 'Manrope', 'Libre Baskerville'], body: ['Inter', 'Source Sans 3', 'IBM Plex Sans'], fits: 'Plain, steady shapes look expert and sure.' },
-  construction: { label: 'Construction and industry', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Archivo', 'Oswald', 'Barlow Condensed', 'Roboto Condensed'], body: ['Inter', 'Barlow', 'Roboto'], fits: 'Strong, square shapes feel tough and reliable.' },
-  pets: { label: 'Pets and animals', avoid: [], heading: ['Fredoka', 'Baloo 2', 'Nunito', 'Bricolage Grotesque'], body: ['Nunito', 'DM Sans', 'Nunito Sans'], fits: 'Soft, warm shapes feel friendly and caring.' },
-  faith: { label: 'Faith and community', avoid: [DISPLAY_BODY], heading: ['Lora', 'Cormorant Garamond', 'Source Serif 4', 'Nunito Sans'], body: ['Source Sans 3', 'Lato', 'Nunito Sans'], fits: 'Warm, timeless shapes feel welcoming.' },
+  tech: { label: 'Tech and software', off: ['script', 'elegant', 'chunky'], avoid: [SCRIPT], heading: ['Inter', 'Geist', 'Space Grotesk', 'Manrope'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Clean, even shapes suit software and data.' },
+  finance: { label: 'Finance and banking', off: ['script', 'rounded', 'display', 'chunky', 'condensed'], avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Inter', 'IBM Plex Sans', 'Source Serif 4', 'Manrope'], body: ['Inter', 'IBM Plex Sans', 'Public Sans'], fits: 'Steady, sober shapes build trust.' },
+  health: { label: 'Health and care', off: ['script', 'chunky', 'condensed', 'display'], avoid: [SCRIPT, DISPLAY_BODY], heading: ['Nunito Sans', 'Source Sans 3', 'Lora', 'DM Sans'], body: ['Source Sans 3', 'Nunito Sans', 'Atkinson Hyperlegible'], fits: 'Open, friendly shapes that stay easy to read.' },
+  education: { label: 'Education', off: ['script', 'chunky', 'condensed'], avoid: [SCRIPT], heading: ['Lexend', 'Fraunces', 'Nunito', 'Literata'], body: ['Lexend', 'Atkinson Hyperlegible', 'Literata'], fits: 'Clear letters that are easy for every reader.' },
+  kids: { label: 'Kids and play', off: ['elegant', 'condensed', 'mono', 'book'], avoid: [], heading: ['Baloo 2', 'Fredoka', 'Nunito', 'Sniglet'], body: ['Nunito', 'Andika', 'Lexend'], fits: 'Soft, friendly shapes suit young readers.' },
+  fashion: { label: 'Fashion', off: ['rounded', 'chunky', 'mono', 'slab'], avoid: [{ test: rounded, what: 'a rounded font', why: 'reads as casual, not refined' }], heading: ['Playfair Display', 'Bodoni Moda', 'Cormorant Garamond', 'Italiana'], body: ['Jost', 'Montserrat', 'Inter'], fits: 'High contrast and fine detail feel refined.' },
+  food: { label: 'Food and drink', off: ['mono', 'chunky'], avoid: [], heading: ['Fraunces', 'Young Serif', 'DM Serif Display', 'Bricolage Grotesque'], body: ['DM Sans', 'Work Sans', 'Inter'], fits: 'Warm shapes with character suit food.' },
+  editorial: { label: 'News and publishing', off: ['rounded', 'chunky', 'script', 'display'], avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too light' }], heading: ['Newsreader', 'Playfair Display', 'Source Serif 4', 'Fraunces'], body: ['Source Serif 4', 'Newsreader', 'Literata', 'Inter'], fits: 'Book-like text faces are made for long reading.' },
+  legal: { label: 'Legal and government', off: ['script', 'rounded', 'display', 'chunky', 'condensed'], avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Public Sans', 'Source Serif 4', 'Libre Baskerville', 'IBM Plex Sans'], body: ['Public Sans', 'Source Sans 3', 'Source Serif 4'], fits: 'Plain, formal shapes read as serious and fair.' },
+  creative: { label: 'Creative studio', off: [], avoid: [], heading: ['Syne', 'Space Grotesk', 'Instrument Serif', 'Bricolage Grotesque'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Room for character: let the heading lead.' },
+  art: { label: 'Art and design', off: [], avoid: [], heading: ['Instrument Serif', 'Syne', 'Fraunces', 'DM Serif Display'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Expressive headings with a quiet body let the work lead.' },
+  architecture: { label: 'Architecture', off: ['script', 'rounded', 'chunky'], avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Manrope', 'Archivo', 'Cormorant Garamond', 'Jost'], body: ['Inter', 'Manrope', 'Work Sans'], fits: 'Precise, geometric shapes echo built space.' },
+  retail: { label: 'Shopping and retail', off: ['chunky', 'mono'], avoid: [SCRIPT], heading: ['DM Sans', 'Outfit', 'Plus Jakarta Sans', 'Playfair Display'], body: ['Inter', 'DM Sans', 'Plus Jakarta Sans'], fits: 'Clear, friendly shapes keep prices and products easy to scan.' },
+  travel: { label: 'Travel and hospitality', off: ['mono', 'chunky'], avoid: [], heading: ['Fraunces', 'Playfair Display', 'Outfit', 'DM Serif Display'], body: ['Inter', 'DM Sans', 'Nunito Sans'], fits: 'Warm headings invite; a plain body keeps bookings clear.' },
+  sports: { label: 'Sports and fitness', off: ['elegant', 'script', 'book'], avoid: [SCRIPT], heading: ['Oswald', 'Barlow Condensed', 'Anton', 'Archivo'], body: ['Barlow', 'Inter', 'Archivo'], fits: 'Strong, condensed headings feel fast and bold.' },
+  games: { label: 'Games', off: ['elegant', 'book', 'script'], avoid: [], heading: ['Press Start 2P', 'Bungee', 'Russo One', 'Space Grotesk'], body: ['Inter', 'Rubik', 'Space Grotesk'], fits: 'Headings can play; keep the body easy to read.' },
+  music: { label: 'Music and entertainment', off: [], avoid: [], heading: ['Syne', 'Bebas Neue', 'Anton', 'Unbounded'], body: ['Inter', 'DM Sans', 'Manrope'], fits: 'Loud, poster-like headings suit shows and releases.' },
+  nonprofit: { label: 'Charity and non-profit', off: ['display', 'chunky', 'condensed'], avoid: [DISPLAY_BODY], heading: ['Source Serif 4', 'Nunito Sans', 'Lora', 'Public Sans'], body: ['Source Sans 3', 'Public Sans', 'Nunito Sans'], fits: 'Honest, open shapes build trust.' },
+  beauty: { label: 'Beauty and wellness', off: ['chunky', 'condensed', 'mono', 'slab'], avoid: [], heading: ['Cormorant Garamond', 'Italiana', 'Playfair Display', 'Marcellus'], body: ['Jost', 'Lato', 'Nunito Sans'], fits: 'Light, elegant shapes feel calm and cared for.' },
+  automotive: { label: 'Cars and transport', off: ['script', 'rounded', 'elegant', 'book'], avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Archivo', 'Barlow', 'Saira', 'Rajdhani'], body: ['Inter', 'Barlow', 'Archivo'], fits: 'Wide, engineered shapes feel solid and fast.' },
+  advertising: { label: 'Advertising and art direction', off: [], avoid: [], heading: ['Syne', 'Instrument Serif', 'Bricolage Grotesque', 'Anton'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Bold headings sell the idea; a plain body keeps it clear.' },
+  marketing: { label: 'Marketing and agencies', off: ['script', 'chunky'], avoid: [SCRIPT], heading: ['Plus Jakarta Sans', 'Bricolage Grotesque', 'Outfit', 'Space Grotesk'], body: ['Inter', 'DM Sans', 'Plus Jakarta Sans'], fits: 'Confident, friendly shapes that read fast.' },
+  photography: { label: 'Photography', off: ['chunky', 'rounded'], avoid: [], heading: ['Cormorant Garamond', 'Instrument Serif', 'Jost', 'Syne'], body: ['Inter', 'Jost', 'DM Sans'], fits: 'Quiet, thin type steps back so the pictures lead.' },
+  film: { label: 'Film and video', off: ['rounded', 'chunky'], avoid: [], heading: ['Bebas Neue', 'Oswald', 'Playfair Display', 'Syne'], body: ['Inter', 'DM Sans', 'Manrope'], fits: 'Tall, poster-like headings feel cinematic.' },
+  interior: { label: 'Interior design', off: ['chunky', 'rounded', 'mono'], avoid: [], heading: ['Cormorant Garamond', 'Marcellus', 'Jost', 'DM Serif Display'], body: ['Jost', 'Inter', 'Lato'], fits: 'Elegant, airy shapes feel styled and calm.' },
+  realestate: { label: 'Real estate', off: ['script', 'rounded', 'chunky'], avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too casual' }], heading: ['Playfair Display', 'Manrope', 'DM Serif Display', 'Outfit'], body: ['Inter', 'Manrope', 'DM Sans'], fits: 'Solid, polished shapes build trust in big buys.' },
+  luxury: { label: 'Luxury and jewellery', off: ['rounded', 'chunky', 'condensed', 'mono', 'slab'], avoid: [{ test: rounded, what: 'a rounded font', why: 'reads as casual, not refined' }], heading: ['Bodoni Moda', 'Cormorant Garamond', 'Italiana', 'Cinzel'], body: ['Jost', 'Lato', 'Inter'], fits: 'High contrast and fine serifs feel rare and costly.' },
+  events: { label: 'Weddings and events', off: ['chunky', 'mono', 'condensed'], avoid: [], heading: ['Cormorant Garamond', 'Playfair Display', 'Great Vibes', 'Italiana'], body: ['Lato', 'Jost', 'Nunito Sans'], fits: 'Graceful headings feel special; keep details plain.' },
+  crypto: { label: 'Crypto and Web3', off: ['script', 'book', 'elegant'], avoid: [SCRIPT], heading: ['Space Grotesk', 'Unbounded', 'Sora', 'Geist'], body: ['Inter', 'Geist', 'Sora'], fits: 'Sharp, technical shapes feel new and precise.' },
+  ai: { label: 'AI products', off: ['script', 'chunky'], avoid: [SCRIPT], heading: ['Geist', 'Inter', 'Instrument Serif', 'Sora'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Calm, neutral shapes keep the product clear.' },
+  science: { label: 'Science and research', off: ['script', 'display', 'chunky', 'rounded'], avoid: [SCRIPT, DISPLAY_BODY], heading: ['IBM Plex Sans', 'Source Serif 4', 'Inter', 'Newsreader'], body: ['Source Serif 4', 'IBM Plex Sans', 'Inter'], fits: 'Plain, exact shapes suit facts and data.' },
+  energy: { label: 'Energy and sustainability', off: ['script', 'chunky'], avoid: [SCRIPT], heading: ['Manrope', 'Outfit', 'Fraunces', 'DM Sans'], body: ['Inter', 'DM Sans', 'Nunito Sans'], fits: 'Fresh, open shapes feel clean and hopeful.' },
+  consulting: { label: 'Consulting and business', off: ['script', 'display', 'chunky', 'rounded'], avoid: [SCRIPT, DISPLAY_BODY], heading: ['Inter', 'Source Serif 4', 'Manrope', 'Libre Baskerville'], body: ['Inter', 'Source Sans 3', 'IBM Plex Sans'], fits: 'Plain, steady shapes look expert and sure.' },
+  construction: { label: 'Construction and industry', off: ['script', 'rounded', 'elegant'], avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too soft' }], heading: ['Archivo', 'Oswald', 'Barlow Condensed', 'Roboto Condensed'], body: ['Inter', 'Barlow', 'Roboto'], fits: 'Strong, square shapes feel tough and reliable.' },
+  pets: { label: 'Pets and animals', off: ['elegant', 'condensed', 'mono'], avoid: [], heading: ['Fredoka', 'Baloo 2', 'Nunito', 'Bricolage Grotesque'], body: ['Nunito', 'DM Sans', 'Nunito Sans'], fits: 'Soft, warm shapes feel friendly and caring.' },
+  faith: { label: 'Faith and community', off: ['chunky', 'condensed', 'mono'], avoid: [DISPLAY_BODY], heading: ['Lora', 'Cormorant Garamond', 'Source Serif 4', 'Nunito Sans'], body: ['Source Sans 3', 'Lato', 'Nunito Sans'], fits: 'Warm, timeless shapes feel welcoming.' },
   other: { label: 'Something else', avoid: [], heading: [], body: [], fits: '' },
 };
 
@@ -88,6 +140,8 @@ export function kindOf(family: string): Classification {
 }
 const kindWord = (k: Classification) => (k === 'unknown' ? 'font' : k === 'sans' ? 'sans serif' : k === 'display' ? 'display font' : k === 'script' ? 'script' : k);
 const weightsOf = (family: string) => (googleFamily(family)?.w ?? []).filter((w) => !w.endsWith('i')).map(Number);
+/** "AI products" stays "AI products", "Crypto and Web3" becomes "crypto and Web3". */
+const lowerLabel = (l: string) => l.split(' ').map((w) => (/^[A-Z0-9]+$|\d/.test(w) ? w : w.toLowerCase())).join(' ');
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
@@ -109,8 +163,11 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
   const out: Advice[] = [];
   const hk = kindOf(i.heading);
   const bk = kindOf(i.body);
+  const ind0 = INDUSTRIES[i.industry];
+  // Never suggest a font that the industry advice would then flag.
+  const suits = (f: string) => { const st = styleOf(f); return !st || !(ind0.off ?? []).includes(st); };
   const pick = (role: FontRole, list: string[], not: string[] = []) =>
-    [...new Set(list)].filter((f) => has(f) && !not.some((n) => same(n, f))).slice(0, 3).map((family) => ({ role, family }));
+    [...new Set(list)].filter((f) => has(f) && suits(f) && !not.some((n) => same(n, f))).slice(0, 3).map((family) => ({ role, family }));
   const hShape = shapeOf(i.heading);
   const bShape = shapeOf(i.body);
   const ind = INDUSTRIES[i.industry];
@@ -129,6 +186,8 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     const proven = hShape ? pairsFor(hShape, hk, { exclude: i.heading, usedAs: 'heading', limit: 12 }).find((p) => p.role === 'body' && same(p.family, i.body)) : undefined;
     if (proven && /^(A proven pairing|From the same type family)/.test(proven.reason)) {
       out.push({ tone: 'ok', title: /^From the same/.test(proven.reason) ? 'From the same family' : 'A proven pairing', text: proven.reason.replace(/^(A proven pairing|From the same type family):\s*/, '') });
+    } else if (styleOf(i.heading) === 'condensed' && styleOf(i.body) !== 'condensed') {
+      out.push({ tone: 'ok', title: 'Clear contrast', text: `Tall, narrow headings stand apart from a regular-width body.` });
     } else if (hk === bk && (hk === 'sans' || hk === 'serif')) {
       const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05;
       const heads = bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [];
@@ -139,15 +198,18 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     } else {
       out.push({ tone: 'ok', title: 'Clear contrast', text: `A ${kindWord(hk)} heading with a ${kindWord(bk)} body is easy to read.` });
     }
-    if (hShape && bShape && !same(i.heading, i.body) && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) > 0.12) {
+    if (hShape && bShape && !same(i.heading, i.body) && hShape.x / hShape.cap < 0.95 && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) > 0.12) {
       out.push({ tone: 'info', title: 'Different lowercase heights', text: `Keep them on separate lines, not in one sentence.` });
     }
   }
 
   // Headings need a strong weight.
   const hw = weightsOf(i.heading);
-  if (hw.length && hk !== 'display' && hk !== 'script' && !hw.some((w) => w >= 500)) {
-    out.push({ tone: 'info', title: 'Headings may look thin', text: `${i.heading} only comes in light weights. Large sizes help.` });
+  // Fonts drawn for big sizes (Instrument Serif, Playfair) have one weight on purpose: no advice.
+  const hs = styleOf(i.heading);
+  if (hw.length && hk !== 'display' && hk !== 'script' && hs !== 'elegant' && (hShape?.stem ?? 0) < 0.1 && !hw.some((w) => w >= 500)) {
+    const light = Math.max(...hw) < 400;
+    out.push({ tone: 'info', title: 'Headings may look thin', text: light ? `${i.heading} only comes in light weights. Set headings large.` : `${i.heading} has no bold weight. Set headings large so they still lead.` });
   }
 
   // Code needs a monospaced font.
@@ -160,14 +222,18 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     const misses: Advice[] = [];
     for (const [role, fam] of [['heading', i.heading], ['body', i.body]] as [FontRole, string][]) {
       if (role === 'body' && same(i.body, i.heading)) continue;
+      const fits = (f: string) => { const st = styleOf(f); return !st || !(ind.off ?? []).includes(st); };
+      const swaps = () => pick(role, (role === 'heading' ? ind.heading : ind.body).filter(fits), [fam]);
+      const st = styleOf(fam);
       const a = ind.avoid.find((x) => x.test(fam));
-      if (a) misses.push({ tone: 'warn', title: `${fam} may not suit ${ind.label.toLowerCase()}`, text: `${a.what[0].toUpperCase()}${a.what.slice(1)} ${a.why} here.`, swaps: pick(role, role === 'heading' ? ind.heading : ind.body, [fam]) });
+      if (st && (ind.off ?? []).includes(st)) misses.push({ tone: 'warn', title: `${fam} may not suit ${lowerLabel(ind.label)}`, text: `${FEELS[st]}.`, swaps: swaps() });
+      else if (a) misses.push({ tone: 'warn', title: `${fam} may not suit ${lowerLabel(ind.label)}`, text: `${a.what[0].toUpperCase()}${a.what.slice(1)} ${a.why} here.`, swaps: swaps() });
     }
-    if (i.industry === 'kids' && !rounded(i.heading) && hk !== 'display') {
+    if (i.industry === 'kids' && !misses.length && !rounded(i.heading) && hk !== 'display') {
       misses.push({ tone: 'info', title: 'A friendlier heading for kids', text: `A rounded or playful heading feels friendlier.`, swaps: pick('heading', ind.heading, [i.heading]) });
     }
     if (misses.length) out.push(...misses);
-    else out.push({ tone: 'ok', title: `Suits ${ind.label.toLowerCase()}`, text: ind.fits });
+    else out.push({ tone: 'ok', title: `Suits ${lowerLabel(ind.label)}`, text: ind.fits });
   }
   return out;
 }

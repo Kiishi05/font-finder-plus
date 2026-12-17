@@ -4,9 +4,17 @@
   "api": "1.0.0",
   "main": "dist/code.js",
   "ui": "dist/ui.html",
-  "editorType": ["figma"],
+  "editorType": [
+    "figma"
+  ],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["none"]
+    "allowedDomains": [
+      "https://fonts.googleapis.com",
+      "https://fonts.gstatic.com",
+      "https://api.fontshare.com",
+      "https://cdn.fontshare.com"
+    ],
+    "reasoning": "Shows each font's name in its own letters: free fonts are fetched from Google Fonts and Fontshare for the letters of their name only. Nothing about the file is sent."
   }
 }

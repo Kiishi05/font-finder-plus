@@ -40,7 +40,7 @@ import { BarSlider } from '../components/BarSlider';
 import { canvasBlob } from '../lib/cards';
 import { trySwap, undoSwap, useGoogleFontReady, useSwaps } from '../lib/google';
 import { heicToCanvas, isHeic } from '../lib/heic';
-import { NO_EDIT, cutGlyphs, enlarge, finish, geometry, letterTiles, looksInverted, scaleLine, type Edit } from '../lib/imageprep';
+import { NO_EDIT, cutGlyphs, enlarge, finish, geometry, letterTiles, looksInverted, readingSize, scaleLine, type Edit } from '../lib/imageprep';
 import { INDEX_COUNT, matchGlyphs, type ImageMatch } from '../lib/matcher';
 import { useMissing } from '../lib/missing';
 import { recognize, type OcrLine } from '../lib/ocr';
@@ -354,7 +354,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       // smoothed, so their shapes compare far better.
       const heights = found.map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
       const typical = heights[Math.floor(heights.length / 2)] ?? 0;
-      if (typical && typical < 16 && img.width * img.height * 4 < 30e6) {
+      if (typical && (typical < 16 || readingSize(found) < 24) && img.width * img.height * 4 < 30e6) {
         const big = enlarge(img, 2);
         found = found.map((l) => scaleLine(l, 2));
         img = big;
@@ -1020,7 +1020,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
   };
   const why = m.onPage
     ? 'A font this page uses. Its letters match the picture.'
-    : m.system ? `${likely ? 'Exact match. ' : ''}${m.family} is built into ${m.system.where}, so you already have it there.`
+    : m.system ? `${likely ? 'Exact match. ' : ''}${m.family} is ${m.system.installed ? 'installed on this computer' : `built into ${m.system.where}`}, so you already have it there.`
     : likely ? 'Exact match. The letters line up very closely.'
       : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably commercial or made for this design.'
         : pick === 0 ? 'Closest free font by its letters.' : 'Another close free font.';
@@ -1029,7 +1029,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
 }
 
 function MatchBadge({ m, usage }: { m: ImageMatch; usage: PageFontUsage | null }) {
-  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : m.system ? <span className="gtag">Built into {m.system.where}</span> : <Lic name={m.family} />;
+  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : m.system ? <span className="gtag">{m.system.installed ? 'On this computer' : `Built into ${m.system.where}`}</span> : <Lic name={m.family} />;
 }
 
 /** Save and Details, then Try on page. Details leads to where to get the font. */
@@ -1074,7 +1074,7 @@ function MatchRowA({ m, text, onPick }: { m: ImageMatch; text: string; onPick: (
   const g = useGoogleFontReady(m.onPage || m.system ? null : m.family);
   return (
     <button className="irowa" onClick={onPick} aria-label={`See ${m.family}`}>
-      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : m.system ? <span className="gtag">Built into {m.system.where}</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
+      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : m.system ? <span className="gtag">{m.system.installed ? 'On this computer' : `Built into ${m.system.where}`}</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
       <span className="ipv" dir="auto" style={{ fontFamily: m.system ? m.system.css : g.ready ? g.css : undefined, fontWeight: m.bold ? 700 : 400 }}>{text.trim() || m.family}</span>
     </button>
   );

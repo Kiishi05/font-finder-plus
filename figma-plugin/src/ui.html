@@ -11,7 +11,7 @@
    theme adds the figma-dark class to <html> (themeColors: true). Font families are set apart
    from sizes (no font shorthand with a variable), so copies of the screens keep Geist. */
 :root {
-  --hoverline: rgba(0, 0, 0, 0.12); --pbg: #FAFAFA; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
+  --hoverline: rgba(0, 0, 0, 0.12); --cardline: rgba(0, 0, 0, 0.08); --pbg: #FAFAFA; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
   --ink: #171717; --muted: #404040; --ddesc: #737373; --faint: #A3A3A3; --line: rgba(0, 0, 0, 0.06);
   --on-bg: #171717; --on-ink: #FFFFFF; --knob-on: #FFFFFF; --switch-off: #F2F2F2;
   --green: #2E7D32; --green-dot: #3D8B3D; --amber: #A15F00; --amber-dot: #C77700; --red: #D32F2F; --red-soft: #FEF2F2;
@@ -22,7 +22,7 @@
   color-scheme: light;
 }
 :root.figma-dark {
-  --hoverline: rgba(255, 255, 255, 0.16); --pbg: #0D0D0D; --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --hover: #313131; --track: #272727;
+  --hoverline: rgba(255, 255, 255, 0.16); --cardline: rgba(255, 255, 255, 0.1); --pbg: #0D0D0D; --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --hover: #313131; --track: #272727;
   --ink: #F1F1F1; --muted: #BDBDBD; --ddesc: #A3A3A3; --faint: #737373; --line: rgba(255, 255, 255, 0.06);
   --on-bg: #F1F1F1; --on-ink: #0A0A0A; --knob-on: #1D1D1D; --switch-off: #3A3A3A;
   --green: #6CC46C; --green-dot: #5DB85D; --amber: #F0B44C; --amber-dot: #F0B44C; --red: #FF8A80; --red-soft: rgba(240, 96, 90, 0.16);
@@ -152,13 +152,13 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 .field input::placeholder, textarea.field::placeholder { color: var(--ddesc); }
 
 /* A card you click to go somewhere (Page: Fonts did not load) */
-.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; transition: background-color 150ms; }
-/* Hover: no fill, no outline. The arrow sits in a grey circle that turns black and nudges right. */
-@media (hover: hover) and (pointer: fine) { .rowlink:hover > svg:last-child { background: var(--on-bg); color: var(--on-ink); transform: translateX(2px); } }
+.rowlink { display: flex; align-items: center; gap: 12px; padding: 15px; border: 1px solid transparent; border-radius: 16px; background: var(--card); text-align: left; width: 100%; transition: border-color 150ms; }
+/* Hover: a hairline just darker than the grey page, and the plain arrow turns from light grey to ink. */
+@media (hover: hover) and (pointer: fine) { .rowlink:hover { border-color: var(--cardline); } .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
 .rowlink > .t, .opt .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rowlink b, .opt b { font-size: 13px; line-height: 18px; font-weight: 500; }
 .rowlink .t span, .opt .t span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
-.rowlink > svg:last-child { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 50%; background: var(--dchip); color: var(--ink); transition: background-color 150ms, color 150ms, transform 200ms var(--ease); }
+.rowlink > svg:last-child { flex: none; width: 16px; height: 16px; color: var(--faint); transition: color 150ms, transform 200ms var(--ease); }
 .smic { width: 40px; height: 40px; border-radius: 12px; background: var(--dchip); display: grid; place-items: center; flex: none; color: var(--ink); }
 .smic svg { width: 16px; height: 16px; }
 .bigic { width: 40px; height: 40px; border-radius: 12px; background: var(--dchip); display: grid; place-items: center; color: var(--ink); }
@@ -400,7 +400,8 @@ body.has-foot #toast { bottom: 76px; }
 .tsg .f { text-align: right; align-items: flex-end; flex: none; max-width: 50%; }
 .tsg b { font-size: 13px; line-height: 18px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
 .tsg span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
-.tsg .f span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.tsg b span { font-size: 14px; line-height: 18px; color: var(--ink); }
+.tsg .f > span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .tslist { display: flex; flex-direction: column; }
 .tslist > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; }
 .tslist > div:first-child { border-top: 0; }
@@ -426,8 +427,15 @@ button.tsfield.set { cursor: pointer; }
 .tsfield input::placeholder { color: var(--faint); font-weight: 400; }
 .tsclr { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--ddesc); }
 @media (hover: hover) and (pointer: fine) { .tsclr:hover { background: var(--hover); color: var(--ink); } }
-.tspop { display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line); }
+.tspop { display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line); max-height: 296px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.tspop .tsgrp:not(:first-child) { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tsgrp i { font-style: normal; font-family: var(--mono); font-size: 11px; margin-left: 4px; color: var(--faint); }
+.tsit > svg { flex: none; width: 15px; height: 15px; margin-left: -2px; }
+.tsit small { margin-left: auto; }
+.tsload { display: block; height: 36px; }
 .tspop:empty { display: none; }
+
+.tsswap span { font-size: 13px; font-weight: 400; }
 .tsgrp { padding: 4px 10px; font-size: 11.5px; line-height: 16px; color: var(--ddesc); }
 .tsit { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
 .tsit.hi { background: var(--dchip); }

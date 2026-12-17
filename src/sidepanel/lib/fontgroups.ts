@@ -118,10 +118,14 @@ export function blocksFor(lines: OcrLine[]): TextBlock[] {
     const rest = groupBlocks(lines.map((l, i) => (list.has(i) ? { ...l, symbols: [] } : l))).filter((b) => lettersIn(b) >= 4).slice(0, 4);
     return [...[...list.keys()].sort((a, b) => lines[a].bbox.y0 - lines[b].bbox.y0 || lines[a].bbox.x0 - lines[b].bbox.x0).map((i) => blockOf(lines[i], i)), ...rest].slice(0, 24);
   }
+  // A big figure ("85%" on a slide) is often the display font: two large digits are enough to match.
+  const hs = lines.map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
+  const typical = hs[Math.floor(hs.length / 2)] ?? 0;
+  const big = (b: TextBlock) => b.lines.every((l) => l.line.bbox.y1 - l.line.bbox.y0 >= Math.max(40, typical * 2.5) && l.line.confidence >= 80);
   return groupBlocks(lines)
-    .filter((b) => lettersIn(b) >= 4)
+    .filter((b) => lettersIn(b) >= 4 || (big(b) && lettersIn(b) >= 2))
     // Leave out bits that were not really read: low confidence and no real word.
-    .filter((b) => b.lines.some((l) => l.line.confidence >= 50 && /[A-Za-z0-9]{3,}/.test(l.line.text)))
+    .filter((b) => big(b) || b.lines.some((l) => l.line.confidence >= 50 && /[A-Za-z0-9]{3,}/.test(l.line.text)))
     .filter((_, i, all) => keep(all).has(i));
 }
 
@@ -134,17 +138,26 @@ export function blockSize(b: TextBlock): number {
   return [...all].sort((x, y) => x - y)[Math.floor(all.length / 2)] ?? 0;
 }
 
-/** One list from several: each font's scores averaged over the lists that have it. */
-export function averaged(lists: ImageMatch[][]): ImageMatch[] {
-  const by = new Map<string, { m: ImageMatch; sum: number; n: number }>();
-  for (const list of lists) for (const m of list) {
-    const k = `${m.family}|${m.bold}`;
-    const e = by.get(k);
-    if (e) { e.sum += m.score; e.n++; }
-    else by.set(k, { m, sum: m.score, n: 1 });
+/**
+ * One list from several: each font's scores averaged over the lists. A family counts once per
+ * list, at its best weight: a bold heading and regular body text in the same family (SF Pro
+ * Bold and SF Pro) are one font, not two half-scores. Longer lines count for more, and it is called bold only when most of the letters are.
+ */
+export function averaged(lists: ImageMatch[][], weights: number[] = lists.map(() => 1)): ImageMatch[] {
+  const by = new Map<string, { m: ImageMatch; sum: number; n: number; bold: number; w: number }>();
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  for (const [li, list] of lists.entries()) {
+    const wt = weights[li] ?? 1;
+    const best = new Map<string, ImageMatch>();
+    for (const m of list) if (!best.has(m.family) || m.score > best.get(m.family)!.score) best.set(m.family, m);
+    for (const m of best.values()) {
+      const e = by.get(m.family);
+      if (e) { e.sum += m.score * wt; e.n++; e.w += wt; e.bold += m.bold ? wt : 0; if (m.score > e.m.score) e.m = m; }
+      else by.set(m.family, { m, sum: m.score * wt, n: 1, w: wt, bold: m.bold ? wt : 0 });
+    }
   }
   const need = Math.max(1, Math.ceil(lists.length / 2));
-  return [...by.values()].filter((e) => e.n >= need).map((e) => ({ ...e.m, score: Math.round(e.sum / lists.length) })).sort((a, b) => b.score - a.score);
+  return [...by.values()].filter((e) => e.n >= need).map((e) => ({ ...e.m, bold: e.bold > e.w / 2, score: Math.round(e.sum / total) })).sort((a, b) => b.score - a.score);
 }
 
 /**
@@ -167,3 +180,39 @@ function keep(blocks: TextBlock[]): Set<number> {
   return chosen;
 }
 
+
+/**
+ * Short lines often score badly (an icon glued to a word, a two-letter label). When the picture
+ * already has a confident font, a weak line whose own list puts that font near its top joins it,
+ * and a short line (under 12 letters) that matches nothing well is dropped as noise (an icon or a
+ * logo mark), so it never shows a wrong font or "No close match" next to good results.
+ */
+export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], letters: number[], fixed: boolean[]): { groups: number[][]; dropped: Set<number> } {
+  const best = (g: number[]) => Math.max(0, ...g.map((i) => lists[i]?.[0]?.score ?? 0));
+  const count = (g: number[]) => g.reduce((s, i) => s + (letters[i] ?? 0), 0);
+  const strong = groups.filter((g) => best(g) >= 60 && count(g) >= 4 && !g.some((i) => fixed[i]));
+  const dropped = new Set<number>();
+  if (!strong.length) return { groups, dropped };
+  const out = groups.map((g) => [...g]);
+  for (const g of groups) {
+    if (strong.includes(g) || g.some((i) => fixed[i])) continue;
+    const top = best(g);
+    // Two or three letters (a big "85%") are too few to name a font on their own.
+    const few = count(g) < 4;
+    if (top >= 45 && !few) continue;
+    const list = lists[g.find((i) => (lists[i]?.[0]?.score ?? 0) === top) ?? g[0]] ?? [];
+    // Join the confident font this line's own letters also point to.
+    let home: number[] | null = null;
+    let homeScore = -1;
+    for (const s of strong) {
+      const lead = lists[s.reduce((a, b) => ((lists[a]?.[0]?.score ?? 0) >= (lists[b]?.[0]?.score ?? 0) ? a : b))]?.[0]?.family;
+      const v = list.find((m) => m.family === lead)?.score ?? -1;
+      if (lead && v >= 0 && (v >= top - 10 || (few && v >= 50)) && v > homeScore) { home = s; homeScore = v; }
+    }
+    const target = home ? out.find((o) => o[0] === home![0]) : null;
+    const self = out.findIndex((o) => o[0] === g[0]);
+    if (target) { target.push(...g); out.splice(self, 1); continue; }
+    if (count(g) < 12) { for (const i of g) dropped.add(i); out.splice(self, 1); }
+  }
+  return { groups: out, dropped };
+}
