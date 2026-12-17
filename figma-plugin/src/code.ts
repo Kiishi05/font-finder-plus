@@ -477,12 +477,32 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const maker = (f.foundry ?? f.designers[0] ?? '').replace(/\s*\([^)]*\)/g, '').trim();
       const by = u.real ? maker : maker ? `${f.name} by ${maker}` : f.name;
       if (f.getIt) {
-        const src = shortSource(f.getIt.label);
-        const lead = by && by !== src ? `${by} · ` : '';
-        const label = `${lead}${src} ↗`;
-        const t = small(label, MUTED);
-        t.setRangeFills(lead.length, label.length, [{ type: 'SOLID', color: INK }]);
-        t.setRangeHyperlink(lead.length, label.length, { type: 'URL', value: f.getIt.url });
+        // One line that never wraps: the maker shortens with "…" and the link always shows whole.
+        const src = `${shortSource(f.getIt.label)} ↗`;
+        const line = plain(row('Get it', 4, 0, 0));
+        info.appendChild(line);
+        fill(line);
+        const link = text(src, ui.regular, 12, { color: INK, lineHeight: 18 });
+        link.textAutoResize = 'WIDTH_AND_HEIGHT';
+        if (by && by !== shortSource(f.getIt.label)) {
+          const who = text(`${by} ·`, ui.regular, 12, { color: MUTED, lineHeight: 18 });
+          who.textAutoResize = 'WIDTH_AND_HEIGHT';
+          line.appendChild(who);
+          // Only when the line is too long: the maker gets the room that is left and ends in "…".
+          const room = CARD_W - 40 - 4 - link.width;
+          if (who.width > room) {
+            try {
+              who.textAutoResize = 'NONE';
+              who.resize(Math.max(40, room), 18);
+              who.textTruncation = 'ENDING';
+              who.maxLines = 1;
+            } catch {
+              /* older Figma: the maker may wrap, the link still stays whole */
+            }
+          }
+        }
+        line.appendChild(link);
+        link.setRangeHyperlink(0, src.length, { type: 'URL', value: f.getIt.url });
       } else if (by) small(by);
     }
     // Cards in a row as tall as the tallest one in it, so the row lines up.

@@ -26,14 +26,18 @@ function draw(n, parent) {
     const tc = ts?.textCase === 'UPPER' ? 'uppercase' : 'none';
     const w = n.layoutSizingHorizontal === 'FILL' ? 'flex:1 1 0;min-width:0;' : n.width && n.width !== 100 ? `width:${n.width}px;flex:none;` : '';
     const ta = n.textAlignHorizontal === 'RIGHT' ? 'text-align:right;' : '';
-    const clamp = n.maxLines ? `display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden;` : '';
+    // Hug text never wraps in Figma; a truncated one ends in "…" and gives way first.
+    // The fake Figma can't measure text, so in the "Get it" row the maker stands in for Figma's own truncation.
+    const cut = n.textTruncation === 'ENDING' || (parent?.name === 'Get it' && parent.children?.[0] === n && parent.children.length > 1);
+    const hug = cut ? `white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;${n.textAutoResize === 'WIDTH_AND_HEIGHT' ? 'flex:0 1 auto;width:auto;' : ''}` : n.textAutoResize === 'WIDTH_AND_HEIGHT' ? 'white-space:nowrap;flex:none;width:auto;' : '';
+    const clamp = n.maxLines && !n.textTruncation ? `display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden;` : '';
     let body = esc(n.characters ?? '');
     // A label coloured differently at the start ("Licence  ...").
     if (n.rangeFills?.[0] && !n.rangeAt) {
       const k = (n.characters ?? '').indexOf('  ');
       if (k > 0) body = `<span style="color:${rgb(n.rangeFills[0].color)}">${esc(n.characters.slice(0, k))}</span>${esc(n.characters.slice(k))}`;
     }
-    return `<div style="${abs}${w}font-family:'${fam}',Inter,sans-serif;font-weight:${weight(st)};font-style:${/italic/i.test(st) ? 'italic' : 'normal'};font-size:${size}px;line-height:${lh};${ls}${ta}${clamp}text-transform:${tc};color:${fill ? rgb(fill.color) : '#111'}">${body}</div>`;
+    return `<div style="${abs}${w}font-family:'${fam}',Inter,sans-serif;font-weight:${weight(st)};font-style:${/italic/i.test(st) ? 'italic' : 'normal'};font-size:${size}px;line-height:${lh};${ls}${ta}${clamp}${hug}text-transform:${tc};color:${fill ? rgb(fill.color) : '#111'}">${body}</div>`;
   }
   if (n.type === 'RECTANGLE') return `<div style="width:${n.width}px;height:${n.height}px;background:#ddd"></div>`;
   if (!n.layoutMode) {
