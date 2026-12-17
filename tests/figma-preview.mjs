@@ -48,10 +48,13 @@ function draw(n, parent) {
   const border = stroke && n.strokeWeight ? `border:${n.strokeWeight}px solid ${sc};` : stroke && n.strokeBottomWeight ? `border-bottom:1px solid ${sc};` : stroke && n.strokeTopWeight ? `border-top:1px solid ${sc};` : '';
   const fixedW = (n.layoutMode === 'VERTICAL' && n.counterAxisSizingMode === 'FIXED') || (n.primaryAxisSizingMode === 'FIXED' && n.layoutMode === 'HORIZONTAL') ? `width:${n.width}px;flex:none;` : '';
   const fillW = n.layoutSizingHorizontal === 'FILL' ? 'align-self:stretch;flex:1 1 auto;' : 'flex:none;';
+  // A vertical frame with a fixed height inside a wrapping row (the font cards, sized to the tallest): the
+  // fake Figma does not measure text, so the browser stretches it to the row's height instead.
+  const fixedH = n.layoutMode === 'VERTICAL' && n.primaryAxisSizingMode === 'FIXED' && parent?.layoutWrap === 'WRAP' ? 'align-self:stretch;' : '';
   const align = n.counterAxisAlignItems === 'CENTER' ? 'align-items:center;' : n.counterAxisAlignItems === 'MAX' ? 'align-items:flex-end;' : 'align-items:flex-start;';
   const justify = n.primaryAxisAlignItems === 'SPACE_BETWEEN' ? 'justify-content:space-between;' : '';
   const gap = n.layoutWrap === 'WRAP' ? `gap:${n.counterAxisSpacing ?? 0}px ${n.itemSpacing ?? 0}px;flex-wrap:wrap;` : `gap:${n.itemSpacing ?? 0}px;`;
-  return `<div title="${esc(n.name)}" style="display:flex;flex-direction:${dir};${gap}padding:${pt}px ${pr}px ${pb}px ${pl}px;${bg}${border}${fixedW}${fillW}${align}${justify}border-radius:${n.cornerRadius ?? 0}px;box-sizing:border-box">${(n.children ?? []).map((c) => draw(c, n)).join('')}</div>`;
+  return `<div title="${esc(n.name)}" style="display:flex;flex-direction:${dir};${gap}padding:${pt}px ${pr}px ${pb}px ${pl}px;${bg}${border}${fixedW}${fillW}${fixedH}${align}${justify}border-radius:${n.cornerRadius ?? 0}px;box-sizing:border-box">${(n.children ?? []).map((c) => draw(c, n)).join('')}</div>`;
 }
 const fams = new Set();
 JSON.stringify(tree, (k, v) => { if (k === 'family' && typeof v === 'string') fams.add(v); return v; });

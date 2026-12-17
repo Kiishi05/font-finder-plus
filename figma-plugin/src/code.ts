@@ -390,8 +390,6 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const card = column(`Font · ${f.name}`, 14, 20);
       card.cornerRadius = 20;
       card.fills = [{ type: 'SOLID', color: CARD_BG }];
-      card.strokes = [{ type: 'SOLID', color: BLACK, opacity: 0.05 }];
-      card.strokeWeight = 1;
       card.counterAxisSizingMode = 'FIXED';
       card.resize(CARD_W, card.height);
       card.clipsContent = false;
@@ -479,6 +477,16 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         t.setRangeHyperlink(label.length - f.getIt.label.length - 2, label.length, { type: 'URL', value: f.getIt.url });
       } else if (by) small(by);
     }
+    // Cards in a row as tall as the tallest one in it, so the row lines up.
+    const cards = grid.children.filter((c): c is FrameNode => c.type === 'FRAME');
+    for (let r = 0; r < cards.length; r += 3) {
+      const rowCards = cards.slice(r, r + 3);
+      const tallest = Math.max(0, ...rowCards.map((c) => c.height));
+      for (const c of rowCards) {
+        c.primaryAxisSizingMode = 'FIXED';
+        c.resize(CARD_W, tallest);
+      }
+    }
 
     // Text styles: name and group, a sample in the style, then its values.
     const stylesSec = plain(column('Text styles', 0, 0));
@@ -486,12 +494,11 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     stylesSec.paddingBottom = 40;
     root.appendChild(stylesSec);
     fill(stylesSec);
-    const label0 = text('Text styles', ui.regular, 13, { color: MUTED, lineHeight: 18 });
-    stylesSec.appendChild(label0);
-    const gap = plain(row('Space', 0, 0, 0));
-    gap.resize(1, 8);
-    gap.counterAxisSizingMode = 'FIXED';
-    stylesSec.appendChild(gap);
+    // The label, then 8px, then the first style's line.
+    const labelBox = plain(column('Label', 0, 0));
+    labelBox.paddingBottom = 8;
+    stylesSec.appendChild(labelBox);
+    labelBox.appendChild(text('Text styles', ui.regular, 13, { color: MUTED, lineHeight: 18 }));
     const NAME_W = 120;
     const VAL_W = 260;
     const SAMPLE_W = INNER - NAME_W - VAL_W - 48;
