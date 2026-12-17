@@ -11,7 +11,7 @@
    theme adds the figma-dark class to <html> (themeColors: true). Font families are set apart
    from sizes (no font shorthand with a variable), so copies of the screens keep Geist. */
 :root {
-  --hoverline: rgba(0, 0, 0, 0.12); --pbg: #FAFAFA; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
+  --hoverline: rgba(0, 0, 0, 0.12); --cardline: rgba(0, 0, 0, 0.08); --pbg: #FAFAFA; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
   --ink: #171717; --muted: #404040; --ddesc: #737373; --faint: #A3A3A3; --line: rgba(0, 0, 0, 0.06);
   --on-bg: #171717; --on-ink: #FFFFFF; --knob-on: #FFFFFF; --switch-off: #F2F2F2;
   --green: #2E7D32; --green-dot: #3D8B3D; --amber: #A15F00; --amber-dot: #C77700; --red: #D32F2F; --red-soft: #FEF2F2;
@@ -22,7 +22,7 @@
   color-scheme: light;
 }
 :root.figma-dark {
-  --hoverline: rgba(255, 255, 255, 0.16); --pbg: #0D0D0D; --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --hover: #313131; --track: #272727;
+  --hoverline: rgba(255, 255, 255, 0.16); --cardline: rgba(255, 255, 255, 0.1); --pbg: #0D0D0D; --card: #1D1D1D; --dbox: #272727; --dchip: #272727; --hover: #313131; --track: #272727;
   --ink: #F1F1F1; --muted: #BDBDBD; --ddesc: #A3A3A3; --faint: #737373; --line: rgba(255, 255, 255, 0.06);
   --on-bg: #F1F1F1; --on-ink: #0A0A0A; --knob-on: #1D1D1D; --switch-off: #3A3A3A;
   --green: #6CC46C; --green-dot: #5DB85D; --amber: #F0B44C; --amber-dot: #F0B44C; --red: #FF8A80; --red-soft: rgba(240, 96, 90, 0.16);
@@ -152,9 +152,9 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 .field input::placeholder, textarea.field::placeholder { color: var(--ddesc); }
 
 /* A card you click to go somewhere (Page: Fonts did not load) */
-.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; }
+.rowlink { display: flex; align-items: center; gap: 12px; padding: 15px; border: 1px solid transparent; border-radius: 16px; background: var(--card); text-align: left; width: 100%; transition: border-color 150ms; }
 /* Hover: a hairline just darker than the grey page, and the plain arrow turns from light grey to ink. */
-@media (hover: hover) and (pointer: fine) { .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
+@media (hover: hover) and (pointer: fine) { .rowlink:hover { border-color: var(--cardline); } .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
 .rowlink > .t, .opt .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rowlink b, .opt b { font-size: 13px; line-height: 18px; font-weight: 500; }
 .rowlink .t span, .opt .t span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
@@ -434,12 +434,7 @@ button.tsfield.set { cursor: pointer; }
 .tsit small { margin-left: auto; }
 .tsload { display: block; height: 36px; }
 .tspop:empty { display: none; }
-.tschips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.tsslotw.typing .tschips { display: none; }
-.tschip { all: unset; box-sizing: border-box; height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; background: var(--dchip); color: var(--ink); cursor: pointer; font-size: 14px; line-height: 20px; white-space: nowrap; }
-.tschip.ui { font-size: 12.5px; font-weight: 500; color: var(--ddesc); }
-@media (hover: hover) and (pointer: fine) { .tschip:hover { background: var(--hover); } }
-.tschip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 .tsswap span { font-size: 13px; font-weight: 400; }
 .tsgrp { padding: 4px 10px; font-size: 11.5px; line-height: 16px; color: var(--ddesc); }
 .tsit { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }

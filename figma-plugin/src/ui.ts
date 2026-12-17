@@ -1001,9 +1001,11 @@ function tsOptions(role: FontRole, typed = tsQ): { f: string; note: string }[] {
   const q = typed.trim().toLowerCase();
   const fits = tsFits(role);
   if (q) {
+    // Fonts from your picture and fonts that suit the industry come first, marked Recommended.
+    const rec = new Set(tsOptions(role, '').map((o) => o.f));
     const all = tsFams.filter((f) => f.toLowerCase().includes(q));
-    all.sort((a, b) => Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q)) || Number(!fits(a)) - Number(!fits(b)) || a.length - b.length || a.localeCompare(b));
-    return all.map((f) => ({ f, note: tsWeights(f) }));
+    all.sort((a, b) => Number(!rec.has(a)) - Number(!rec.has(b)) || Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q)) || Number(!fits(a)) - Number(!fits(b)) || a.length - b.length || a.localeCompare(b));
+    return all.map((f) => ({ f, note: rec.has(f) ? `Recommended${tsWeights(f) ? ` \u00b7 ${tsWeights(f)}` : ''}` : tsWeights(f) }));
   }
   const ind = INDUSTRIES[ts.industry];
   const pic = [...new Set(tsPic.map((f) => tsHas(f.family)).filter((f): f is string => !!f))].filter(fits).map((f) => ({ f, note: 'In your picture' }));
@@ -1028,14 +1030,6 @@ function tsPickList(role: FontRole) {
   if (!rows.length) return `<p class="tsnone">No fonts match \u201c${esc(q)}\u201d in this Figma.</p>`;
   const shown = rows.slice(0, tsLimit);
   return `${shown.map((r, k) => tsItem(role, r.f, r.note, k, r.cur)).join('')}${shown.length < rows.length ? '<span class="tsload" aria-hidden="true"></span>' : ''}`;
-}
-/** Suggestions under the empty field, as cards with each name in its own letters. */
-function tsChips(role: FontRole) {
-  if (!tsFams) return '';
-  const opts = tsOptions(role, '');
-  const none = role === 'code' && ts.code ? `<button class="tschip ui" data-tsfill="code:">No mono font</button>` : '';
-  if (!opts.length && !none) return '';
-  return `<div class="tschips" role="group" aria-label="Suggestions">${opts.map((o) => `<button class="tschip" data-tsfill="${role}:${esc(o.f)}" title="${esc(o.note)}"><span data-fam="${esc(o.f)}" style="font-family:'${esc(o.f)}',sans-serif">${esc(o.f)}</span></button>`).join('')}${none}</div>`;
 }
 /** Draw more of the list when it is scrolled near its end. */
 document.addEventListener('scroll', (e) => {
@@ -1067,8 +1061,7 @@ function tsHtml() {
       : v
         ? `<button class="tsfield set" data-tsslot="${role}" data-value="${esc(v)}" aria-label="${label}: ${esc(v)}. Change"><span class="fn" data-fam="${esc(v)}" style="font-family:'${esc(v)}',sans-serif">${esc(v)}</span><span class="chg">Change</span></button>`
         : `<button class="tsfield" data-tsslot="${role}" data-value="">${search}<span class="ph">Type a font name</span></button>`;
-    const chips = open || !v ? tsChips(role) : '';
-    return `<div class="tsslotw${open ? ' open' : ''}${open && tsQ.trim() ? ' typing' : ''}" data-role="${role}"><span class="tslab">${label}</span>${field}${chips}</div>`;
+    return `<div class="tsslotw${open ? ' open' : ''}${open && tsQ.trim() ? ' typing' : ''}" data-role="${role}"><span class="tslab">${label}</span>${field}</div>`;
   };
   const ready = !!ts.heading && !!ts.body && !!tsHas(ts.heading) && !!tsHas(ts.body) && (!ts.code || !!tsHas(ts.code));
   const i = tsInput();
@@ -1081,7 +1074,7 @@ function tsHtml() {
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
   return {
     body: `${subTop(tsPic.length ? 'pic' : 'home', '<b>Make a type system</b>')}
-    <section class="card"><div class="ht"><h3>Your fonts</h3><p>Type a font name, or pick a suggestion.</p></div>
+    <section class="card"><div class="ht"><h3>Your fonts</h3><p>Type a font name.</p></div>
       <div class="tsslots">${slot('heading', 'Heading')}${slot('body', 'Body')}${slot('code', 'Mono \u00b7 optional')}</div></section>
     <section class="card"><div class="ht"><h3>Made for</h3><p>${esc(plat.note)}.</p></div>
       <div class="seg four" role="group" aria-label="Made for">${PLATFORMS.map((x) => `<button data-tsplat="${x.id}" aria-pressed="${ts.platform === x.id}">${platLabel(x.id)}</button>`).join('')}</div></section>
