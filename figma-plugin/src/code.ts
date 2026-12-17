@@ -167,6 +167,11 @@ const FAINT = hexRgb('#A3A3A3');
 const CARD_BG = hexRgb('#FBFBFB');
 
 const keyOf = (s: FigmaStyle) => slug(s.token ?? s.name);
+/** Where a font comes from, in a word or two: "Google Fonts (free)" is "Google Fonts", "Red Hat (Font Squirrel)" is "Font Squirrel". */
+function shortSource(label: string) {
+  const plain = label.replace(/\s*\(free\)/i, '').trim();
+  return /\(([^)]+)\)/.exec(plain)?.[1] ?? plain;
+}
 const GROUPS = ['Headings', 'Body', 'Buttons & labels', 'Code'] as const;
 const WEIGHT_NAME: Record<string, string> = { '100': 'Thin', '200': 'Extra Light', '300': 'Light', '400': 'Regular', '500': 'Medium', '600': 'Semi Bold', '700': 'Bold', '800': 'Extra Bold', '900': 'Black' };
 const weightName = (w: string) => WEIGHT_NAME[String(Math.round(Number(w) / 100) * 100)] ?? w;
@@ -390,8 +395,6 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const card = column(`Font · ${f.name}`, 14, 20);
       card.cornerRadius = 20;
       card.fills = [{ type: 'SOLID', color: CARD_BG }];
-      card.strokes = [{ type: 'SOLID', color: BLACK, opacity: 0.05 }];
-      card.strokeWeight = 1;
       card.counterAxisSizingMode = 'FIXED';
       card.resize(CARD_W, card.height);
       card.clipsContent = false;
@@ -405,9 +408,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       card.appendChild(aa);
 
       // The name, with the licence tag at the far end of its line.
+      // The name and its details sit close together, apart from the big "Aa".
+      const about = plain(column('About', 6, 0));
+      card.appendChild(about);
+      fill(about);
       const nameRow = plain(row('Name', 8, 0, 0));
       nameRow.primaryAxisAlignItems = 'SPACE_BETWEEN';
-      card.appendChild(nameRow);
+      about.appendChild(nameRow);
       fill(nameRow);
       // When Figma shows a stand-in, the card is about the font in use (National Park),
       // and says which font it stands in for.
@@ -425,7 +432,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         /* older Figma: the name just wraps */
       }
       const pill = row('Licence', 0, 8, 0);
-      pill.cornerRadius = 8;
+      pill.cornerRadius = 4;
       pill.fills = [{ type: 'SOLID', color: tag.bg }];
       pill.counterAxisSizingMode = 'FIXED';
       pill.resize(pill.width, 24);
@@ -435,7 +442,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const roles = f.roles.length ? f.roles.map((r, i) => (i ? r : r[0].toUpperCase() + r.slice(1))).join(', ') : 'Text';
       const weights = f.weights.map(weightName).join(', ');
       const info = plain(column('Details', 4, 0));
-      card.appendChild(info);
+      about.appendChild(info);
       fill(info);
       const small = (chars: string, color: RGB = MUTED, font: FontName = ui.regular) => {
         const t = text(chars, font, 12, { color, lineHeight: 18, width: CARD_W - 40 });
@@ -446,38 +453,49 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const match = f.standIn && f.standIn.family === u.family ? ` · ${f.standIn.score}% match` : '';
       if (u.real) small(`In Figma · ${f.licence.name}`, OK);
       else {
-        small(`Stands in for ${f.name}${match}`, WARN);
-        small(`${f.name} is ${f.licence.type === 'commercial' ? 'commercial and ' : ''}not in Figma`);
+        small(`Stands in for ${f.name} (not in Figma)${match}`, WARN);
       }
-      // How the real font looks, when Figma shows a stand-in.
-      if (!u.real && f.preview) {
-        try {
-          let node: SceneNode;
-          if (f.preview.kind === 'svg') {
-            const svg = figma.createNodeFromSvg(f.preview.svg);
-            svg.rescale(24 / Math.max(1, f.preview.height));
-            node = svg;
-          } else {
-            const img = figma.createImage(figma.base64Decode(f.preview.data.split(',')[1]));
-            const rect = figma.createRectangle();
-            rect.resize(Math.min(CARD_W - 40, Math.max(1, (f.preview.width / Math.max(1, f.preview.height)) * 24)), 24);
-            rect.fills = [{ type: 'IMAGE', imageHash: img.hash, scaleMode: 'FIT' }];
-            node = rect;
-          }
-          node.name = `${f.name}, drawn in the real font`;
-          info.appendChild(node);
-        } catch {
-          /* the rest of the card still shows */
-        }
-      }
-      const maker = f.foundry ?? (f.designers.length > 2 ? `${f.designers.slice(0, 2).join(', ')} and ${f.designers.length - 2} more` : f.designers.join(', '));
+      // Short: one maker, then where to get it ("Rasmus Andersson · Google Fonts ↗").
+      const maker = (f.foundry ?? f.designers[0] ?? '').replace(/\s*\([^)]*\)/g, '').trim();
       const by = u.real ? maker : maker ? `${f.name} by ${maker}` : f.name;
       if (f.getIt) {
-        const label = `${by ? `${by} · ` : ''}${f.getIt.label} ↗`;
-        const t = small(label, MUTED);
-        t.setRangeFills(label.length - f.getIt.label.length - 2, label.length, [{ type: 'SOLID', color: INK }]);
-        t.setRangeHyperlink(label.length - f.getIt.label.length - 2, label.length, { type: 'URL', value: f.getIt.url });
-      } else if (by) small(by);
+        // One line that never wraps: the maker shortens with "…" and the link always shows whole.
+        const src = `${shortSource(f.getIt.label)} ↗`;
+        const line = plain(row('Get it', 4, 0, 0));
+        info.appendChild(line);
+        fill(line);
+        const link = text(src, ui.regular, 12, { color: INK, lineHeight: 18 });
+        link.textAutoResize = 'WIDTH_AND_HEIGHT';
+        if (by && by !== shortSource(f.getIt.label)) {
+          const who = text(`${by} ·`, ui.regular, 12, { color: MUTED, lineHeight: 18 });
+          who.textAutoResize = 'WIDTH_AND_HEIGHT';
+          line.appendChild(who);
+          // Only when the line is too long: the maker gets the room that is left and ends in "…".
+          const room = CARD_W - 40 - 4 - link.width;
+          if (who.width > room) {
+            try {
+              who.textAutoResize = 'NONE';
+              who.resize(Math.max(40, room), 18);
+              who.textTruncation = 'ENDING';
+              who.maxLines = 1;
+            } catch {
+              /* older Figma: the maker may wrap, the link still stays whole */
+            }
+          }
+        }
+        line.appendChild(link);
+        link.setRangeHyperlink(0, src.length, { type: 'URL', value: f.getIt.url });
+      } else if (by && by !== f.name) small(by); // a bare name would just repeat the line above
+    }
+    // Cards in a row as tall as the tallest one in it, so the row lines up.
+    const cards = grid.children.filter((c): c is FrameNode => c.type === 'FRAME');
+    for (let r = 0; r < cards.length; r += 3) {
+      const rowCards = cards.slice(r, r + 3);
+      const tallest = Math.max(0, ...rowCards.map((c) => c.height));
+      for (const c of rowCards) {
+        c.primaryAxisSizingMode = 'FIXED';
+        c.resize(CARD_W, tallest);
+      }
     }
 
     // Text styles: name and group, a sample in the style, then its values.
@@ -486,12 +504,11 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     stylesSec.paddingBottom = 40;
     root.appendChild(stylesSec);
     fill(stylesSec);
-    const label0 = text('Text styles', ui.regular, 13, { color: MUTED, lineHeight: 18 });
-    stylesSec.appendChild(label0);
-    const gap = plain(row('Space', 0, 0, 0));
-    gap.resize(1, 8);
-    gap.counterAxisSizingMode = 'FIXED';
-    stylesSec.appendChild(gap);
+    // The label, then 8px, then the first style's line.
+    const labelBox = plain(column('Label', 0, 0));
+    labelBox.paddingBottom = 8;
+    stylesSec.appendChild(labelBox);
+    labelBox.appendChild(text('Text styles', ui.regular, 13, { color: MUTED, lineHeight: 18 }));
     const NAME_W = 120;
     const VAL_W = 260;
     const SAMPLE_W = INNER - NAME_W - VAL_W - 48;

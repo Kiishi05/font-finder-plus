@@ -19,6 +19,8 @@ export interface HealthPart {
   /** Share of the total score. */
   weight: number;
   findings: Finding[];
+  /** One short line, at most two lines in the panel: what matters most here. */
+  summary: string;
 }
 
 export interface Health {
@@ -29,6 +31,7 @@ export interface Health {
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const round1 = (n: number) => Math.round(n * 10) / 10;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issues: ReadabilityIssue[]; dev: DevSummary; scale: ScaleResult }): Health {
   const { scan, styles, issues, dev, scale } = input;
@@ -49,7 +52,11 @@ export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issue
       score -= 15;
       findings.push({ level: 'bad', text: `${nl.family} is in the CSS but never loads; ${nl.fellBackTo} shows instead on ${nl.count} ${nl.count === 1 ? 'element' : 'elements'}.`, fix: `Fix the @font-face for ${nl.family}, or remove it from the font stack.` });
     }
-    parts.push({ id: 'families', label: 'Font families', score: clamp(score), weight: 0.2, findings });
+    const lost = scan.notLoaded.length;
+    const summary = n > 3
+      ? `${n} font families. Two or three is usually enough${lost ? `, and ${lost} never ${lost === 1 ? 'loads' : 'load'}` : ''}.`
+      : lost ? `${plural(lost, 'font is', 'fonts are')} in the CSS but never ${lost === 1 ? 'loads' : 'load'}.` : `${plural(n, 'font family', 'font families')}, a focused set.`;
+    parts.push({ id: 'families', label: 'Font families', score: clamp(score), weight: 0.2, findings, summary });
   }
 
   // ---- Sizes: a small set of sizes, on a scale, without near-duplicates.
@@ -75,7 +82,14 @@ export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issue
       score -= 10;
       findings.push({ level: 'warn', text: 'The sizes do not follow a type scale.', fix: 'Choose a ratio (for example 1.25, a major third) and set each size as the body size times that ratio.' });
     }
-    parts.push({ id: 'sizes', label: 'Sizes', score: clamp(score), weight: 0.2, findings });
+    const offScale = findings.find((f) => /fit a scale|do not follow a type scale/.test(f.text));
+    const onScale = scale.ratio && scale.total >= 3 && !offScale;
+    const summary = sizes.length > 8
+      ? `${sizes.length} text sizes. Most sites need 6 to 8.`
+      : offScale ? (scale.ratio && scale.total >= 3 ? `Only ${scale.fits} of ${scale.total} sizes fit a scale.` : 'The sizes do not follow a type scale.')
+      : close.length ? `${plural(close.length, 'pair', 'pairs')} of sizes are almost the same.`
+      : onScale ? `${plural(sizes.length, 'size', 'sizes')} on a ${(scale.label ?? 'steady').toLowerCase()} scale.` : `${plural(sizes.length, 'text size', 'text sizes')}, a tidy set.`;
+    parts.push({ id: 'sizes', label: 'Sizes', score: clamp(score), weight: 0.2, findings, summary });
   }
 
   // ---- Weights: few weights per family, and only the ones that are used get loaded.
@@ -102,8 +116,13 @@ export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issue
         findings.push({ level: 'warn', text: `${f.family} loads weights ${extra.join(', ')} that this page does not use.`, fix: 'Stop loading them, or use one variable font file instead of several.' });
       }
     }
+    const many = [...byFont].filter(([, ws]) => ws.size > 4);
+    const unused = dev.families.filter((f) => f.used && f.weightsLoaded.filter((w) => !f.weightsUsed.includes(w)).length >= 2);
+    const summary = many.length
+      ? `${names.get(many[0][0]) ?? many[0][0]} uses ${many[0][1].size} weights. Three or four is enough.`
+      : unused.length ? `${plural(unused.length, 'font loads', 'fonts load')} weights this page never uses.` : 'Each family uses a small set of weights.';
     if (!findings.length) findings.push({ level: 'ok', text: 'Each family uses a small set of weights.' });
-    parts.push({ id: 'weights', label: 'Weights', score: clamp(score), weight: 0.15, findings });
+    parts.push({ id: 'weights', label: 'Weights', score: clamp(score), weight: 0.15, findings, summary });
   }
 
   // ---- Loading: the developer checks, plus total size.
@@ -123,8 +142,12 @@ export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issue
       score -= 10;
       findings.push({ level: 'warn', text: `${kb} KB of font files.`, fix: 'Around 100 to 200 KB is typical. Subsetting and fewer weights help.' });
     } else if (dev.files) findings.push({ level: 'ok', text: `${kb ? `${kb} KB` : 'Small'} of font files in ${dev.files} ${dev.files === 1 ? 'file' : 'files'}.` });
+    const tips = dev.tips.filter((t) => t.level !== 'ok').length;
+    const summary = kb > 250
+      ? `${kb} KB of font files${tips ? `, and ${plural(tips, 'other thing', 'other things')} to fix` : '. Subset them and use WOFF2'}.`
+      : tips ? `${plural(tips, 'thing', 'things')} to fix in how fonts load.` : dev.files ? `${kb ? `${kb} KB` : 'Small'} of font files, loading well.` : 'Nothing to flag in how fonts load.';
     if (!findings.length) findings.push({ level: 'ok', text: 'Nothing to flag in how fonts load.' });
-    parts.push({ id: 'loading', label: 'Loading', score: clamp(score), weight: 0.2, findings });
+    parts.push({ id: 'loading', label: 'Loading', score: clamp(score), weight: 0.2, findings, summary });
   }
 
   // ---- Readability: contrast, small or thin text, body size and line height.
@@ -149,8 +172,13 @@ export function healthCheck(input: { scan: PageScan; styles: NamedStyle[]; issue
         findings.push({ level: 'warn', text: `Body line height is ${round1(body.lh)}.`, fix: 'Around 1.4 to 1.6 is comfortable for paragraphs.' });
       }
     }
+    const worst = [...issues].sort((a, b) => (a.level === 'fail' ? 0 : a.level === 'warn' ? 1 : 2) - (b.level === 'fail' ? 0 : b.level === 'warn' ? 1 : 2))[0];
+    const others = findings.filter((f) => f.level !== 'ok').length - 1;
+    const summary = worst
+      ? `${worst.title} in ${plural(worst.count, 'place', 'places')}${others > 0 ? `, plus ${plural(others, 'other issue', 'other issues')}` : ''}.`
+      : findings[0] && findings[0].level !== 'ok' ? `${findings[0].text} ${findings[0].fix ?? ''}`.trim() : 'No readability problems found.';
     if (!findings.length) findings.push({ level: 'ok', text: 'No readability problems found.' });
-    parts.push({ id: 'readability', label: 'Readability', score: clamp(score), weight: 0.25, findings });
+    parts.push({ id: 'readability', label: 'Readability', score: clamp(score), weight: 0.25, findings, summary });
   }
 
   const score = clamp(parts.reduce((a, p) => a + p.score * p.weight, 0));

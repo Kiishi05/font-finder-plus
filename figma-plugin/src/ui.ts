@@ -32,7 +32,7 @@ import {
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
 import { INDEX_COUNT } from '../../src/sidepanel/lib/matcher';
 import { isFree, readPicture, type PicResult } from './picture';
-import { adviseType, INDUSTRIES, kindOf, makeTypeSystem, PLATFORMS, type FontRole, type Industry, type Platform } from './typesystem';
+import { adviseType, INDUSTRIES, kindOf, makeTypeSystem, PLATFORMS, type Advice, type FontRole, type Industry, type Platform } from './typesystem';
 import { buildWebPayload, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
 
 type IconNode = [string, Record<string, string>][];
@@ -288,7 +288,12 @@ const sizeAt = (s: FigmaStyle, k: ScreenKey) => {
 };
 const hasScreens = () => !!payload?.styles.some((s) => s.screens);
 const screensDiffer = () => hasScreens() && payload!.styles.some((s) => SCREEN_KEYS.some(([k]) => Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) >= 0.5));
-const shortLabel = (s: FigmaStyle) => s.token ?? styleLabel(s);
+/** Each font suggestion once: a later piece of advice drops a swap an earlier one already offers. */
+function dedupeSwaps(list: Advice[]): Advice[] {
+  const seen = new Set<string>();
+  return list.map((a) => ({ ...a, swaps: a.swaps?.filter((w) => { const k = `${w.role}:${w.family}`; if (seen.has(k)) return false; seen.add(k); return true; }) }));
+}
+const shortLabel = (s: FigmaStyle) => (s.token ? s.token.charAt(0).toUpperCase() + s.token.slice(1) : styleLabel(s));
 
 /** The sizes table (Screen sizes: paste preview), or one column when every screen is the same. */
 function screensCard() {
@@ -922,35 +927,58 @@ function tsInput() {
   return { heading: tsHas(ts.heading) ?? ts.heading, body: tsHas(ts.body) ?? ts.body, code: ts.code ? tsHas(ts.code) ?? ts.code : null, platform: ts.platform, industry: ts.industry };
 }
 
+/** "Heading 1, Heading 2, Heading 3" reads as "Heading 1 to 3". */
+function joinLabels(labels: string[]) {
+  const out: string[] = [];
+  for (let k = 0; k < labels.length; k++) {
+    const m = /^(.*) (\d+)$/.exec(labels[k]);
+    let e = k;
+    while (m && e + 1 < labels.length && labels[e + 1] === `${m[1]} ${Number(m[2]) + (e + 1 - k)}`) e++;
+    out.push(m && e - k >= 2 ? `${labels[k]} to ${labels[e].split(' ').pop()}` : labels[k]);
+    if (m && e - k >= 2) k = e;
+  }
+  return out.join(', ');
+}
+let tsAll = false;
+const sizeRange = (sizes: number[]) => { const lo = Math.min(...sizes), hi = Math.max(...sizes); return lo === hi ? `${num(lo)}px` : `${num(lo)} to ${num(hi)}px`; };
+
 function tsHtml() {
+  const isMono = (f: string) => kindOf(f) === 'mono';
+  // Fonts read from the picture, offered under each field (mono ones under Mono).
+  const fromPic = (role: FontRole) => {
+    const list = tsPic.map((f) => f.family).filter((f, k, a) => a.indexOf(f) === k && (role === 'code' ? isMono(f) : !isMono(f)) && !same(ts[role], f));
+    return list.length ? `<div class="tspick"><span>From your picture</span>${list.map((f) => `<button class="tsswap" data-tsfill="${role}:${esc(f)}">${esc(f)}</button>`).join('')}</div>` : '';
+  };
   const field = (role: FontRole, label: string, ph: string) => {
     const v = ts[role];
     const miss = !!v && !!tsFams && !tsHas(v);
-    return `<div class="fl"><b>${label}</b><label class="field">${icon(Search01Icon)}<input id="ts-${role}" list="tsfams" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>${miss ? `<span class="tsmiss">${icon(Alert02Icon, 14)}Not in this Figma. Install it or pick another.</span>` : ''}</div>`;
+    return `<div class="fl"><b>${label}</b><label class="field">${icon(Search01Icon)}<input id="ts-${role}" list="tsfams" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>${miss ? `<span class="tsmiss">${icon(Alert02Icon, 14)}Not in this Figma. Install it or pick another.</span>` : ''}${fromPic(role)}</div>`;
   };
   const ready = !!ts.heading && !!ts.body && !!tsHas(ts.heading) && !!tsHas(ts.body) && (!ts.code || !!tsHas(ts.code));
   const i = tsInput();
-  const advice = ready ? adviseType(i, (f) => !!tsHas(f)) : [];
+  const advice = ready ? dedupeSwaps(adviseType(i, (f) => !!tsHas(f))) : [];
+  const issues = advice.filter((a) => a.tone !== 'ok');
   const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
   const preview = ready ? makeTypeSystem(i).styles : [];
-  const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'code' };
+  const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'mono' };
+  const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
   return {
     body: `${subTop(tsPic.length ? 'pic' : 'home', '<b>Make a type system</b>')}
-    ${tsPic.length ? `<section class="card"><div class="ht"><h3>Fonts from your picture</h3><p>Choose what each one is for.</p></div>
-      <div class="tsroles">${tsPic.map((f) => `<div class="tsrole"><b title="${esc(f.family)}">${esc(f.family)}</b><div class="seg three" role="group" aria-label="${esc(f.family)} is for">${(['heading', 'body', 'code'] as FontRole[]).map((r) => `<button data-tsrole="${r}" data-fam="${esc(f.family)}" aria-pressed="${same(ts[r], f.family)}">${r === 'heading' ? 'Heading' : r === 'body' ? 'Body' : 'Code'}</button>`).join('')}</div></div>`).join('')}</div></section>` : ''}
     <section class="card"><div class="ht"><h3>Your fonts</h3><p>One for headings and one for text. They can be the same.</p></div>
       ${field('heading', 'Headings', 'Search fonts in Figma')}
       ${field('body', 'Body text', 'Search fonts in Figma')}
-      ${field('code', 'Code (optional)', 'A mono font, if you show code')}
+      ${field('code', 'Mono (optional)', 'For code, numbers or data')}
       <datalist id="tsfams">${(tsFams ?? []).map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist></section>
     <section class="card"><div class="ht"><h3>Made for</h3><p>${esc(plat.note)}.</p></div>
       <div class="seg four" role="group" aria-label="Made for">${PLATFORMS.map((x) => `<button data-tsplat="${x.id}" aria-pressed="${ts.platform === x.id}">${x.id === 'web' ? 'Website' : x.id === 'phone' ? 'Phone' : x.id === 'tablet' ? 'Tablet' : 'Desktop'}</button>`).join('')}</div></section>
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
       <label class="field sel"><select id="ts-industry" aria-label="Industry">${(Object.keys(INDUSTRIES) as Industry[]).map((k) => `<option value="${k}"${ts.industry === k ? ' selected' : ''}>${esc(INDUSTRIES[k].label)}</option>`).join('')}</select>${icon(ArrowDown01Icon, 15)}</label></section>
-    ${advice.length ? `<div class="label"><h2>Advice</h2></div>
-    <section class="card"><ul class="tsadv">${advice.map((a) => `<li class="${a.tone}"><span class="dot"></span><div><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tsswaps">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">Use ${esc(w.family)} for ${roleWord[w.role]}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ul></section>` : ''}
+    ${issues.length ? `<div class="label"><h2>Advice</h2><span class="count">${plural(issues.length, 'change')}</span></div>
+    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}${a.swaps?.length ? ' Try one of these:' : ''}</p>${a.swaps?.length ? `<div class="tspick">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">${esc(w.family)}</button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
     ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
-    <section class="card"><div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>
+    <section class="card"><div class="tsgroups">${groups.map(({ g, list }) => `<div class="tsg"><div class="t"><b>${g === 'Code' ? 'Mono' : esc(g)}</b><span>${esc(joinLabels(list.map((st) => st.label ?? st.name)))}</span></div><div class="f"><b>${esc([...new Set(list.map((st) => st.fontName))].join(', '))}</b><span>${sizeRange(list.map((st) => st.size))}</span></div></div>`).join('')}</div>
+      ${tsAll ? `<div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>` : ''}
+      <button class="btn sec wide" id="tsall" aria-expanded="${tsAll}">${tsAll ? 'Hide sizes' : 'See every size'}</button>
       <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,
     foot: `<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>Make type system</button>`,
   };
@@ -1021,12 +1049,18 @@ document.addEventListener('click', (e) => {
   if (q('#picread')) return void startPicture();
   if (q('#picstyles') && picRes) return startTs(picRes.fonts.map((f, i) => ({ family: picFamily(i), size: f.size, lines: f.lines.length })));
   if (q('#tsstart')) return startTs([]);
-  if ((el = q('[data-tsrole]'))) {
-    const [fam, role] = [el.dataset.fam!, el.dataset.tsrole as FontRole];
-    if (role === 'code') ts.code = same(ts.code, fam) ? '' : fam;
-    else ts[role] = fam;
-    return render();
+  if ((el = q('[data-tsfill]'))) {
+    const [role, fam] = el.dataset.tsfill!.split(':') as [FontRole, string];
+    ts[role] = fam;
+    render();
+    return;
   }
+  if (q('#tsall')) {
+    tsAll = !tsAll;
+    render();
+    return;
+  }
+
   if ((el = q('[data-tsswap]'))) {
     const [role, fam] = el.dataset.tsswap!.split(':') as [FontRole, string];
     ts[role] = fam;

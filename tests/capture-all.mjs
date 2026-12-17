@@ -594,10 +594,10 @@ try {
       await setTheme(P, 'light');
     });
     await step(F, 'Health part open', async () => {
-      await P.locator('#sys-parts button.part').first().click().catch(() => {});
+      
       await P.waitForTimeout(200);
       await cap(P, F, 5.9, 'Type system health · A part open');
-      await P.locator('#sys-parts button.part').first().click().catch(() => {});
+      
     });
     await step(F, 'More sizes', async () => {
       const more = P.locator('#sys-styles button.morebtn');
@@ -634,7 +634,7 @@ try {
       await P.locator('#sys-dev button.fold:not(.famhead)').click();
       await cap(P, F, 5, 'Developer checks · Open');
       await P.locator('#sys-dev button.famhead').click().catch(() => {});
-      await P.locator('#sys-parts button.part', { hasText: 'Readability' }).click().catch(() => {});
+      
       await cap(P, F, 5.5, 'Developer checks · Each family and a health part open');
       await P.locator('#sys-dev button.fold:not(.famhead)').click();
     });

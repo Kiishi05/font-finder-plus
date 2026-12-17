@@ -587,12 +587,12 @@ try {
   const parts = await panel.locator('#sys-parts').innerText();
   check('health check gives one score out of 100 with a grade', score >= 0 && score <= 100 && /\d+\/100 · (Excellent|Good|Fair|Needs work)/.test(parts), `${score} ${parts.slice(0, 80).replace(/\n/g, ' ')}`);
   check('health check scores families, sizes, weights, loading and readability', ['Font families', 'Sizes', 'Weights', 'Loading', 'Readability'].every((k) => parts.includes(k)));
-  // One part opens at a time: read each one's findings.
-  await panel.locator('#sys-parts button.part', { hasText: 'Readability' }).click();
-  const healthRead = await panel.locator('#sys-parts').innerText();
-  await panel.locator('#sys-parts button.part', { hasText: 'Font families' }).click();
-  const healthOpen = healthRead + '\n' + (await panel.locator('#sys-parts').innerText());
-  check('health findings say what to fix (low contrast, a font that never loads)', /Low contrast text/.test(healthOpen) && /never loads/.test(healthOpen) && score < 100, healthOpen.replace(/\s+/g, ' ').slice(0, 300));
+  // Every part says what was found, worst first, with nothing to open.
+  await panel.locator('#sys-parts').screenshot({ path: path.join(out, 'panel-health.png') }).catch(() => {});
+  const healthOpen = parts;
+  const lines = await panel.locator('#sys-parts .htext p').evaluateAll((ps) => ps.map((p) => Math.round(p.scrollHeight / 18)));
+  check('each health line is short: two lines at most, no Show more', lines.length === 5 && lines.every((n) => n <= 2) && (await panel.locator('#sys-parts .hmore').count()) === 0, lines.join(' '));
+  check('health lines name the problem (contrast, a font that never loads)', /contrast/i.test(healthOpen) && /never load/.test(healthOpen) && score < 100, healthOpen.replace(/\s+/g, ' ').slice(0, 300));
   await panel.locator('#sys-compare button.fold').click();
   const cmp = await panel.locator('#sys-compare').innerText();
   // The other tab is on the same site, so it is named by its title.

@@ -688,11 +688,11 @@ function DevCard({ system, scan }: { system: SystemScan; scan: PageScan }) {
   );
 }
 
-/** Type system health: a score ring in its colour, then each part as a row that opens. */
+/** Type system health: the score ring, then every part as a line saying what was found, worst first. */
 function HealthCard({ health }: { health: Health }) {
-  const [part, setPart] = useState<string | null>(null);
   const R = 26, L = 2 * Math.PI * R;
-  const weakest = [...health.parts].sort((a, b) => a.score - b.score)[0];
+  const parts = [...health.parts].sort((a, b) => a.score - b.score);
+  const weakest = parts[0];
   const tone = toneOf(health.score);
   return (
     <Block id="sys-parts" title="Type system health" info="Fonts, sizes, weights, loading and readability, scored from what this page uses." count={<ScorePill n={health.score} />}>
@@ -707,28 +707,18 @@ function HealthCard({ health }: { health: Health }) {
           <span>{weakest && weakest.score < 85 ? `Weakest: ${weakest.label}` : 'Every part is in good shape'}</span>
         </div>
       </div>
-      <div className="sysparts">
-        {health.parts.map((p) => (
-          <div key={p.id} className={`syspart${part === p.id ? ' open' : ''}`}>
-            <button className="part" aria-expanded={part === p.id} onClick={() => setPart(part === p.id ? null : p.id)}>
-              <span className="lbl">{p.label}</span>
-              <span className="bar" aria-hidden="true"><i className={toneOf(p.score)} style={{ width: `${p.score}%` }} /></span>
-              <span className="n">{p.score}</span>
-              <Icon icon={part === p.id ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
-            </button>
-            {part === p.id && (
-              <div className="finds">
-                {p.findings.map((f, i) => (
-                  <div key={i} className="find">
-                    <StatusIcon s={f.level === 'ok' ? 'pass' : f.level === 'bad' ? 'fail' : 'warn'} />
-                    <span>{f.text}{f.fix && <span className="muted"> {f.fix}</span>}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      <ul className="hlist">
+        {parts.map((p) => (
+          <li key={p.id} className="hrow" data-part={p.id}>
+            <span className={`hdot ${toneOf(p.score)}`} aria-hidden="true" />
+            <div className="htext">
+              <b>{p.label}</b>
+              <p title={p.summary}>{p.summary}</p>
+            </div>
+            <span className="hn">{p.score}</span>
+          </li>
         ))}
-      </div>
+      </ul>
       <p className="sub foot">Scored from the fonts, sizes, weights, loading and readability this page uses.</p>
     </Block>
   );
