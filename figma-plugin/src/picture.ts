@@ -16,11 +16,18 @@ export interface PicFont {
   /** Text size in the picture's own pixels (about). */
   size: number;
   /** The lines set in this font, top to bottom, with their boxes in the picture's pixels. */
-  lines: { text: string; x: number; y: number; w: number; h: number }[];
+  lines: PicBox[];
   /** A crop of its first line, as a data URL. */
   crop: string;
 }
-export interface PicResult { width: number; height: number; lines: number; fonts: PicFont[] }
+export interface PicBox { text: string; x: number; y: number; w: number; h: number; /** Ink colour, #RRGGBB. */ color?: string }
+export interface PicResult {
+  width: number; height: number; lines: number; fonts: PicFont[];
+  /** The picture's background colour, #RRGGBB. */
+  bg: string;
+  /** Lines read but in no matched font (big numbers, very short words), for Copy as editable text. */
+  others: PicBox[];
+}
 
 const el = (id: string) => document.getElementById(id)?.textContent ?? '';
 const bytesOf = (b64: string) => Uint8Array.from(atob(b64.trim()), (c) => c.charCodeAt(0));
@@ -54,6 +61,46 @@ async function canvasOf(bytes: Uint8Array): Promise<HTMLCanvasElement> {
   c.height = Math.max(1, Math.round(bmp.height * k));
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
   return c;
+}
+
+const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+/** The most common colour along the picture's edges: its background. */
+function edgeColour(px: ImageData): [number, number, number] {
+  const { width: w, height: h, data } = px;
+  const counts = new Map<number, { n: number; r: number; g: number; b: number }>();
+  const add = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+    const c = counts.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+    c.n++; c.r += data[i]; c.g += data[i + 1]; c.b += data[i + 2];
+    counts.set(key, c);
+  };
+  const step = Math.max(1, Math.round((w + h) / 400));
+  for (let x = 0; x < w; x += step) { add(x, 0); add(x, h - 1); }
+  for (let y = 0; y < h; y += step) { add(0, y); add(w - 1, y); }
+  const top = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return top ? [top.r / top.n, top.g / top.n, top.b / top.n] : [255, 255, 255];
+}
+
+/** A line's ink: the pixels in its box that differ most from the background, averaged. */
+function inkOf(px: ImageData, b: { x: number; y: number; w: number; h: number }, bg: [number, number, number]): string {
+  const { width: w, height: h, data } = px;
+  const found: [number, number, number, number][] = [];
+  const x0 = Math.max(0, b.x), y0 = Math.max(0, b.y), x1 = Math.min(w, b.x + b.w), y1 = Math.min(h, b.y + b.h);
+  const step = Math.max(1, Math.round(Math.sqrt(((x1 - x0) * (y1 - y0)) / 4000)));
+  for (let y = y0; y < y1; y += step) {
+    for (let x = x0; x < x1; x += step) {
+      const i = (y * w + x) * 4;
+      const d = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+      found.push([d, data[i], data[i + 1], data[i + 2]]);
+    }
+  }
+  if (!found.length) return '#171717';
+  found.sort((a, b2) => b2[0] - a[0]);
+  const top = found.slice(0, Math.max(1, Math.round(found.length * 0.08)));
+  if (top[0][0] < 40) return '#171717';
+  return hex(...([1, 2, 3].map((k) => top.reduce((s2, p) => s2 + p[k], 0) / top.length) as [number, number, number]));
 }
 
 function cropOf(src: HTMLCanvasElement, b: { x: number; y: number; w: number; h: number }): string {
@@ -97,7 +144,10 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     lists.push(glyphs.length >= 2 ? await matchGlyphs(glyphs, 80).catch(() => []) : []);
     step(2, `${i + 1} of ${blocks.length}`, (i + 1) / blocks.length);
   }
-  const groups = sameFontGroups(lists, blocks.map(() => false)).filter((g) => g.some((i) => lists[i]?.length));
+  const allGroups = sameFontGroups(lists, blocks.map(() => false));
+  const groups = allGroups.filter((g) => g.some((i) => lists[i]?.length));
+  const px = original.getContext('2d')!.getImageData(0, 0, original.width, original.height);
+  const bgRgb = edgeColour(px);
   const fonts: PicFont[] = [];
   for (const g of groups) {
     let all = lists[g[0]];
@@ -112,14 +162,22 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     const top = all.slice(0, 4);
     if (!top.length) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
-    const box = (l: OcrLine) => ({ text: l.text, x: Math.round(l.bbox.x0 / k), y: Math.round(l.bbox.y0 / k), w: Math.round((l.bbox.x1 - l.bbox.x0) / k), h: Math.round((l.bbox.y1 - l.bbox.y0) / k) });
+    const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.
     const size = Math.round(Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
     fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), size, lines: ls.map(box), crop: cropOf(original, box(ls[0])) });
   }
   fonts.sort((a, b) => b.size - a.size);
+  // Lines in no matched font still belong in the editable copy.
+  const used = new Set(groups.flat());
+  const others = blocks.flatMap((bl, i) => (used.has(i) ? [] : bl.lines.map((l) => boxOf(l.line, k, px, bgRgb)))).filter((b) => b.text.trim());
   step(3, `${fonts.length} ${fonts.length === 1 ? 'font' : 'fonts'}`);
-  return { width: original.width, height: original.height, lines: lines.length, fonts };
+  return { width: original.width, height: original.height, lines: lines.length, fonts, bg: hex(...bgRgb), others };
+}
+
+function boxOf(l: OcrLine, k: number, px: ImageData, bg: [number, number, number]): PicBox {
+  const b = { text: l.text, x: Math.round(l.bbox.x0 / k), y: Math.round(l.bbox.y0 / k), w: Math.round((l.bbox.x1 - l.bbox.x0) / k), h: Math.round((l.bbox.y1 - l.bbox.y0) / k) };
+  return { ...b, color: inkOf(px, b, bg) };
 }
 
 /** Free to use (Google Fonts or Fontshare): every font the matcher knows is. */

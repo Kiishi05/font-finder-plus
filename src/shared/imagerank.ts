@@ -3,7 +3,7 @@
 // letters from other fonts), and on a tie put the better known family first.
 import { googleFamily } from './catalog';
 
-export interface Ranked { family: string; total: number; onPage?: boolean }
+export interface Ranked { family: string; total: number; onPage?: boolean; system?: boolean }
 
 const skip = (family: string) => {
   const gf = googleFamily(family);
@@ -17,7 +17,7 @@ export const shownScore = (total: number) => Math.round(Math.max(0, Math.min(1, 
 const TIE = 0.0025;
 
 export function orderImageMatches<T extends Ranked>(list: T[], limit: number): T[] {
-  const sorted = list.filter((r) => r.onPage || !skip(r.family)).sort((a, b) => b.total - a.total);
+  const sorted = list.filter((r) => r.onPage || r.system || !skip(r.family)).sort((a, b) => b.total - a.total);
   // Near ties (the same drawings, e.g. Inter and Inter Tight): the better known family first.
   const out: T[] = [];
   for (let i = 0; i < sorted.length; ) {

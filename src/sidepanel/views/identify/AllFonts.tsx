@@ -127,7 +127,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         let ranked = all;
         if (single && all.length) {
           const top = all.filter((m) => !m.onPage).slice(0, 6);
-          const words = await Promise.all(top.map((m) => wordLooksLike(image, b.box, b.text.trim(), m.family, m.bold)));
+          const words = await Promise.all(top.map((m) => wordLooksLike(image, b.box, b.text.trim(), m.family, m.bold, m.system?.css)));
           const mixed = top.map((m, k) => ({ ...m, score: words[k] ? Math.round(m.score * 0.5 + words[k] * 100 * 0.5) : Math.round(m.score * 0.8) }));
           ranked = [...all.filter((m) => m.onPage), ...mixed.sort((x, y) => y.score - x.score), ...all.filter((m) => !m.onPage).slice(6)];
         }
@@ -428,7 +428,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   // Every place in the picture this card covers (up to three), top to bottom, each showing only its own lines.
   const thumbs = useMemo(() => (members?.length ? members : [block]).slice(0, 3).map((b) => crop(image, b.box, b.lines.map((l) => l.line.bbox))), [image, block, members]);
   const m = result?.matches.find((x) => x.family === picked) ?? result?.matches[0] ?? null;
-  const g = useGoogleFontReady(m && !m.onPage ? m.family : null);
+  const g = useGoogleFontReady(m && !m.onPage && !m.system ? m.family : null);
   const sample = block.text.slice(0, 60);
   const isTop = m && result && m === result.matches[0];
   // The name written here is a different font from the closest match (often a font that is not
@@ -445,6 +445,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   const k = named ? knownFont(named.name) : null;
   const showChips = !!result && result.matches.length > 1 && !confirmed;
   const pageFont = !!m?.onPage && !aboutName && !confirmed;
+  const systemFont = !!m?.system && !aboutName && !confirmed;
 
   let status: ReactNode = null;
   if (result && m && verdict) {
@@ -457,17 +458,18 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
           : <>{named!.name} is not in the font lists we check, so its letters cannot be compared. Closest free: {m.family} {m.score}%.</>;
     } else if (differs) status = <>The image names {named!.name}, but these letters look different. <span className="nlinks"><button className="linkbtn" onClick={() => onOpen(named!.name)}>Details for {named!.name}</button><WhereToGet name={named!.name} /></span></>;
     else if (pageFont) status = <>A font this page uses. Its letters match the picture.</>;
+    else if (systemFont) status = verdict === 'exact' ? <>Exact match. {m.family} is built into {m.system!.where}, so you already have it there.</> : <>Closest match. {m.family} is built into {m.system!.where}.</>;
     else if (verdict === 'exact') status = <>Exact match. Likely this font: its letters line up very closely.</>;
     else if (verdict === 'unlikely') status = <>No free font is a close match, so it is probably commercial or made for this design. This is the nearest free one.</>;
     else status = <>{named ? 'Closest free font by its letters.' : 'Closest free font. No name in the picture, so it is matched by its letters.'}</>;
   }
   // The match drawn in its font (a free Google font, once loaded).
-  const css = m && !m.onPage && g.ready && (!confirmed || !!googleFamily(subjectFamily)) ? g.css : null;
+  const css = systemFont ? m!.system!.css : m && !m.onPage && g.ready && (!confirmed || !!googleFamily(subjectFamily)) ? g.css : null;
 
   const head = result && m ? (
     <div className="nmrow">
       <b>{subject}</b>
-      {pageFont ? <span className="gtag">On this page</span> : <Lic name={subjectFamily} />}
+      {pageFont ? <span className="gtag">On this page</span> : systemFont ? <span className="gtag">Built into {m.system!.where}</span> : <Lic name={subjectFamily} />}
       <span className="grow" />
       <Score m={m} letters={result.letters} />
     </div>
@@ -480,7 +482,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
       {!googleFamily(subjectFamily) && <WhereToGet name={subjectFamily} />}
     </div>
   ) : null;
-  const alt = aboutName && m && !m.onPage ? (
+  const alt = aboutName && m && !m.onPage && !m.system ? (
     <div className="altacts">
       <span className="grow">{m.family}</span>
       <button className="linkbtn" onClick={() => onOpen(m.family)}>Details</button>

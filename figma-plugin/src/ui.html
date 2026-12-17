@@ -7,15 +7,15 @@
 /* Fynder for Figma, v2. Every part is copied from the approved extension screens:
    Settings v2 (groups, rows, switches, the unit picker, the back button and title), Image v3
    (drop area, keys, tip card, reading bar), Page v2 (font cards, licence dots, labels and counts,
-   steps) and Fonts I've seen (site rows). The window is #F2F2F2 with white cards. Figma's dark
+   steps) and Fonts I've seen (site rows). The window is #FAFAFA with white cards, like the extension. Figma's dark
    theme adds the figma-dark class to <html> (themeColors: true). Font families are set apart
    from sizes (no font shorthand with a variable), so copies of the screens keep Geist. */
 :root {
-  --pbg: #F2F2F2; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
+  --pbg: #FAFAFA; --card: #FFFFFF; --dbox: #F9F9F9; --dchip: #F2F2F2; --hover: #EBEBEB; --track: #F2F2F2;
   --ink: #171717; --muted: #404040; --ddesc: #737373; --faint: #A3A3A3; --line: rgba(0, 0, 0, 0.06);
   --on-bg: #171717; --on-ink: #FFFFFF; --knob-on: #FFFFFF; --switch-off: #F2F2F2;
   --green: #2E7D32; --green-dot: #3D8B3D; --amber: #A15F00; --amber-dot: #C77700; --red: #D32F2F; --red-soft: #FEF2F2;
-  --sec: #E6E6E6; --sec-hover: #DEDEDE; --dash: #E5E5E5; --dash-on: #737373; --kbd-bg: #FFFFFF; --kbd-line: rgba(15, 23, 42, 0.08); --kbd-ink: #404040;
+  --sec: #F2F2F2; --sec-hover: #EBEBEB; --dash: #E5E5E5; --dash-on: #737373; --kbd-bg: #FFFFFF; --kbd-line: rgba(15, 23, 42, 0.08); --kbd-ink: #404040;
   --ui: "FFP Geist", Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "FFP Geist Mono", "Geist Mono", ui-monospace, Menlo, monospace;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -341,8 +341,10 @@ body.has-foot #toast { bottom: 76px; }
 .pairline { display: flex; align-items: center; gap: 8px; }
 .pairline .k { font-size: 12px; line-height: 16px; color: var(--ddesc); flex: none; width: 84px; }
 .pairline .dd { flex: 1; min-width: 0; margin: 0; }
-.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.tiles.four div { padding: 12px 10px; }
+/* Four tiles sized to their words: "Commercial" gets the room it needs, "Free" stays small. */
+.tiles.four { display: flex; }
+.tiles.four div { flex: 1 1 auto; }
+.tiles.four div { padding: 12px 10px; } .tiles.four span { white-space: nowrap; }
 .card.lrows { gap: 0; padding-top: 4px; padding-bottom: 4px; }
 .lrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; width: 100%; text-align: left; }
 .lrow:first-child { border-top: 0; }
@@ -365,6 +367,37 @@ body.has-foot #toast { bottom: 76px; }
 .bp td { padding: 8px 0; border-top: 1px solid var(--line); text-align: right; font-family: var(--mono); font-size: 12px; }
 .bp td:first-child { text-align: left; font-family: var(--ui); font-size: 13px; font-weight: 500; max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bp td.same { color: var(--ddesc); }
+
+/* Make a type system */
+.seg.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.four button, .seg.three button { font-size: 12px; }
+.field.sel { position: relative; padding: 0; }
+.field.sel select { flex: 1; min-width: 0; height: 100%; padding: 0 36px 0 12px; border: 0; background: transparent; appearance: none; font: inherit; font-weight: 500; color: var(--ink); outline: none; cursor: pointer; }
+.field.sel svg { position: absolute; right: 12px; pointer-events: none; }
+.field.sel:focus-within { box-shadow: 0 0 0 2px var(--ink); }
+.field input::-webkit-calendar-picker-indicator { display: none !important; }
+.tsmiss { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--amber); }
+.tsmiss svg { width: 14px; height: 14px; }
+.tsroles { display: flex; flex-direction: column; gap: 10px; }
+.tsrole { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.tsrole b { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tsrole .seg { width: 196px; }
+.tsadv { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.tsadv li { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px; }
+.tsadv .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: var(--faint); }
+.tsadv li.ok .dot { background: var(--green-dot); }
+.tsadv li.warn .dot { background: var(--amber-dot); }
+.tsadv p { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+.tsswaps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tsswap { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--dchip); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .tsswap:hover { background: var(--hover); } }
+.tslist { display: flex; flex-direction: column; }
+.tslist > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; }
+.tslist > div:first-child { border-top: 0; }
+.tslist .n { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.tslist .v { min-width: 0; text-align: right; color: var(--ddesc); font-family: var(--mono); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tslist .v em { font-style: normal; color: var(--faint); }
 </style>
 </head>
 <body>

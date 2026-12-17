@@ -27,11 +27,13 @@ import {
   Settings02Icon,
   Tick02Icon,
   Cancel01Icon,
+  Search01Icon,
 } from '@hugeicons/core-free-icons';
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
 import { INDEX_COUNT } from '../../src/sidepanel/lib/matcher';
 import { isFree, readPicture, type PicResult } from './picture';
-import { buildWebPayload, normalizeSite, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
+import { adviseType, INDUSTRIES, kindOf, makeTypeSystem, PLATFORMS, type FontRole, type Industry, type Platform } from './typesystem';
+import { buildWebPayload, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
 
 type IconNode = [string, Record<string, string>][];
 const icon = (node: unknown, size = 18) =>
@@ -54,9 +56,10 @@ type Screen =
   | 'home' | 'settings'
   | 'paste' | 'pastebox' | 'preview' | 'system' | 'standins' | 'creating' | 'done'
   | 'fix-select' | 'fix' | 'fixed'
-  | 'web-styles' | 'web-site' | 'web-copied'
+  | 'web-styles' | 'web-copied'
   | 'lic' | 'lic-done'
-  | 'pic-select' | 'pic-reading' | 'pic' | 'pic-done';
+  | 'pic-select' | 'pic-reading' | 'pic' | 'pic-done'
+  | 'ts';
 interface Built { styles: number; variables: number; page: string | null; missing: string[]; modes?: number; modesNote?: string }
 interface Step { id: 'fonts' | 'vars' | 'styles' | 'page'; label: string; n: string }
 interface Settings { variables: boolean; specimen: boolean; naming: 'site' | 'role' }
@@ -105,8 +108,6 @@ let fixResult: FixResult | null = null;
 let webStyles: WebStyle[] | null = null;
 const use = new Map<string, boolean>();
 const roles = new Map<string, Role>();
-let siteInput = '';
-let copiedSite = '';
 
 // ------------------------------------------------------------- building blocks
 
@@ -197,6 +198,7 @@ function homeHtml() {
     body: `${fileTop()}
     <section class="card"><div class="ht"><h3>Bring a website's type in</h3><p>Text styles, variables and a style guide from any site you check in Chrome.</p></div>${dropZone()}</section>
     <section class="card"><div class="ht"><h3>See your type on the web</h3><p>Try this file's text styles on any website. Nothing changes for anyone else.</p></div><button class="btn full" data-go="web-styles">${icon(Globe02Icon, 16)}Choose text styles</button></section>
+    <button class="rowlink" id="tsstart"><span class="t"><b>Make a type system</b><span>Pick your fonts, get every text style and a style guide</span></span>${icon(ArrowRight01Icon)}</button>
     <button class="rowlink" data-go="pic-select"><span class="t"><b>Fonts in a picture</b><span>Find the fonts in an image layer</span></span>${icon(ArrowRight01Icon)}</button>
     <button class="rowlink" id="licstart"><span class="t"><b>Check font licences</b><span>See which fonts in this file are commercial</span></span>${icon(ArrowRight01Icon)}</button>
     <button class="rowlink" data-go="fix-select"><span class="t"><b>Fix a captured page</b><span>Swap fonts Figma is missing in a frame</span></span>${icon(ArrowRight01Icon)}</button>
@@ -216,12 +218,6 @@ function settingsHtml() {
     <div class="label"><h2>Name text styles</h2></div>
     <section class="card"><div class="ht"><p>Like <b>${settings.naming === 'site' ? `${esc(host)}/Headings/H1` : 'Headings/Heading 1'}</b></p></div>
       <div class="seg" role="group" aria-label="Name text styles"><button data-naming="site" aria-pressed="${settings.naming === 'site'}">By site and tag</button><button data-naming="role" aria-pressed="${settings.naming === 'role'}">By role</button></div></section>
-    <div class="label"><h2>Recent websites</h2></div>
-    <section class="card"><div class="ht"><p>Used by See it on the web.</p></div>
-      ${recent.length
-        ? `<div class="sitelist">${recent.map((h) => `<div><span>${esc(h)}</span><button class="ib" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Delete02Icon, 15)}</button></div>`).join('')}</div>
-      <button class="linkb redlink" id="clear-sites">${icon(Delete02Icon, 16)}Delete all</button>`
-        : '<p class="sub">None yet.</p>'}</section>
     ${privacy}`,
   };
 }
@@ -407,8 +403,8 @@ function doneHtml() {
       <div class="tiles"><div><b>${r.styles}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${r.variables}</b><span>${r.variables === 1 ? 'Variable' : 'Variables'}</span></div><div><b>${r.page ? 1 : 0}</b><span>Page</span></div></div></section>
     ${modesCard(r)}
     ${m.length ? `<section class="card"><div class="ht"><h3>${plural(m.length, 'font')} ${m.length === 1 ? 'uses a stand-in' : 'use stand-ins'}</h3><p>Install ${esc(list(m))}, then check again. Every layer using those styles updates.</p></div>${recheckBtn()}</section>` : ''}
-    <button class="rowlink" data-go="web-styles"><span class="t"><b>See these styles on the web</b><span>Try them on any website in Chrome</span></span>${icon(ArrowRight01Icon)}</button>`,
-    foot: `${r.page ? '<button class="btn pri wide" id="gotopage">Go to the style guide</button>' : ''}<button class="btn sec wide" id="again">Bring another site in</button>`,
+    ${tsMade ? '' : `<button class="rowlink" data-go="web-styles"><span class="t"><b>See these styles on the web</b><span>Try them on any website in Chrome</span></span>${icon(ArrowRight01Icon)}</button>`}`,
+    foot: `${r.page ? '<button class="btn pri wide" id="gotopage">Go to the style guide</button>' : ''}${tsMade ? '<button class="btn sec wide" id="tsstart">Make another type system</button>' : '<button class="btn sec wide" id="again">Bring another site in</button>'}`,
   };
 }
 
@@ -478,6 +474,25 @@ const PIC_STEPS = ['Finding lines of text', 'Reading the letters', `Matching aga
 const PIC_SEL_STEPS: [string, string[]] = ['How it works', ['Select an image layer on the canvas', 'Press Find fonts', 'Make text styles from what it finds']];
 const picRoles = (n: number) => (n === 1 ? ['Text'] : n === 2 ? ['Heading', 'Body'] : ['Heading', ...Array.from({ length: n - 2 }, (_, i) => (n === 3 ? 'Subheading' : `Subheading ${i + 1}`)), 'Body']);
 const picFamily = (i: number) => picTo.get(i) ?? picRes!.fonts[i].matches[0].family;
+/**
+ * Every line read in the picture, for Copy as editable text: each in its matched font,
+ * sized by its own height, in its own colour. Lines in no matched font (a big "85%")
+ * take the font whose size is closest.
+ */
+function picTextLines(r: PicResult) {
+  const out: { text: string; family: string; bold: boolean; size: number; x: number; y: number; color: string }[] = [];
+  r.fonts.forEach((f, i) => {
+    const hs = f.lines.map((l) => l.h).sort((a, b) => a - b);
+    const mid = hs[Math.floor(hs.length / 2)] || 1;
+    for (const l of f.lines) out.push({ text: l.text, family: picFamily(i), bold: picBold(i), size: Math.round(f.size * Math.min(1.6, Math.max(0.6, l.h / mid))), x: l.x, y: l.y, color: l.color ?? '#171717' });
+  });
+  for (const l of r.others ?? []) {
+    const size = Math.round(/[a-z]/.test(l.text) ? l.h / 1.05 : l.h / 0.74);
+    const near = r.fonts.map((f, i) => ({ i, d: Math.abs(f.size - size) })).sort((a, b) => a.d - b.d)[0];
+    out.push({ text: l.text, family: near ? picFamily(near.i) : 'Inter', bold: near ? picBold(near.i) : false, size, x: l.x, y: l.y, color: l.color ?? '#171717' });
+  }
+  return out;
+}
 const picBold = (i: number) => picRes!.fonts[i].matches.find((m) => m.family === picFamily(i))?.bold ?? false;
 const picThumb = () => (pic ? `<img class="thumb" alt="" src="${pic.url}">` : '<span class="thumb"></span>');
 
@@ -532,7 +547,7 @@ function picHtml() {
       ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : ''}
       ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
     }).join('')}`,
-    foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make ${plural(r.fonts.length, 'text style')}</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
+    foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make a type system</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
   };
 }
 
@@ -686,31 +701,15 @@ function webStylesHtml() {
       <div class="srows">${items.map((s) => `<div class="srow${use.get(s.id) ? '' : ' off'}"><button class="ck" role="checkbox" aria-checked="${!!use.get(s.id)}" aria-label="Use ${esc(s.name)}" data-use="${esc(s.id)}">${icon(Tick02Icon, 14)}</button><span class="si"><b title="${esc(s.name)}">${esc(shortName(s.name))}</b><span>${s.weight} · ${num(s.size)}/${num(s.lineHeight)}</span></span>${roleBtn(s)}</div>`).join('')}</div>
       ${paid ? `<div class="paidnote"><span class="dot"></span><span>Commercial. Chrome shows ${esc(family)} only on a computer that has it installed.</span></div>` : ''}</section>`;
     }).join('')}`,
-    foot: `<button class="btn pri wide" data-go="web-site" id="web-next"${chosen().length ? '' : ' disabled'}>Next: pick a website</button>`,
-  };
-}
-
-function webSiteHtml() {
-  const c = chosen();
-  const site = normalizeSite(siteInput);
-  const fams = groups(c);
-  return {
-    body: `${subTop('web-styles', '<b>See it on the web</b>', '<span class="count">2 of 2</span>')}
-    <section class="card"><div class="ht"><h3>Pick a website</h3><p>Your own, a client's or a competitor's.</p></div>
-      <div class="fl"><b>Website</b><label class="field">${icon(Globe02Icon)}<input id="site" value="${esc(siteInput)}" placeholder="yoursite.com" aria-label="Website" autocomplete="off" spellcheck="false"></label></div>
-      ${recent.length ? `<div class="fl"><b>Recent</b><div class="recent">${recent.map((h) => `<span class="rchip${site?.label === h ? ' on' : ''}"><button class="rp" data-site="${esc(h)}" aria-pressed="${site?.label === h}">${esc(h)}</button><button class="rx" data-forget="${esc(h)}" aria-label="Remove ${esc(h)}">${icon(Cancel01Icon, 12)}</button></span>`).join('')}</div></div>` : ''}</section>
-    <div class="label"><h2>Your type</h2><span class="count">${plural(c.length, 'style')}</span></div>
-    <section class="card"><div class="yourtype">${fams.map(([family, items]) => `<div><span class="w">${esc([...new Set(items.map((s) => ROLE_LABEL[roleOf(s)]))].join(', '))}</span><span class="f" style="font-family:${esc(cssFamily(family))}">${esc(family)}</span></div>`).join('')}</div></section>
-    ${fine(InformationCircleIcon, 'Opening the site from here is coming later. For now, copy your type and paste it in the extension.')}`,
-    foot: `<button class="btn pri wide" id="copy"${site && c.length ? '' : ' disabled'}>${icon(Copy01Icon, 16)}Copy for Chrome</button>`,
+    foot: `<button class="btn pri wide" id="copy"${chosen().length ? '' : ' disabled'}>${icon(Copy01Icon, 16)}Copy for Chrome</button>`,
   };
 }
 
 function webCopiedHtml() {
   return {
-    body: `${subTop('web-site', '<b>See it on the web</b>')}
-    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: `Only you see it. ${esc(copiedSite)} doesn't change.`, actions: `<button class="btn" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`, steps: ['Now in Chrome', [`Open ${esc(copiedSite)}`, 'Click Fynder', 'System, then Paste type from Figma']] })}
-    <p class="sr" id="copied-how">In Chrome, open ${esc(copiedSite)}, click Fynder, then System → Paste type from Figma.</p>`,
+    body: `${subTop('web-styles', '<b>See it on the web</b>')}
+    ${estate({ mark: markTile(Tick02Icon), title: 'Copied for Chrome', text: 'Works on any website. Only you see it, and the site doesn\'t change.', actions: `<button class="btn" id="copy">${icon(Copy01Icon, 16)}Copy again</button>`, steps: ['Now in Chrome', ['Open any website', 'Click Fynder', 'System, then Paste type from Figma']] })}
+    <p class="sr" id="copied-how">In Chrome, open any website, click Fynder, then System → Paste type from Figma.</p>`,
   };
 }
 
@@ -721,8 +720,8 @@ const SCREENS: Record<Screen, () => { body: string; foot?: string }> = {
   paste: pasteHtml, pastebox: pasteBoxHtml, preview: previewHtmlScreen, system: systemHtml, standins: standinsHtml,
   creating: creatingHtml, done: doneHtml,
   'fix-select': fixSelectHtml, fix: fixHtml, fixed: fixedHtml,
-  'web-styles': webStylesHtml, 'web-site': webSiteHtml, 'web-copied': webCopiedHtml,
-  lic: licHtml, 'lic-done': licDoneHtml,
+  'web-styles': webStylesHtml, 'web-copied': webCopiedHtml,
+  lic: licHtml, 'lic-done': licDoneHtml, ts: tsHtml,
   'pic-select': picSelectHtml, 'pic-reading': picReadingHtml, pic: picHtml, 'pic-done': picDoneHtml,
 };
 
@@ -737,7 +736,7 @@ function render() {
   document.body.classList.toggle('has-foot', !!s.foot);
   const n = document.querySelector('.body');
   if (n) n.scrollTop = y;
-  if (focusId && (focusId === 'site' || focusId === 'manual')) {
+  if (focusId && (focusId === 'manual' || /^ts-(heading|body|code)$/.test(focusId))) {
     const el = $<HTMLInputElement>(focusId);
     el?.focus();
     if (el && caret != null) el.setSelectionRange(caret, caret);
@@ -759,7 +758,6 @@ function go(s: Screen) {
   if (n) n.scrollTop = 0;
   if (s === 'home' || s === 'paste') $('paste')?.focus();
   if (s === 'pastebox') $('manual')?.focus();
-  if (s === 'web-site') $('site')?.focus();
 }
 
 // ------------------------------------------------------------- actions
@@ -788,7 +786,7 @@ function handleText(t: string) {
   post({ type: 'check', payload: p });
 }
 
-function startBuild() {
+function startBuild(naming?: 'site' | 'role') {
   const p = payload;
   if (!p || !status) return;
   buildError = '';
@@ -802,7 +800,7 @@ function startBuild() {
     type: 'build',
     payload: p,
     choices: p.fonts.map((f) => ({ key: f.key, family: currentStandIn(f) })),
-    opts: { ...opts, naming: settings.naming },
+    opts: { ...opts, naming: naming ?? settings.naming },
   });
 }
 
@@ -873,14 +871,12 @@ async function copyText(t: string): Promise<boolean> {
 }
 
 async function copyForChrome() {
-  const site = normalizeSite(siteInput);
-  if (!site || !webStyles) return;
   const c = chosen();
+  if (!webStyles || !c.length) return;
   const name = payloadName(file || 'Untitled', c.map((s) => s.name));
-  const json = JSON.stringify(buildWebPayload(name, site.url, webStyles, c.map((s) => ({ id: s.id, role: roleOf(s) }))));
+  // Works on any website, so no site is asked for.
+  const json = JSON.stringify(buildWebPayload(name, '', webStyles, c.map((s) => ({ id: s.id, role: roleOf(s) }))));
   if (!(await copyText(json))) return toast("Couldn't copy");
-  copiedSite = site.label;
-  post({ type: 'remember-site', site: site.label });
   if (screen === 'web-copied') toast('Copied again');
   else go('web-copied');
 }
@@ -891,6 +887,90 @@ function setRole(id: string, r: Role) {
     use.set(id, true);
     roles.set(id, r);
   }
+}
+
+// ------------------------------------------------------------- make a type system
+
+const ts: { heading: string; body: string; code: string; platform: Platform; industry: Industry } = { heading: '', body: '', code: '', platform: 'web', industry: 'other' };
+/** Fonts found in a picture, to give each a role. */
+let tsPic: { family: string; size: number; lines: number }[] = [];
+/** Every family this Figma has, as Figma spells it. */
+let tsFams: string[] | null = null;
+let tsMade = false;
+const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The family as Figma spells it, or null when this Figma does not have it. */
+const tsHas = (f: string) => (tsFams ? tsFams.find((x) => same(x, f)) ?? null : f || null);
+
+function startTs(fromPicture: { family: string; size: number; lines: number }[]) {
+  tsPic = fromPicture;
+  tsMade = false;
+  if (fromPicture.length) {
+    // The biggest text is the heading, the font with the most lines the body, a mono font is code.
+    const text = fromPicture.filter((f) => kindOf(f.family) !== 'mono');
+    const mono = fromPicture.find((f) => kindOf(f.family) === 'mono');
+    const bySize = [...text].sort((a, b) => b.size - a.size);
+    const byLines = [...text].sort((a, b) => b.lines - a.lines || a.size - b.size);
+    ts.heading = bySize[0]?.family ?? fromPicture[0].family;
+    ts.body = (byLines.find((f) => f.family !== ts.heading && f.size < bySize[0].size) ?? byLines[0])?.family ?? ts.heading;
+    ts.code = mono?.family ?? '';
+  }
+  if (!tsFams) post({ type: 'families' });
+  go('ts');
+}
+
+function tsInput() {
+  return { heading: tsHas(ts.heading) ?? ts.heading, body: tsHas(ts.body) ?? ts.body, code: ts.code ? tsHas(ts.code) ?? ts.code : null, platform: ts.platform, industry: ts.industry };
+}
+
+function tsHtml() {
+  const field = (role: FontRole, label: string, ph: string) => {
+    const v = ts[role];
+    const miss = !!v && !!tsFams && !tsHas(v);
+    return `<div class="fl"><b>${label}</b><label class="field">${icon(Search01Icon)}<input id="ts-${role}" list="tsfams" value="${esc(v)}" placeholder="${ph}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>${miss ? `<span class="tsmiss">${icon(Alert02Icon, 14)}Not in this Figma. Install it or pick another.</span>` : ''}</div>`;
+  };
+  const ready = !!ts.heading && !!ts.body && !!tsHas(ts.heading) && !!tsHas(ts.body) && (!ts.code || !!tsHas(ts.code));
+  const i = tsInput();
+  const advice = ready ? adviseType(i, (f) => !!tsHas(f)) : [];
+  const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
+  const preview = ready ? makeTypeSystem(i).styles : [];
+  const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'code' };
+  return {
+    body: `${subTop(tsPic.length ? 'pic' : 'home', '<b>Make a type system</b>')}
+    ${tsPic.length ? `<section class="card"><div class="ht"><h3>Fonts from your picture</h3><p>Choose what each one is for.</p></div>
+      <div class="tsroles">${tsPic.map((f) => `<div class="tsrole"><b title="${esc(f.family)}">${esc(f.family)}</b><div class="seg three" role="group" aria-label="${esc(f.family)} is for">${(['heading', 'body', 'code'] as FontRole[]).map((r) => `<button data-tsrole="${r}" data-fam="${esc(f.family)}" aria-pressed="${same(ts[r], f.family)}">${r === 'heading' ? 'Heading' : r === 'body' ? 'Body' : 'Code'}</button>`).join('')}</div></div>`).join('')}</div></section>` : ''}
+    <section class="card"><div class="ht"><h3>Your fonts</h3><p>One for headings and one for text. They can be the same.</p></div>
+      ${field('heading', 'Headings', 'Search fonts in Figma')}
+      ${field('body', 'Body text', 'Search fonts in Figma')}
+      ${field('code', 'Code (optional)', 'A mono font, if you show code')}
+      <datalist id="tsfams">${(tsFams ?? []).map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist></section>
+    <section class="card"><div class="ht"><h3>Made for</h3><p>${esc(plat.note)}.</p></div>
+      <div class="seg four" role="group" aria-label="Made for">${PLATFORMS.map((x) => `<button data-tsplat="${x.id}" aria-pressed="${ts.platform === x.id}">${x.id === 'web' ? 'Website' : x.id === 'phone' ? 'Phone' : x.id === 'tablet' ? 'Tablet' : 'Desktop'}</button>`).join('')}</div></section>
+    <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
+      <label class="field sel"><select id="ts-industry" aria-label="Industry">${(Object.keys(INDUSTRIES) as Industry[]).map((k) => `<option value="${k}"${ts.industry === k ? ' selected' : ''}>${esc(INDUSTRIES[k].label)}</option>`).join('')}</select>${icon(ArrowDown01Icon, 15)}</label></section>
+    ${advice.length ? `<div class="label"><h2>Advice</h2></div>
+    <section class="card"><ul class="tsadv">${advice.map((a) => `<li class="${a.tone}"><span class="dot"></span><div><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tsswaps">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">Use ${esc(w.family)} for ${roleWord[w.role]}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ul></section>` : ''}
+    ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
+    <section class="card"><div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>
+      <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,
+    foot: `<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>Make type system</button>`,
+  };
+}
+
+function makeTs() {
+  const i = tsInput();
+  if (!i.heading || !i.body) return;
+  const name = same(i.heading, i.body) ? `${i.heading} type system` : `${i.heading} and ${i.body}`;
+  const p = makeTypeSystem(i, name);
+  payload = p;
+  built = null;
+  choice.clear();
+  status = Object.fromEntries(p.fonts.map((f) => [f.key, { real: f.name, standIns: {} }]));
+  opts.styles = true;
+  opts.variables = true;
+  opts.specimen = true;
+  opts.screens = i.platform === 'web';
+  tsMade = true;
+  startBuild('role');
 }
 
 // ------------------------------------------------------------- events
@@ -939,16 +1019,29 @@ document.addEventListener('click', (e) => {
   if (q('#copy')) return void copyForChrome();
   if (q('#licstart') || q('#licscan')) return startLic();
   if (q('#picread')) return void startPicture();
-  if (q('#picstyles') && picRes) {
-    const roles = picRoles(picRes.fonts.length);
-    picBusy = true;
-    render();
-    return post({ type: 'pic-styles', styles: picRes.fonts.map((f, i) => ({ name: `Picture / ${roles[i]}`, family: picFamily(i), bold: picBold(i), size: f.size })) });
+  if (q('#picstyles') && picRes) return startTs(picRes.fonts.map((f, i) => ({ family: picFamily(i), size: f.size, lines: f.lines.length })));
+  if (q('#tsstart')) return startTs([]);
+  if ((el = q('[data-tsrole]'))) {
+    const [fam, role] = [el.dataset.fam!, el.dataset.tsrole as FontRole];
+    if (role === 'code') ts.code = same(ts.code, fam) ? '' : fam;
+    else ts[role] = fam;
+    return render();
   }
+  if ((el = q('[data-tsswap]'))) {
+    const [role, fam] = el.dataset.tsswap!.split(':') as [FontRole, string];
+    ts[role] = fam;
+    toast(`${fam} for ${role === 'heading' ? 'headings' : role === 'body' ? 'body text' : 'code'}`);
+    return render();
+  }
+  if ((el = q('[data-tsplat]'))) {
+    ts.platform = el.dataset.tsplat as Platform;
+    return render();
+  }
+  if (q('#tsmake')) return makeTs();
   if (q('#pictext') && picRes) {
     picBusy = true;
     render();
-    return post({ type: 'pic-text', width: picRes.width, lines: picRes.fonts.flatMap((f, i) => f.lines.map((l) => ({ text: l.text, family: picFamily(i), bold: picBold(i), size: f.size, x: l.x, y: l.y }))) });
+    return post({ type: 'pic-text', width: picRes.width, bg: picRes.bg, lines: picTextLines(picRes) });
   }
   if (q('#licall')) {
     licAll = !licAll;
@@ -974,10 +1067,6 @@ document.addEventListener('click', (e) => {
     render();
     toast('Removed');
     return post({ type: 'forget-site', site: h });
-  }
-  if ((el = q('[data-site]'))) {
-    siteInput = el.dataset.site!;
-    return render();
   }
   if ((el = q('[data-def]'))) {
     const k = el.dataset.def as 'variables' | 'specimen';
@@ -1084,16 +1173,19 @@ document.addEventListener('input', (e) => {
     if (parsePayload(pasteText)) return handleText(pasteText);
     const b = $<HTMLButtonElement>('readbox');
     if (b) b.disabled = !pasteText.trim();
-  } else if (t.id === 'site') {
-    siteInput = t.value;
-    const site = normalizeSite(siteInput);
-    const b = $<HTMLButtonElement>('copy');
-    if (b) b.disabled = !site || !chosen().length;
-    document.querySelectorAll<HTMLElement>('.rchip').forEach((c) => {
-      const on = c.querySelector<HTMLElement>('.rp')!.dataset.site === site?.label;
-      c.classList.toggle('on', on);
-      c.querySelector('.rp')!.setAttribute('aria-pressed', String(on));
-    });
+  }
+});
+
+// Type system fields: a font is taken when picked from the list or when the field is left.
+document.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement | HTMLSelectElement;
+  const m = /^ts-(heading|body|code)$/.exec(t.id);
+  if (m) {
+    ts[m[1] as FontRole] = tsHas(t.value.trim()) ?? t.value.trim();
+    render();
+  } else if (t.id === 'ts-industry') {
+    ts.industry = t.value as Industry;
+    render();
   }
 });
 
@@ -1121,6 +1213,9 @@ window.onmessage = (e: MessageEvent) => {
     if (['preview', 'system', 'standins'].includes(screen)) render();
   } else if (msg.type === 'progress') {
     onProgress(String(msg.msg ?? ''));
+  } else if (msg.type === 'families' && Array.isArray(msg.list)) {
+    tsFams = msg.list as string[];
+    if (screen === 'ts') render();
   } else if (msg.type === 'built') {
     built = msg.result as Built;
     webStyles = null; // the file's styles changed
@@ -1143,10 +1238,10 @@ window.onmessage = (e: MessageEvent) => {
       if (!roles.has(s.id)) roles.set(s.id, s.role === 'none' ? roleWhenTicked(s) : s.role);
       if (!use.has(s.id)) use.set(s.id, s.role !== 'none');
     }
-    if (screen === 'web-styles' || screen === 'web-site') render();
+    if (screen === 'web-styles') render();
   } else if (msg.type === 'recent' && Array.isArray(msg.recent)) {
     recent = msg.recent;
-    if (screen === 'settings' || screen === 'web-site') render();
+    if (screen === 'settings') render();
   } else if (msg.type === 'settings' && msg.settings) {
     settings = msg.settings;
   } else if (msg.type === 'selection') {

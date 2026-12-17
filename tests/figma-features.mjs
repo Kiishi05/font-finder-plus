@@ -43,6 +43,24 @@ check('swap changes text styles and layers, keeping the weight', sw?.result.styl
 check('fonts that are not swapped stay as they are', b1.segments()[0].fontName.family === 'Brand Sans');
 const [und] = (await run(lenv, { type: 'lic-undo' })).filter((m) => m.type === 'lic-undone');
 check('Undo the swap asks Figma to undo', und?.ok === true && lenv.log.undoTriggered === 1);
+{
+  // Text in a style guide Fynder drew (set in Geist) is not the design.
+  const gt = lenv.textLayer([['Fonts', 'Inter', 'Regular', 13]]);
+  gt.segments = undefined;
+  const marked = { type: 'FRAME', name: 'Style guide · example.com', getPluginData: (k) => (k === 'fynder-guide' ? '1' : ''), parent: lenv.page };
+  gt.getStyledTextSegments = () => [{ start: 0, end: 5, fontName: { family: 'Geist', style: 'Regular' }, fontSize: 13 }];
+  gt.parent = marked;
+  const [s2] = (await run(lenv, { type: 'lic-scan' })).filter((m) => m.type === 'lic-scanned');
+  check('the licence check skips the style guide Fynder drew', !!s2 && !s2.result.fonts.some((f) => f.family === 'Geist'), (s2?.result.fonts ?? []).map((f) => f.family).join(', '));
+}
+
+// ------------------------------------------------------------- make a type system (sandbox)
+{
+  const tenv = fakeFigma([...base]);
+  await startPlugin(tenv, code);
+  const [fam] = (await run(tenv, { type: 'families' })).filter((m) => m.type === 'families');
+  check('the window gets every family this Figma has', fam?.list.includes('Fraunces') && fam.list.includes('Inter'), fam?.list.slice(0, 8).join(', '));
+}
 
 // ------------------------------------------------------------- screen sizes (sandbox)
 const senv = fakeFigma([...base]);
@@ -76,8 +94,15 @@ const [bytesMsg] = (await run(penv, { type: 'pic-bytes' })).filter((m) => m.type
 check('the image bytes are handed to the window', bytesMsg?.bytes?.length === picBytes.length && bytesMsg.name === 'cafe-poster.png');
 const [styled] = (await run(penv, { type: 'pic-styles', styles: [{ name: 'Picture / Heading', family: 'Fraunces', bold: true, size: 52 }, { name: 'Picture / Body', family: 'Inter', bold: false, size: 16 }] })).filter((m) => m.type === 'pic-styled');
 check('Make text styles creates Picture styles in the matched fonts', styled?.result.styles === 2 && penv.textStyles.some((s) => s.name === 'Picture / Heading' && s.fontName.family === 'Fraunces' && s.fontName.style === 'Bold' && s.fontSize === 52));
-const [texted] = (await run(penv, { type: 'pic-text', width: 800, lines: [{ text: 'Notes on slow', family: 'Fraunces', bold: false, size: 40, x: 10, y: 20 }] })).filter((m) => m.type === 'pic-texted');
-check('Copy as editable text makes text layers next to the image', texted?.result.layers === 1 && penv.figma.currentPage.selection[0]?.name === 'Text from cafe-poster.png' && penv.figma.currentPage.selection[0].children[0].fontSize === 20 && penv.figma.currentPage.selection[0].x === 100 + 400 + 40);
+const [texted] = (await run(penv, { type: 'pic-text', width: 800, bg: '#F4F1EA', lines: [{ text: 'Notes on slow', family: 'Fraunces', bold: false, size: 40, x: 10, y: 20, color: '#2B2B2B' }] })).filter((m) => m.type === 'pic-texted');
+check('Copy as editable text makes text layers next to the image', texted?.result.layers === 1 && penv.figma.currentPage.selection[0]?.name === 'Text from cafe-poster.png' && penv.figma.currentPage.selection[0].children.find((c) => c.type === 'TEXT')?.fontSize === 20 && penv.figma.currentPage.selection[0].x === 100 + 400 + 40);
+{
+  const fr = penv.figma.currentPage.selection[0];
+  const t = fr?.children.find((c) => c.type === 'TEXT');
+  const ref = fr?.children.find((c) => c.type === 'RECTANGLE');
+  const h = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  check('editable text keeps the picture\'s background and ink colours, with the original hidden underneath', fr && h(fr.fills[0].color) === '#F4F1EA' && t && h(t.fills[0].color) === '#2B2B2B' && ref?.visible === false && ref?.locked === true && ref.fills[0].type === 'IMAGE');
+}
 
 // ------------------------------------------------------------- the window
 const { chromium } = require('playwright');
@@ -159,15 +184,43 @@ const menu = await frame.locator('.menu').innerText().catch(() => '');
 check('the font in the picture is among the closest matches', fams.some((f) => /Fraunces/.test(f)) || /Fraunces/.test(menu), `${fams.join(', ')} | ${menu.replace(/\s+/g, ' ')}`);
 await shot('pic-menu');
 await frame.locator('.menu [data-pick]').first().click();
-check('each font has a crop of its line and Make text styles', (await frame.locator('.card.fg img.crop').count()) === fams.length && /Make \d text style/.test(await frame.locator('#picstyles').innerText()));
+check('each font has a crop of its line and Make a type system', (await frame.locator('.card.fg img.crop').count()) === fams.length && /Make a type system/.test(await frame.locator('#picstyles').innerText()));
 await shot('pic-results');
 await frame.click('#picstyles');
-const ps = (await sent()).find((m) => m.type === 'pic-styles');
-check('Make text styles sends Picture styles', ps?.styles.length === fams.length && ps.styles.every((s) => /^Picture \//.test(s.name) && s.size > 10), JSON.stringify(ps?.styles));
-await tell({ type: 'pic-styled', result: { styles: fams.length, names: ps.styles.map((s) => s.name) } });
-await frame.waitForSelector('.donecard');
-check('done says which styles are in the file', /text style/.test(await text()) && /Picture \//.test(await text()));
-await shot('pic-done');
+await frame.waitForSelector('[data-screen="ts"]');
+check('the picture fonts are offered with a role each (Heading, Body, Code)', (await frame.locator('.tsrole').count()) === fams.length && (await frame.locator('.tsrole .seg button[aria-pressed="true"]').count()) >= 1);
+check('the type system window asks for the families', (await sent()).some((m) => m.type === 'families'));
+await tell({ type: 'families', list: ['DM Sans', 'Fraunces', 'Geist', 'Geist Mono', 'Inter', 'JetBrains Mono', 'Lobster', 'Roboto', 'Source Serif 4'] });
+await frame.fill('#ts-heading', 'Fraunces');
+await frame.dispatchEvent('#ts-heading', 'change');
+await frame.fill('#ts-body', 'Lobster');
+await frame.dispatchEvent('#ts-body', 'change');
+await frame.selectOption('#ts-industry', 'finance');
+await frame.waitForSelector('.tsadv');
+const adv = await frame.innerText('.tsadv');
+check('advice flags a display font as body text and the industry, with swaps to tap', /made for big sizes/.test(adv) && /Finance and banking brands usually avoid/.test(adv) && (await frame.locator('[data-tsswap^="body:"]').count()) >= 1, adv.replace(/\s+/g, ' ').slice(0, 200));
+await shot('ts-advice');
+await frame.locator('[data-tsswap^="body:"]').first().click();
+const bodyNow = await frame.inputValue('#ts-body');
+check('a suggested font swaps in', bodyNow !== 'Lobster' && bodyNow.length > 0, bodyNow);
+await frame.fill('#ts-code', 'JetBrains Mono');
+await frame.dispatchEvent('#ts-code', 'change');
+check('what you get lists every style, with phone sizes for a website', (await frame.locator('.tslist > div').count()) === 13 && /on phones/.test(await frame.innerText('.tslist')));
+await shot('ts-ready');
+await frame.click('[data-tsplat="phone"]');
+check('a phone app gets phone sizes and no modes', (await frame.locator('.tslist > div').count()) === 13 && !/on phones/.test(await frame.innerText('.tslist')) && /Display/.test(await frame.innerText('.tslist')));
+await frame.click('[data-tsplat="web"]');
+await frame.click('#tsmake');
+const tb = (await sent()).filter((m) => m.type === 'build').at(-1);
+check('Make type system builds 13 styles with the style guide and screen modes, named by role', tb && tb.payload.styles.length === 13 && tb.opts.specimen && tb.opts.screens && tb.opts.naming === 'role' && tb.payload.styles.find((x) => x.token === 'h1')?.fontName === 'Fraunces', JSON.stringify(tb?.opts));
+{
+  // The sandbox builds that payload: styles, Desktop/Tablet/Phone modes and the style guide.
+  const benv = fakeFigma([...base]);
+  await startPlugin(benv, code);
+  const [bt] = (await run(benv, { type: 'build', payload: tb.payload, choices: [], opts: tb.opts })).filter((m) => m.type === 'built');
+  const names = benv.log.styles.map((x) => x.name);
+  check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Headings/Heading 1') && names.includes('Code/Code'), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
+}
 check('window has no script errors', errors.filter((e) => !/net::ERR|Failed to load resource|focus-without-user-activation/.test(e)).length === 0, errors.join(' | ').slice(0, 300));
 await browser.close();
 

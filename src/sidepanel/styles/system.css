@@ -670,4 +670,7 @@
 @container (max-width: 300px) {
   .svw .figpaste .landed .lrow2.lvrow { grid-template-columns: minmax(0, 1fr) auto; }
   .svw .figpaste .lrow2.lvrow .nm { grid-column: 1 / -1; }
+  /* Add sits at the end of its row, like Edit above it, never stretched across. */
+  .svw .figpaste .fpmissing .lrow2.lvrow > .editb { grid-column: 2; }
 }
+.svw .figpaste .fpmissing .lrow2.lvrow > .editb { justify-self: end; }

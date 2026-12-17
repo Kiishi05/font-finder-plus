@@ -3,6 +3,7 @@ import fsShapes from '../../shared/data/fontshare-shapes.json';
 import type { QueryGlyph } from './imageprep';
 import type { PrintQuery } from '../../shared/glyphprint';
 import { orderImageMatches } from '../../shared/imagerank';
+import { recordsFromCanvas } from '../../shared/glyphprint';
 
 const gfMeta = indexJson as unknown as { generated: string; families: string[]; weights: number[] };
 const fsMeta = (fsShapes as unknown as { index: { families: string[]; weights: number[] } }).index;
@@ -21,14 +22,82 @@ export interface ImageMatch {
   missing: number;
   /** A font the page itself uses (not from Google Fonts). */
   onPage: boolean;
+  /** A font built into this computer (SF Pro on a Mac, Segoe UI on Windows): drawn with this CSS. */
+  system?: { css: string; where: string };
 }
 
 export interface PageFontFile { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null }
 
+/**
+ * Fonts built into computers that pictures are often taken on. Their files
+ * cannot be read, so their letters are drawn by the browser, which only works
+ * for the ones on this computer.
+ */
+const SYSTEM_FONTS: { family: string; css: string; where: string; mac?: boolean; win?: boolean }[] = [
+  // On a Mac, the system font (SF Pro) is only reachable by its generic name.
+  { family: 'SF Pro', css: '-apple-system, system-ui', where: 'macOS', mac: true },
+  { family: 'SF Pro Rounded', css: 'ui-rounded', where: 'macOS', mac: true },
+  { family: 'New York', css: 'ui-serif', where: 'macOS', mac: true },
+  { family: 'SF Mono', css: 'ui-monospace', where: 'macOS', mac: true },
+  { family: 'Helvetica Neue', css: '"Helvetica Neue"', where: 'macOS', mac: true },
+  { family: 'Avenir Next', css: '"Avenir Next"', where: 'macOS', mac: true },
+  { family: 'Menlo', css: 'Menlo', where: 'macOS', mac: true },
+  { family: 'Segoe UI', css: '"Segoe UI"', where: 'Windows', win: true },
+  { family: 'Calibri', css: 'Calibri', where: 'Windows', win: true },
+  { family: 'Consolas', css: 'Consolas', where: 'Windows', win: true },
+  { family: 'Helvetica', css: 'Helvetica', where: 'macOS', mac: true },
+  { family: 'Arial', css: 'Arial', where: 'this computer' },
+  { family: 'Georgia', css: 'Georgia', where: 'this computer' },
+  { family: 'Times New Roman', css: '"Times New Roman"', where: 'this computer' },
+  { family: 'Verdana', css: 'Verdana', where: 'this computer' },
+];
+
+/** Whether a font is drawn with its own letters, not a fallback. */
+function installed(css: string): boolean {
+  const c = document.createElement('canvas').getContext('2d');
+  if (!c) return false;
+  const text = 'mmmmmmmmmmlli WQ@ 0123 abcgy';
+  const width = (font: string) => {
+    c.font = `40px ${font}`;
+    return c.measureText(text).width;
+  };
+  // Different from both fallbacks: the font itself is used.
+  return ['monospace', 'serif', 'sans-serif'].filter((f) => Math.abs(width(`${css}, ${f}`) - width(f)) > 0.5).length >= 2;
+}
+
+interface SystemPrints { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null; regularPrints: Uint8Array; boldPrints: Uint8Array | null; system: true }
+let systemPrints: SystemPrints[] | null = null;
+/** Letter prints of the fonts built into this computer, drawn once. */
+function systemFonts(): SystemPrints[] {
+  if (systemPrints) return systemPrints;
+  systemPrints = [];
+  if (typeof document === 'undefined') return systemPrints;
+  const ua = navigator.userAgent;
+  const mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua);
+  const win = /Windows/.test(ua);
+  const seen = new Set<string>();
+  for (const f of SYSTEM_FONTS) {
+    if ((f.mac && !mac) || (f.win && !win) || (!mac && !win)) continue;
+    if (!installed(f.css)) continue;
+    const regular = recordsFromCanvas(f.css, '400');
+    if (!regular) continue;
+    // Two names for the same letters (system-ui is Helvetica on an old Mac): keep the first.
+    const key = Array.from(regular.subarray(0, 400)).join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    systemPrints.push({ family: f.family, regular: null, bold: null, regularPrints: regular, boldPrints: recordsFromCanvas(f.css, '700'), system: true });
+  }
+  return systemPrints;
+}
+const systemInfo = (family: string) => {
+  const f = SYSTEM_FONTS.find((x) => x.family === family);
+  return f ? { css: f.css, where: f.where } : undefined;
+};
+
 let worker: Worker | null = null;
 let seq = 0;
 const pending = new Map<number, (r: { ok: boolean; results?: RawResult[]; error?: string }) => void>();
-interface RawResult { family: string; bold: boolean; total: number; perChar: number[]; heights: number; missing: number; onPage: boolean }
+interface RawResult { family: string; bold: boolean; total: number; perChar: number[]; heights: number; missing: number; onPage: boolean; system?: boolean }
 
 /** Where the matcher's worker and letter index come from (the Figma plugin hands in its own). */
 export interface MatcherSource { worker: () => Worker; indexUrl: string; extraIndexUrl: string }
@@ -67,7 +136,9 @@ export function matchGlyphs(glyphs: QueryGlyph[], limit = 10, extra: PageFontFil
           // Raw similarity runs from about 0.75 (unrelated) to 1 (same font); shown on a 0 to 100 scale.
           const score = Math.round(Math.max(0, Math.min(1, (x.total - 0.75) / 0.23)) * 100);
           if (x.onPage) parts.unshift('A font this page uses.');
-          return { family: x.family, bold: x.bold, score, reason: parts.join(' '), best, missing: x.missing, onPage: x.onPage };
+          const system = x.system ? systemInfo(x.family) : undefined;
+          if (system) parts.unshift(`A font built into ${system.where}.`);
+          return { family: x.family, bold: x.bold, score, reason: parts.join(' '), best, missing: x.missing, onPage: x.onPage, ...(system ? { system } : {}) };
         }),
       );
     });
@@ -81,7 +152,7 @@ export function matchGlyphs(glyphs: QueryGlyph[], limit = 10, extra: PageFontFil
       glyphs: glyphs.map((g) => ({ ci: g.ci, bits: g.bits, aspect: g.aspect, h: g.h, bottom: g.bottom })),
       // A few more than needed: families made for other alphabets are left out afterwards.
       limit: limit + 40,
-      extra,
+      extra: [...extra, ...systemFonts()],
     });
   });
 }

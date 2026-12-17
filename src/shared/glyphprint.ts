@@ -165,6 +165,45 @@ export function printsFromCanvas(familyCss: string, weight = '400', style = 'nor
   return out;
 }
 
+/**
+ * Prints of every letter of a font as the browser draws it, in the same layout
+ * as the index (one record per letter of GLYPH_CHARS). Used for the fonts built
+ * into this computer, whose files cannot be read.
+ */
+export function recordsFromCanvas(familyCss: string, weight = '400', px = 96): Uint8Array | null {
+  const E = 96;
+  const W = 220;
+  const H = 200;
+  const base = 150;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.font = `normal ${weight} ${px}px ${familyCss}`;
+  ctx.textBaseline = 'alphabetic';
+  const k = E / px;
+  const out = new Uint8Array(GLYPH_CHARS.length * RECORD);
+  let any = 0;
+  for (let i = 0; i < GLYPH_CHARS.length; i++) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.fillText(GLYPH_CHARS[i], 30 / k, base / k);
+    const d = ctx.getImageData(0, 0, W, H).data;
+    const px = new Uint8Array(W * H);
+    for (let j = 0; j < px.length; j++) px[j] = d[j * 4 + 3] > 127 ? 1 : 0;
+    const ink = cropInk({ w: W, h: H, px });
+    if (!ink || ink.h < 4) continue;
+    let last = -1;
+    for (let y = H - 1; y >= 0 && last < 0; y--) for (let x = 0; x < W; x++) if (px[y * W + x]) { last = y; break; }
+    out.set(makeRecord(ink, ink.h / E, (base - (last + 1)) / E), i * RECORD);
+    any++;
+  }
+  return any >= 10 ? out : null;
+}
+
 /** Sharper prints (48 by 48) of a font as the browser draws it, for the second look at look-alikes. */
 export function finePrintsFromCanvas(familyCss: string, weight = '400', style = 'normal'): Record<string, FinePrint | null> {
   const E = 120;

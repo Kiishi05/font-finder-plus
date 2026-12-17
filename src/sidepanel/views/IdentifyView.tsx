@@ -982,7 +982,7 @@ interface MatchProps { matches: ImageMatch[]; pick: number; verdict: ReturnType<
 function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: MatchProps) {
   const m = matches[pick] ?? matches[0];
   const usage = m.onPage ? scan?.fonts.find((f) => (f.displayName || f.family) === m.family) ?? null : null;
-  const target = !m.onPage ? liveTarget(scan) : null;
+  const target = !m.onPage && !m.system ? liveTarget(scan) : null;
   const swaps = useSwaps(tabId);
   const [trying, setTrying] = useState(false);
   const live = !!target && swaps[target.key] === m.family;
@@ -999,10 +999,10 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
       setTrying(false);
     }
   };
-  const google = useGoogleFontReady(m.onPage ? null : m.family);
+  const google = useGoogleFontReady(m.onPage || m.system ? null : m.family);
   const page = usePreviewFamily(usage, tabId);
-  const css = m.onPage ? page.css : google.css;
-  const ready = m.onPage ? page.ready && !page.failed : google.ready;
+  const css = m.system ? m.system.css : m.onPage ? page.css : google.css;
+  const ready = m.system ? true : m.onPage ? page.ready && !page.failed : google.ready;
   const sample = text.trim() || m.family;
   const missing = useMissing(css, sample, ready);
   const gf = googleFamily(m.family);
@@ -1020,6 +1020,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
   };
   const why = m.onPage
     ? 'A font this page uses. Its letters match the picture.'
+    : m.system ? `${likely ? 'Exact match. ' : ''}${m.family} is built into ${m.system.where}, so you already have it there.`
     : likely ? 'Exact match. The letters line up very closely.'
       : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably commercial or made for this design.'
         : pick === 0 ? 'Closest free font by its letters.' : 'Another close free font.';
@@ -1028,7 +1029,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
 }
 
 function MatchBadge({ m, usage }: { m: ImageMatch; usage: PageFontUsage | null }) {
-  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : <Lic name={m.family} />;
+  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : m.system ? <span className="gtag">Built into {m.system.where}</span> : <Lic name={m.family} />;
 }
 
 /** Save and Details, then Try on page. Details leads to where to get the font. */
@@ -1070,11 +1071,11 @@ function MatchHero(p: MatchProps & { cut: ReturnType<typeof cutOut> | null }) {
 
 /** A: another match, as a row: its name, licence and score, and your text drawn in it. */
 function MatchRowA({ m, text, onPick }: { m: ImageMatch; text: string; onPick: () => void }) {
-  const g = useGoogleFontReady(m.onPage ? null : m.family);
+  const g = useGoogleFontReady(m.onPage || m.system ? null : m.family);
   return (
     <button className="irowa" onClick={onPick} aria-label={`See ${m.family}`}>
-      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
-      <span className="ipv" dir="auto" style={{ fontFamily: g.ready ? g.css : undefined, fontWeight: m.bold ? 700 : 400 }}>{text.trim() || m.family}</span>
+      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : m.system ? <span className="gtag">Built into {m.system.where}</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
+      <span className="ipv" dir="auto" style={{ fontFamily: m.system ? m.system.css : g.ready ? g.css : undefined, fontWeight: m.bold ? 700 : 400 }}>{text.trim() || m.family}</span>
     </button>
   );
 }

@@ -64,18 +64,18 @@ const counts = frames.find((f) => f.name === 'Counts');
 const nameRow = card?.children.find((c) => c.name === 'Name');
 const styleRow = frames.find((f) => f.children?.some((c) => c.name === 'Sample') && f.children.some((c) => c.name === 'Values'));
 check('style guide sizes match the design (1000 wide, 3 cards a row, radius 20, light card)', rootFrame.width === 1000 && card?.width === 290 && card?.cornerRadius === 20 && hex(card.fills[0].color) === '#FBFBFB' && card.strokes[0].opacity === 0.05, `${rootFrame.width} ${card?.width} r${card?.cornerRadius} ${card && hex(card.fills[0].color)}`);
-check('licence tag sits at the far end of the font name', nameRow?.primaryAxisAlignItems === 'SPACE_BETWEEN' && /^(Free|Commercial|System|Check licence)$/.test(nameRow.children.at(-1)?.children?.[0]?.characters ?? '') && allText.includes('Commercial') && !allText.includes('Paid'), nameRow?.children.map((c) => c.characters ?? c.children?.[0]?.characters).join(' | '));
-check('counts line up on the left, header is white, styles show name, sample and values', counts?.children.every((c) => c.counterAxisAlignItems === 'MIN') && hex(rootFrame.fills[0].color) === '#FFFFFF' && !!styleRow && styleRow.children.find((c) => c.name === 'Values').textAlignHorizontal === 'RIGHT' && !!styleRow.children.find((c) => c.name === 'Sample').textStyleId, counts?.children.map((c) => c.counterAxisAlignItems).join(','));
+check('licence tag sits at the far end of the font name', nameRow?.primaryAxisAlignItems === 'SPACE_BETWEEN' && /^(Free|Commercial|System|Check licence)$/.test(nameRow.children.at(-1)?.children?.[0]?.characters ?? '') && !allText.includes('Paid'), nameRow?.children.map((c) => c.characters ?? c.children?.[0]?.characters).join(' | '));
+check('counts line up on the right, header is white, styles show name, sample and values', counts?.children.every((c) => c.counterAxisAlignItems === 'MAX') && hex(rootFrame.fills[0].color) === '#FFFFFF' && !!styleRow && styleRow.children.find((c) => c.name === 'Values').textAlignHorizontal === 'RIGHT' && !!styleRow.children.find((c) => c.name === 'Sample').textStyleId, counts?.children.map((c) => c.counterAxisAlignItems).join(','));
 check('footer carries the Fynder logo', frames.some((f) => f.name === 'Made by Fynder' && f.children.some((c) => c.name === 'Fynder')));
 check('button styles are labelled BUTTON/TAG', payload.styles.filter((s) => s.group === 'Buttons & labels' && !/link/i.test(s.token)).every((s) => /^BUTTON\/TAG \(button/.test(s.label)), payload.styles.map((s) => s.label).join(' | '));
 check('paragraph spacing is read from the page', payload.styles.some((s) => (s.paragraphSpacing ?? 0) > 0), payload.styles.map((s) => s.paragraphSpacing).join(','));
 // Save the built page for tests/figma-preview.mjs (draws it as HTML to look at).
 const ser = (n) => ({ type: n.type, name: n.name, layoutMode: n.layoutMode, layoutWrap: n.layoutWrap, counterAxisSpacing: n.counterAxisSpacing, clipsContent: n.clipsContent, x: n.x, y: n.y, lineHeight: n.lineHeight, letterSpacing: n.letterSpacing, strokes: n.strokes, strokeWeight: n.strokeWeight, rangeFills: n.rangeFills, primaryAxisSizingMode: n.primaryAxisSizingMode, itemSpacing: n.itemSpacing, padding: [n.paddingTop, n.paddingRight, n.paddingBottom, n.paddingLeft], width: n.width, height: n.height, fills: n.fills, strokeBottomWeight: n.strokeBottomWeight, strokeTopWeight: n.strokeTopWeight, textAlignHorizontal: n.textAlignHorizontal, maxLines: n.maxLines, rangeAt: n.rangeFills ? 1 : 0, cornerRadius: n.cornerRadius, counterAxisAlignItems: n.counterAxisAlignItems, primaryAxisAlignItems: n.primaryAxisAlignItems, layoutSizingHorizontal: n.layoutSizingHorizontal, counterAxisSizingMode: n.counterAxisSizingMode, characters: n.characters, fontSize: n.fontSize, fontName: n.fontName, textStyle: n.textStyleId ? (() => { const st = env.log.styles.find((x) => x.id === n.textStyleId); return st && { size: st.fontSize, family: st.fontName.family, style: st.fontName.style, lineHeight: st.lineHeight, textCase: st.textCase }; })() : null, children: (n.children ?? []).map(ser) });
 fs.writeFileSync(path.join(root, 'tests/output/figma-specimen.json'), JSON.stringify(ser(env.log.pages[0]).children[0]));
-check('specimen shows licences with the legal note', allText.includes('Licence notes are a summary, not legal advice') && allText.some((t) => /^In Figma · /.test(t) || /^Not in Figma · /.test(t)));
-check('specimen says which fonts are not installed', allText.some((t) => /^Not in Figma · Shown in Arimo/.test(t)), allText.filter((t) => /Figma ·/.test(t)).join(' | '));
+check('specimen shows licences with the legal note', allText.includes('Licence notes are a summary, not legal advice') && allText.some((t) => /^In Figma · /.test(t) || /^Stands in for /.test(t)));
+check('specimen says which fonts are not installed', allText.some((t) => /^Stands in for Helvetica Neue LT Pro/.test(t)) && allText.includes('Arimo') && allText.some((t) => /^Helvetica Neue LT Pro is commercial and not in Figma$/.test(t)), allText.filter((t) => /Figma|Stands in/.test(t)).join(' | '));
 check('Google fonts also carry look-alikes, for when Figma lacks them', payload.fonts.filter((f) => f.catalogFamily).every((f) => f.standIn && f.standIn.family !== f.catalogFamily));
-check('a code font Figma lacks falls back to a code font, not Inter', allText.some((t) => /^Not in Figma · Shown in Geist Mono/.test(t)), allText.filter((t) => /Shown in/.test(t)).join(' | ').slice(0, 300));
+check('a code font Figma lacks falls back to a code font, not Inter', frames.some((f) => /^Font · Geist Mono \(for /.test(f.name)), frames.filter((f) => /^Font · /.test(f.name)).map((f) => f.name).join(' | ').slice(0, 300));
 check('specimen links to where to get each font', env.log.links >= 1);
 check('no em dashes in plugin copy', !/—/.test(allText.join(' ')) && !/—/.test(uiOwn));
 
@@ -221,7 +221,7 @@ await shot('home-still');
 
 // Settings
 await page.click('[data-go="settings"]');
-check('Settings: defaults, naming and recent websites', /When creating/.test(await mainText()) && /Name text styles/.test(await mainText()) && (await page.locator('.sitelist [data-forget]').count()) === 2);
+check('Settings: defaults and naming, no website list', /When creating/.test(await mainText()) && /Name text styles/.test(await mainText()) && (await page.locator('.sitelist').count()) === 0);
 await page.click('[data-def="specimen"]');
 await page.click('[data-naming="role"]');
 await waitSent((m) => m.type === 'settings' && m.settings.naming === 'role');
@@ -334,27 +334,19 @@ await page.click('[data-role][data-value="none"]');
 check('picking Not used unticks the style', (await page.locator('[data-use][aria-label="Use Heading 2"]').getAttribute('aria-checked')) === 'false');
 await page.locator('.srow', { hasText: 'Heading 2' }).locator('.rolebtn').click();
 await page.click('[data-role][data-value="h2"]');
-await page.click('#web-next');
-check('Pick a site: a 40px field and recent sites as chips', (await page.locator('.field').evaluate((e) => e.getBoundingClientRect().height)) === 40 && (await page.locator('.rchip').count()) === 2 && (await page.locator('#copy').isDisabled()));
-await page.fill('#site', 'ledgerly.example/pricing');
-check('a typed site enables Copy for Chrome', !(await page.locator('#copy').isDisabled()) && /Copy for Chrome/.test(await page.textContent('#copy')));
-await shot('web-site');
+check('no website is asked for: Copy for Chrome is right on the styles screen', (await page.locator('#site').count()) === 0 && /Copy for Chrome/.test(await page.textContent('#copy')));
 await page.click('#copy');
 await page.waitForTimeout(80);
 const copied = await page.evaluate(() => window.__copied);
 let wp = null;
 try { wp = JSON.parse(copied); } catch {}
-check('Copy for Chrome copies the figma-type JSON', !!wp && Object.keys(wp).join(',') === 'ffp,v,name,site,styles' && wp.ffp === 'figma-type' && wp.v === 1 && wp.name === 'Northwind type' && wp.site === 'https://ledgerly.example/pricing', copied?.slice(0, 120));
+check('Copy for Chrome copies the figma-type JSON', !!wp && Object.keys(wp).join(',') === 'ffp,v,name,site,styles' && wp.ffp === 'figma-type' && wp.v === 1 && wp.name === 'Northwind type' && wp.site === '', copied?.slice(0, 120));
 const d = wp?.styles?.find((s) => s.name === 'Display');
 check('each style carries role, family, weight and web units', wp?.styles?.length === 5 && !!d && Object.keys(d).join(',') === 'name,role,family,weight,size,lineHeight,letterSpacing' && d.role === 'h1' && d.family === 'Fraunces' && d.weight === 600 && d.size === 64 && d.lineHeight === 68 && d.letterSpacing === -0.02 && wp.styles.find((s) => s.name === 'Body')?.lineHeight === 20.4 && wp.styles.find((s) => s.name === 'Caption')?.role === 'caption', JSON.stringify(wp?.styles));
-check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open ledgerly.example/pricing, click Fynder, then System → Paste type from Figma.');
+check('the copied screen says what to do in Chrome', (await page.textContent('#copied-how')) === 'In Chrome, open any website, click Fynder, then System → Paste type from Figma.');
 check('Copy again sits under the empty-state text, like the other empty states', (await page.locator('.estate .eacts #copy').count()) === 1 && (await page.locator('.foot').count()) === 0);
-check('the site is remembered', await waitSent((m) => m.type === 'remember-site' && m.site === 'ledgerly.example/pricing'));
 check('no Open in Chrome button pretends to work', !/Open .* in Chrome/.test(await mainText()));
 await shot('web-copied');
-await page.click('.topbar [data-go]');
-await page.click('[data-forget="northwind.example"]');
-check('a recent site can be removed with its x', (await waitSent((m) => m.type === 'forget-site' && m.site === 'northwind.example')) && (await page.locator('.rchip').count()) === 1);
 await page.evaluate(() => document.querySelector('.topbar [data-go]').click());
 await page.evaluate(() => document.querySelector('.topbar [data-go]').click());
 

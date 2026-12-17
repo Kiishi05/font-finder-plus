@@ -1,0 +1,298 @@
+// Make a type system: pick a heading, a body and (if you like) a code font, say what it is
+// for and the industry, and get advice on the pairing and a full set of text styles
+// (Display to Caption, labels, buttons, links, code) sized for that screen. No Figma API
+// here, so it can be tested on its own; the plugin builds the styles and the style guide
+// from the payload this makes, the same way it does for a website.
+import { googleFamily, googleFontsUrl } from '../../src/shared/catalog';
+import { FIGMA_MARK, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
+import { isRoundedFamily, pairsFor, shapeOf } from '../../src/shared/similar';
+import type { Classification, LicenseType } from '../../src/shared/types';
+import { licenceOf } from './licence';
+
+export type Platform = 'web' | 'phone' | 'tablet' | 'desktop';
+export type Industry = 'tech' | 'finance' | 'health' | 'education' | 'kids' | 'fashion' | 'food' | 'editorial' | 'legal' | 'creative' | 'other';
+export type FontRole = 'heading' | 'body' | 'code';
+export interface TsInput { heading: string; body: string; code: string | null; platform: Platform; industry: Industry }
+export interface Advice { tone: 'ok' | 'warn' | 'info'; text: string; swaps?: { role: FontRole; family: string }[] }
+
+export const PLATFORMS: { id: Platform; label: string; note: string }[] = [
+  { id: 'web', label: 'Website', note: 'Desktop, tablet and phone sizes, as variable modes' },
+  { id: 'phone', label: 'Phone app', note: 'Sizes for a phone screen' },
+  { id: 'tablet', label: 'Tablet app', note: 'Sizes for a tablet screen' },
+  { id: 'desktop', label: 'Desktop app', note: 'Sizes for a desktop screen' },
+];
+
+interface IndustryInfo {
+  label: string;
+  /** Kinds of font this industry usually stays away from, and why. */
+  avoid: { test: (f: string) => boolean; what: string; why: string }[];
+  heading: string[];
+  body: string[];
+  /** Said when the fonts fit. */
+  fits: string;
+}
+const isKind = (k: Classification) => (f: string) => kindOf(f) === k;
+const rounded = (f: string) => isRoundedFamily(f);
+const SCRIPT = { test: isKind('script'), what: 'a handwritten font', why: 'it reads as casual' };
+const DISPLAY_BODY = { test: isKind('display'), what: 'a decorative display font', why: 'it can feel like a gimmick' };
+export const INDUSTRIES: Record<Industry, IndustryInfo> = {
+  tech: { label: 'Tech and software', avoid: [SCRIPT], heading: ['Inter', 'Geist', 'Space Grotesk', 'Manrope'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Clean, even shapes suit software and data.' },
+  finance: { label: 'Finance and banking', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'it reads as playful where people want to feel their money is safe' }], heading: ['Inter', 'IBM Plex Sans', 'Source Serif 4', 'Manrope'], body: ['Inter', 'IBM Plex Sans', 'Public Sans'], fits: 'Steady, sober shapes build trust.' },
+  health: { label: 'Health and care', avoid: [SCRIPT, DISPLAY_BODY], heading: ['Nunito Sans', 'Source Sans 3', 'Lora', 'DM Sans'], body: ['Source Sans 3', 'Nunito Sans', 'Atkinson Hyperlegible'], fits: 'Open, friendly shapes that stay easy to read.' },
+  education: { label: 'Education', avoid: [SCRIPT], heading: ['Lexend', 'Fraunces', 'Nunito', 'Literata'], body: ['Lexend', 'Atkinson Hyperlegible', 'Literata'], fits: 'Clear letters that are easy for every reader.' },
+  kids: { label: 'Kids and play', avoid: [], heading: ['Baloo 2', 'Fredoka', 'Nunito', 'Sniglet'], body: ['Nunito', 'Andika', 'Lexend'], fits: 'Soft, friendly shapes suit young readers.' },
+  fashion: { label: 'Fashion and beauty', avoid: [{ test: rounded, what: 'a rounded font', why: 'it reads as casual rather than refined' }], heading: ['Playfair Display', 'Bodoni Moda', 'Cormorant Garamond', 'Italiana'], body: ['Jost', 'Montserrat', 'Inter'], fits: 'High contrast and fine detail feel refined.' },
+  food: { label: 'Food and drink', avoid: [], heading: ['Fraunces', 'Young Serif', 'DM Serif Display', 'Bricolage Grotesque'], body: ['DM Sans', 'Work Sans', 'Inter'], fits: 'Warm shapes with character suit food.' },
+  editorial: { label: 'News and publishing', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'it reads as light where readers want authority' }], heading: ['Newsreader', 'Playfair Display', 'Source Serif 4', 'Fraunces'], body: ['Source Serif 4', 'Newsreader', 'Literata', 'Inter'], fits: 'Book-like text faces are made for long reading.' },
+  legal: { label: 'Legal and government', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'it reads as playful' }], heading: ['Public Sans', 'Source Serif 4', 'Libre Baskerville', 'IBM Plex Sans'], body: ['Public Sans', 'Source Sans 3', 'Source Serif 4'], fits: 'Plain, formal shapes read as serious and fair.' },
+  creative: { label: 'Creative studio', avoid: [], heading: ['Syne', 'Space Grotesk', 'Instrument Serif', 'Bricolage Grotesque'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Room for character: let the heading lead.' },
+  other: { label: 'Something else', avoid: [], heading: [], body: [], fits: '' },
+};
+
+const MONOS = ['JetBrains Mono', 'Geist Mono', 'IBM Plex Mono', 'Source Code Pro', 'Roboto Mono'];
+
+/** Serif, sans, mono, display or script: from the font catalogue, or the name. */
+export function kindOf(family: string): Classification {
+  if (/\b(mono|code|courier|consol|menlo)/i.test(family)) return 'mono';
+  const g = googleFamily(family);
+  if (g) return g.c;
+  if (/\bserif\b/i.test(family) && !/sans/i.test(family)) return 'serif';
+  if (/\bsans\b|grotesk|grotesque|gothic/i.test(family)) return 'sans';
+  return 'unknown';
+}
+const kindWord = (k: Classification) => (k === 'unknown' ? 'font' : k === 'sans' ? 'sans serif' : k === 'display' ? 'display font' : k === 'script' ? 'script' : k);
+const weightsOf = (family: string) => (googleFamily(family)?.w ?? []).filter((w) => !w.endsWith('i')).map(Number);
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Can this font set paragraphs? Display and script fonts, all-caps, condensed, hairline
+ * or very heavy faces cannot; a body font also needs a regular and a bold weight.
+ */
+export function canSetParagraphs(family: string): boolean {
+  const k = kindOf(family);
+  if (k === 'display' || k === 'script' || k === 'mono') return false;
+  if (/\b(Condensed|Compressed|Narrow|Display|Poster|Stencil|Inline|Outline|Shadow|Decorative|Caps|SC)\b/.test(family)) return false;
+  const s = shapeOf(family);
+  if (s && (s.x / s.cap >= 0.85 || s.w <= 0.46 || (s.stem != null && (s.stem < 0.06 || s.stem >= 0.14)))) return false;
+  const w = weightsOf(family);
+  return !w.length || (w.some((x) => x <= 450) && w.some((x) => x >= 600));
+}
+
+/** Advice on the fonts picked: the pairing, the body font, the code font and the industry. */
+export function adviseType(i: TsInput, has: (family: string) => boolean): Advice[] {
+  const out: Advice[] = [];
+  const hk = kindOf(i.heading);
+  const bk = kindOf(i.body);
+  const pick = (role: FontRole, list: string[], not: string[] = []) =>
+    [...new Set(list)].filter((f) => has(f) && !not.some((n) => same(n, f))).slice(0, 3).map((family) => ({ role, family }));
+  const hShape = shapeOf(i.heading);
+  const bShape = shapeOf(i.body);
+  const ind = INDUSTRIES[i.industry];
+
+  // The body font has to set paragraphs.
+  const bodyOk = canSetParagraphs(i.body);
+  if (!bodyOk) {
+    const partners = hShape ? pairsFor(hShape, hk, { exclude: i.heading, usedAs: 'heading', limit: 8 }).filter((p) => p.role === 'body').map((p) => p.family) : [];
+    out.push({ tone: 'warn', text: `${i.body} is made for big sizes. Paragraphs set in it are tiring to read, so pick a text font for the body.`, swaps: pick('body', [...partners, ...ind.body, 'Inter', 'Source Serif 4'], [i.heading, i.body]) });
+  }
+
+  // How the two go together.
+  if (same(i.heading, i.body)) {
+    out.push({ tone: 'ok', text: `One family for everything: the contrast comes from size and weight. Simple and always consistent.` });
+  } else if (bodyOk) {
+    const proven = hShape ? pairsFor(hShape, hk, { exclude: i.heading, usedAs: 'heading', limit: 12 }).find((p) => p.role === 'body' && same(p.family, i.body)) : undefined;
+    if (proven && /^(A proven pairing|From the same type family)/.test(proven.reason)) {
+      out.push({ tone: 'ok', text: proven.reason.replace(/^A proven pairing:/, 'A proven pairing:') });
+    } else if (hk === bk && (hk === 'sans' || hk === 'serif')) {
+      const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05;
+      const heads = bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [];
+      if (close) out.push({ tone: 'warn', text: `${i.heading} and ${i.body} are two ${kindWord(hk)}s that look almost the same, so the pair reads like a mistake. Use one of them for both, or a heading with more contrast.`, swaps: [...pick('heading', [i.body], [i.heading]), ...pick('heading', heads, [i.heading, i.body])].slice(0, 3) });
+      else out.push({ tone: 'info', text: `Two ${kindWord(hk)}s with different character. It works when the headings are clearly bolder; a heading with more contrast is the safer choice.`, swaps: pick('heading', heads, [i.heading, i.body]) });
+    } else if (hk === 'mono') {
+      out.push({ tone: 'info', text: `A monospaced heading feels technical. Good for developer tools; for anything else a ${kindWord(bk === 'serif' ? 'sans' : 'serif')} heading reads warmer.` });
+    } else {
+      out.push({ tone: 'ok', text: `A ${kindWord(hk)} heading with a ${kindWord(bk)} body: clear contrast that is easy to read.` });
+    }
+    if (hShape && bShape && !same(i.heading, i.body) && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) > 0.12) {
+      out.push({ tone: 'info', text: `Their lowercase letters are quite different heights. Keep them in separate lines rather than mixing them in one sentence.` });
+    }
+  }
+
+  // Headings need a strong weight.
+  const hw = weightsOf(i.heading);
+  if (hw.length && hk !== 'display' && hk !== 'script' && !hw.some((w) => w >= 500)) {
+    out.push({ tone: 'info', text: `${i.heading} only comes in light weights, so headings may look thin. Large sizes help.` });
+  }
+
+  // Code needs a monospaced font.
+  if (i.code && kindOf(i.code) !== 'mono') {
+    out.push({ tone: 'warn', text: `${i.code} is not monospaced: code lines will not line up. Pick a mono font for code.`, swaps: pick('code', MONOS, [i.code]) });
+  }
+
+  // The industry.
+  if (i.industry !== 'other') {
+    const misses: Advice[] = [];
+    for (const [role, fam] of [['heading', i.heading], ['body', i.body]] as [FontRole, string][]) {
+      if (role === 'body' && same(i.body, i.heading)) continue;
+      const a = ind.avoid.find((x) => x.test(fam));
+      if (a) misses.push({ tone: 'warn', text: `${fam} is ${a.what}. ${ind.label} brands usually avoid that for ${role === 'heading' ? 'headings' : 'body text'}: ${a.why}.`, swaps: pick(role, role === 'heading' ? ind.heading : ind.body, [fam]) });
+    }
+    if (i.industry === 'kids' && !rounded(i.heading) && hk !== 'display') {
+      misses.push({ tone: 'info', text: `For kids, a rounded or playful heading feels friendlier than ${i.heading}.`, swaps: pick('heading', ind.heading, [i.heading]) });
+    }
+    if (misses.length) out.push(...misses);
+    else out.push({ tone: 'ok', text: `Fits ${ind.label.toLowerCase()}. ${ind.fits}` });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------- the styles
+
+type Group = NonNullable<FigmaStyle['group']>;
+interface RoleSpec { token: string; label: string; group: Group; font: FontRole; d: number; t: number; p: number; sample: string }
+const ROLES: RoleSpec[] = [
+  { token: 'display', label: 'Display', group: 'Headings', font: 'heading', d: 64, t: 52, p: 40, sample: 'Type that sets the tone' },
+  { token: 'h1', label: 'Heading 1', group: 'Headings', font: 'heading', d: 48, t: 40, p: 32, sample: 'A clear heading for the page' },
+  { token: 'h2', label: 'Heading 2', group: 'Headings', font: 'heading', d: 36, t: 32, p: 28, sample: 'A section heading' },
+  { token: 'h3', label: 'Heading 3', group: 'Headings', font: 'heading', d: 28, t: 24, p: 22, sample: 'A smaller section' },
+  { token: 'h4', label: 'Heading 4', group: 'Headings', font: 'heading', d: 22, t: 20, p: 18, sample: 'A card title' },
+  { token: 'body-lg', label: 'Body large', group: 'Body', font: 'body', d: 18, t: 18, p: 17, sample: 'An opening paragraph, a little larger, that leads the reader into the page.' },
+  { token: 'body', label: 'Body', group: 'Body', font: 'body', d: 16, t: 16, p: 16, sample: 'Good type is easy to read. It sets a steady pace and lets the words do the work, line after line.' },
+  { token: 'body-sm', label: 'Body small', group: 'Body', font: 'body', d: 14, t: 14, p: 14, sample: 'Smaller text for notes, help and secondary details that still need to be read.' },
+  { token: 'caption', label: 'Caption', group: 'Body', font: 'body', d: 12, t: 12, p: 12, sample: 'Caption under a picture · Updated 2 hours ago' },
+  { token: 'label', label: 'Label', group: 'Buttons & labels', font: 'body', d: 14, t: 14, p: 13, sample: 'Email address' },
+  { token: 'button', label: 'Button', group: 'Buttons & labels', font: 'body', d: 16, t: 16, p: 16, sample: 'Get started' },
+  { token: 'link', label: 'Link', group: 'Buttons & labels', font: 'body', d: 16, t: 16, p: 16, sample: 'Read the full story' },
+  { token: 'code', label: 'Code', group: 'Code', font: 'code', d: 14, t: 14, p: 13, sample: 'const total = price * 1.2;' },
+];
+
+const round = (v: number, step: number) => Math.round(v / step) * step;
+
+/** Line height for a size: tight for big headings, open for reading. Kept on a 2px (4px when large) grid. */
+export function lineHeightFor(token: string, size: number, xr: number | null): number {
+  let k: number;
+  if (['display', 'h1', 'h2', 'h3', 'h4'].includes(token)) k = size >= 48 ? 1.1 : size >= 32 ? 1.15 : size >= 24 ? 1.25 : 1.3;
+  else if (token === 'button') k = 1.25;
+  else if (token === 'label') k = 1.3;
+  else if (token === 'caption') k = 1.35;
+  else if (token === 'code') k = 1.6;
+  else k = token === 'body-sm' ? 1.45 : 1.5;
+  // Fonts with tall lowercase (a big x-height) need a little more room between lines.
+  if (xr != null && xr > 0.74 && !['display', 'h1', 'h2', 'h3', 'h4', 'button', 'label'].includes(token)) k += 0.05;
+  return round(size * k, size >= 32 ? 4 : 2);
+}
+
+/** Letter spacing as a share of the size: tighter as type gets bigger (less for serifs), a touch looser when small. */
+export function trackingFor(token: string, size: number, kind: Classification): number {
+  if (kind === 'mono') return 0;
+  if (['display', 'h1', 'h2', 'h3', 'h4'].includes(token)) {
+    const serif = kind === 'serif' || kind === 'display' || kind === 'script';
+    if (size >= 48) return serif ? -0.015 : -0.025;
+    if (size >= 32) return serif ? -0.01 : -0.02;
+    if (size >= 24) return serif ? -0.005 : -0.015;
+    return serif ? 0 : -0.01;
+  }
+  if (token === 'caption') return 0.01;
+  if (token === 'label') return 0.005;
+  return 0;
+}
+
+/** The weight for each role: headings bold enough for their kind, text regular. */
+function weightFor(token: string, family: string): number {
+  const k = kindOf(family);
+  const have = weightsOf(family);
+  const near = (w: number) => (have.length ? have.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a)) : w);
+  if (['display', 'h1', 'h2', 'h3', 'h4'].includes(token)) {
+    // Serifs and display faces look heavy when bold at large sizes; sans headings want weight.
+    if (k === 'serif' || k === 'display' || k === 'script') return near(['h3', 'h4'].includes(token) ? 600 : 500);
+    if (k === 'mono') return near(500);
+    return near(token === 'display' ? 700 : 600);
+  }
+  if (token === 'button') return near(k === 'serif' ? 600 : 600);
+  if (token === 'label' || token === 'link') return near(500);
+  return near(400);
+}
+
+const LIC_NAME: Record<string, string> = { OFL: 'SIL Open Font License', APACHE: 'Apache License 2.0', UFL: 'Ubuntu Font Licence' };
+
+function fontEntry(family: string, roles: string[], weights: number[]): FigmaFont {
+  const g = googleFamily(family);
+  let licence: FigmaFont['licence'];
+  if (g) licence = { type: (g.l ?? 'OFL') as LicenseType, name: LIC_NAME[g.l ?? 'OFL'] ?? 'Free licence', short: 'Free to use, also in commercial work.', url: googleFontsUrl(family) };
+  else {
+    const info = licenceOf(family);
+    const type: LicenseType = info.kind === 'paid' ? 'commercial' : info.kind === 'free' ? 'free-other' : info.kind;
+    licence = { type, name: info.note || (type === 'commercial' ? 'Commercial licence' : 'Licence not known'), short: type === 'commercial' ? 'Needs a licence for each use.' : '', url: null };
+  }
+  return {
+    key: family.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    name: family,
+    cssFamily: family,
+    catalogFamily: g ? family : null,
+    classification: kindOf(family),
+    kind: 'local',
+    licence,
+    source: g ? 'google' : 'figma',
+    host: null,
+    foundry: null,
+    designers: g?.d ?? [],
+    getIt: g ? { label: 'Google Fonts (free)', url: googleFontsUrl(family) } : null,
+    weights: [...new Set(weights)].sort((a, b) => a - b).map(String),
+    italic: false,
+    roles,
+    elements: 0,
+    standIn: null,
+    alternatives: [],
+    preview: null,
+    previewText: family,
+  };
+}
+
+/** The type system as a payload the plugin builds like a website's: fonts, then one style per role. */
+export function makeTypeSystem(i: TsInput, name = 'Type system'): FigmaPayload {
+  const famOf = (r: FontRole) => (r === 'heading' ? i.heading : r === 'body' ? i.body : i.code ?? '');
+  const roles = ROLES.filter((r) => r.font !== 'code' || !!i.code);
+  const used = new Map<string, { roles: Set<string>; weights: number[] }>();
+  const styles: FigmaStyle[] = [];
+  for (const r of roles) {
+    const family = famOf(r.font);
+    const kind = kindOf(family);
+    const s = shapeOf(family);
+    const xr = s ? s.x / s.cap : null;
+    const at = (size: number) => ({ size, lineHeight: lineHeightFor(r.token, size, xr) });
+    const main = i.platform === 'phone' ? r.p : i.platform === 'tablet' ? r.t : r.d;
+    const weight = weightFor(r.token, family);
+    const e = used.get(family) ?? { roles: new Set<string>(), weights: [] };
+    e.roles.add(r.font === 'heading' ? 'heading' : r.font === 'code' ? 'code' : r.group === 'Buttons & labels' ? 'button' : 'body');
+    e.weights.push(weight);
+    used.set(family, e);
+    styles.push({
+      name: r.token,
+      fontKey: family.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      fontName: family,
+      cssFamily: family,
+      weight: String(weight),
+      style: 'normal',
+      size: main,
+      lineHeight: lineHeightFor(r.token, main, xr),
+      letterSpacing: Math.round(trackingFor(r.token, main, kind) * main * 100) / 100,
+      paragraphSpacing: ['body-lg', 'body', 'body-sm'].includes(r.token) ? Math.round(main * 0.75) : 0,
+      transform: 'none',
+      sample: r.sample,
+      count: 0,
+      group: r.group,
+      label: r.label,
+      token: r.token,
+      screens: i.platform === 'web' ? { desktop: at(r.d), tablet: at(r.t), phone: at(r.p) } : undefined,
+    });
+  }
+  return {
+    mark: FIGMA_MARK,
+    version: 1,
+    site: { host: name, url: '', title: name },
+    scannedAt: new Date().toISOString(),
+    fonts: [...used].map(([family, e]) => fontEntry(family, [...e.roles], e.weights)),
+    styles,
+    scale: null,
+  };
+}

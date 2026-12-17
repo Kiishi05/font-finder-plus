@@ -315,6 +315,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     root.fills = [{ type: 'SOLID', color: WHITE }];
     root.counterAxisSizingMode = 'FIXED';
     root.resize(W, root.height);
+    root.setPluginData(GUIDE_MARK, '1');
     page.appendChild(root);
     const fill = <T extends SceneNode & { layoutSizingHorizontal: string }>(n: T) => {
       n.layoutSizingHorizontal = 'FILL';
@@ -331,7 +332,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       return n;
     };
 
-    // Header: site and date, "Typography", and the counts (each lined up on the left).
+    // Header: site and date, "Typography", and the counts (each lined up on the right).
     const head = row('Header', 24, PAD, 0);
     head.paddingTop = PAD;
     head.paddingBottom = 40;
@@ -347,12 +348,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     title.appendChild(text(`${site}${date}`, ui.regular, 13, { color: MUTED, lineHeight: 18 }));
     title.appendChild(text('Typography', ui.semibold, 40, { color: INK, lineHeight: 44, tracking: -3 }));
     const counts = plain(row('Counts', 32, 0, 0));
-    counts.counterAxisAlignItems = 'MIN';
+    counts.counterAxisAlignItems = 'MAX';
     head.appendChild(counts);
-    const commercial = p.fonts.filter((f) => f.licence.type === 'commercial').length;
+    // Counted by the font each card shows: a free stand-in is not a commercial font.
+    const commercial = p.fonts.filter((f) => used.get(f.key)!.real && f.licence.type === 'commercial').length;
     const count = (n: number, one: string, many: string) => {
       const c = plain(column(one, 2, 0));
-      c.counterAxisAlignItems = 'MIN';
+      c.counterAxisAlignItems = 'MAX';
       c.appendChild(text(String(n), ui.medium, 20, { color: INK, lineHeight: 24 }));
       c.appendChild(text(n === 1 ? one : many, ui.regular, 13, { color: MUTED, lineHeight: 18 }));
       counts.appendChild(c);
@@ -407,8 +409,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       nameRow.primaryAxisAlignItems = 'SPACE_BETWEEN';
       card.appendChild(nameRow);
       fill(nameRow);
-      const tag = tagOf(f.licence.type);
-      const nameText = text(f.name, semiFont, 16, { color: INK, lineHeight: 22 });
+      // When Figma shows a stand-in, the card is about the font in use (National Park),
+      // and says which font it stands in for.
+      const shownName = u.real ? f.name : u.family;
+      const standKind = licenceOf(u.family).kind;
+      const tag = u.real ? tagOf(f.licence.type) : tagOf(standKind === 'paid' ? 'commercial' : standKind);
+      card.name = u.real ? `Font · ${f.name}` : `Font · ${u.family} (for ${f.name})`;
+      const nameText = text(shownName, semiFont, 16, { color: INK, lineHeight: 22 });
       nameRow.appendChild(nameText);
       try {
         nameText.layoutSizingHorizontal = 'FILL';
@@ -438,7 +445,10 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       small(weights ? `${roles} · ${weights}` : roles);
       const match = f.standIn && f.standIn.family === u.family ? ` · ${f.standIn.score}% match` : '';
       if (u.real) small(`In Figma · ${f.licence.name}`, OK);
-      else small(`Not in Figma · Shown in ${u.family}${match}`, WARN);
+      else {
+        small(`Stands in for ${f.name}${match}`, WARN);
+        small(`${f.name} is ${f.licence.type === 'commercial' ? 'commercial and ' : ''}not in Figma`);
+      }
       // How the real font looks, when Figma shows a stand-in.
       if (!u.real && f.preview) {
         try {
@@ -460,7 +470,8 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
           /* the rest of the card still shows */
         }
       }
-      const by = f.foundry ?? (f.designers.length > 2 ? `${f.designers.slice(0, 2).join(', ')} and ${f.designers.length - 2} more` : f.designers.join(', '));
+      const maker = f.foundry ?? (f.designers.length > 2 ? `${f.designers.slice(0, 2).join(', ')} and ${f.designers.length - 2} more` : f.designers.join(', '));
+      const by = u.real ? maker : maker ? `${f.name} by ${maker}` : f.name;
       if (f.getIt) {
         const label = `${by ? `${by} · ` : ''}${f.getIt.label} ↗`;
         const t = small(label, MUTED);
@@ -524,7 +535,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
 
       const lh = s.lineHeight ? `${Math.round(s.size)}/${Math.round(s.lineHeight)}` : `${Math.round(s.size)}/auto`;
       const parts = [
-        `${f.name} ${Math.round(Number(s.weight)) || s.weight}${s.style !== 'normal' ? ' italic' : ''}`,
+        `${used.get(f.key)!.real ? f.name : used.get(f.key)!.family} ${Math.round(Number(s.weight)) || s.weight}${s.style !== 'normal' ? ' italic' : ''}`,
         lh,
         spacingPct(s).replace('-', '\u2212'),
         CASE[s.transform] ?? null,
@@ -691,7 +702,7 @@ function selectionInfo() {
 // ------------------------------------------------------------- fonts in a picture
 
 interface PicStyle { name: string; family: string; bold: boolean; size: number }
-interface PicLine { text: string; family: string; bold: boolean; size: number; x: number; y: number }
+interface PicLine { text: string; family: string; bold: boolean; size: number; x: number; y: number; color?: string }
 
 async function fontFor(ix: Index, family: string, bold: boolean): Promise<FontName | null> {
   const fam = findFamily(ix, [family, 'Inter']);
@@ -721,7 +732,7 @@ async function pictureStyles(list: PicStyle[]) {
 }
 
 /** The picture's text as real text layers in the matched fonts, in a frame next to the image, laid out like it. */
-async function pictureText(lines: PicLine[], picW: number) {
+async function pictureText(lines: PicLine[], picW: number, bg?: string) {
   const img = selectedImage();
   if (!img) throw new Error('Select the image again.');
   const ix = await getIndex(true);
@@ -729,7 +740,21 @@ async function pictureText(lines: PicLine[], picW: number) {
   const frame = figma.createFrame();
   frame.name = `Text from ${img.node.name}`;
   frame.resize(Math.max(1, img.node.width), Math.max(1, img.node.height));
-  frame.fills = [];
+  // The picture's own background, so the copy reads like the picture.
+  frame.fills = [{ type: 'SOLID', color: /^#[0-9A-F]{6}$/i.test(bg ?? '') ? hexRgb(bg!) : WHITE }];
+  frame.clipsContent = false;
+  // The original underneath, hidden and locked: turn it on to compare.
+  try {
+    const ref = figma.createRectangle();
+    ref.name = 'Original picture (hidden)';
+    ref.resize(frame.width, frame.height);
+    ref.fills = [{ type: 'IMAGE', imageHash: img.hash, scaleMode: 'FILL' }];
+    ref.visible = false;
+    ref.locked = true;
+    frame.appendChild(ref);
+  } catch {
+    /* the text still comes */
+  }
   frame.x = img.node.absoluteTransform[0][2] + img.node.width + 40;
   frame.y = img.node.absoluteTransform[1][2];
   let made = 0;
@@ -740,6 +765,8 @@ async function pictureText(lines: PicLine[], picW: number) {
     t.fontName = font;
     t.fontSize = Math.max(1, Math.round(l.size * k));
     t.characters = l.text;
+    if (l.color && /^#[0-9A-F]{6}$/i.test(l.color)) t.fills = [{ type: 'SOLID', color: hexRgb(l.color) }];
+    t.name = l.text.slice(0, 40);
     t.x = Math.round(l.x * k);
     t.y = Math.round(l.y * k);
     frame.appendChild(t);
@@ -865,6 +892,15 @@ async function allTexts(): Promise<TextNode[]> {
 const licStep = (step: number, n = '') => figma.ui.postMessage({ type: 'lic-progress', step, n });
 
 /** The fonts the whole file uses, each with its licence, where it is used and free fonts to swap a paid one for. */
+const GUIDE_MARK = 'fynder-guide';
+/** True for text inside a style guide Fynder drew (marked, or named like one from an older version). */
+function inGuide(n: BaseNode): boolean {
+  for (let p: BaseNode | null = n.parent; p && p.type !== 'PAGE' && p.type !== 'DOCUMENT'; p = p.parent) {
+    if (p.getPluginData(GUIDE_MARK) === '1' || (p.parent?.type === 'PAGE' && /^Style guide · /.test(p.name))) return true;
+  }
+  return false;
+}
+
 async function licenceScan(): Promise<{ texts: number; fonts: LicFont[] }> {
   licStep(0);
   const texts = await allTexts();
@@ -875,6 +911,8 @@ async function licenceScan(): Promise<{ texts: number; fonts: LicFont[] }> {
     return e;
   };
   for (const t of texts) {
+    // Fynder's own style guide pages are not the design: their labels are set in Geist.
+    if (inGuide(t)) continue;
     for (const seg of t.getStyledTextSegments(['fontName'])) {
       const e = entry(seg.fontName.family);
       e.styles.add(seg.fontName.style);
@@ -1007,11 +1045,14 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
     } else if (msg.type === 'pic-styles') {
       figma.ui.postMessage({ type: 'pic-styled', result: await pictureStyles(msg.styles as PicStyle[]) });
     } else if (msg.type === 'pic-text') {
-      const r = await pictureText(msg.lines as PicLine[], Number(msg.width));
+      const r = await pictureText(msg.lines as PicLine[], Number(msg.width), typeof msg.bg === 'string' ? msg.bg : undefined);
       figma.notify(`Fynder: ${r.layers} text layers made from the picture.`);
       figma.ui.postMessage({ type: 'pic-texted', result: r });
     } else if (msg.type === 'pic-show-styles') {
       figma.notify('The styles are in the Text styles list (Picture).');
+    } else if (msg.type === 'families') {
+      const ix = await getIndex(true);
+      figma.ui.postMessage({ type: 'families', list: [...ix.values()].map((e) => e.family).filter((f) => !f.startsWith('.')).sort((a, b) => a.localeCompare(b)) });
     } else if (msg.type === 'lic-scan') {
       figma.ui.postMessage({ type: 'lic-scanned', result: await licenceScan() });
     } else if (msg.type === 'lic-swap') {

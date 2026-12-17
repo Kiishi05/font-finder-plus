@@ -64,12 +64,16 @@ function blurred(a: Uint8Array, w: number): Float32Array {
 }
 
 /** 0 to 1: how much the word drawn in `family` looks like the picture of it. */
-export async function wordLooksLike(image: HTMLCanvasElement, box: Box, word: string, family: string, bold = false): Promise<number> {
-  if (!googleFamily(family) && !fontshareFamily(family)) return 0;
-  await linkGoogleFamily(family);
+export async function wordLooksLike(image: HTMLCanvasElement, box: Box, word: string, family: string, bold = false, systemCss?: string): Promise<number> {
   const wt = bold ? 700 : 400;
-  await document.fonts.load(`${wt} 40px "${family}"`, word).catch(() => undefined);
-  if (!document.fonts.check(`${wt} 40px "${family}"`, word)) return 0;
+  // A font built into this computer is drawn by its CSS name, with nothing to load.
+  const fontCss = systemCss ?? `"${family}"`;
+  if (!systemCss) {
+    if (!googleFamily(family) && !fontshareFamily(family)) return 0;
+    await linkGoogleFamily(family);
+    await document.fonts.load(`${wt} 40px "${family}"`, word).catch(() => undefined);
+    if (!document.fonts.check(`${wt} 40px "${family}"`, word)) return 0;
+  }
   const pad = 4;
   const pic = inkOf(image, box.x1 - box.x0 + pad * 2, box.y1 - box.y0 + pad * 2, box.x0 - pad, box.y0 - pad);
   const c = document.createElement('canvas');
@@ -79,7 +83,7 @@ export async function wordLooksLike(image: HTMLCanvasElement, box: Box, word: st
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#000';
-  ctx.font = `${wt} 100px "${family}"`;
+  ctx.font = `${wt} 100px ${fontCss}`;
   ctx.fillText(word, 20, 140);
   const drawn = inkOf(c, c.width, c.height, 0, 0, true);
   if (!pic || !drawn) return 0;

@@ -7,7 +7,7 @@ import { rankFonts, type Query } from '../shared/matchcore';
 import { raster, regularInstance } from '../shared/shape';
 
 /** A font the page itself uses, given as its file(s). */
-interface Extra { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null }
+interface Extra { family: string; regular: ArrayBuffer | null; bold: ArrayBuffer | null; /** Prints drawn by the browser instead of files (fonts built into this computer). */ regularPrints?: Uint8Array | null; boldPrints?: Uint8Array | null; system?: boolean }
 
 /** Fingerprints of one font file, in the same layout as the index. */
 function fingerprintFile(buf: ArrayBuffer): Uint8Array | null {
@@ -78,6 +78,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
     let fams = families;
     let wts = weights;
     const onPage = new Set<string>();
+    const system = new Set<string>();
     // Fonts this page uses (often paid ones) are compared too.
     if (extra?.length) {
       const per = GLYPH_CHARS.length * RECORD;
@@ -85,8 +86,8 @@ self.onmessage = async (e: MessageEvent<Req>) => {
       const names: string[] = [];
       const ws: number[] = [];
       for (const x of extra) {
-        const reg = x.regular ? fingerprintFile(x.regular) : null;
-        const bold = x.bold ? fingerprintFile(x.bold) : null;
+        const reg = x.regularPrints ?? (x.regular ? fingerprintFile(x.regular) : null);
+        const bold = x.boldPrints ?? (x.bold ? fingerprintFile(x.bold) : null);
         if (!reg && !bold) continue;
         const block = new Uint8Array(per * 2);
         if (reg) block.set(reg, 0);
@@ -94,7 +95,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
         blocks.push(block);
         names.push(x.family);
         ws.push((reg ? 1 : 0) | (bold ? 2 : 0));
-        onPage.add(x.family);
+        (x.system ? system : onPage).add(x.family);
       }
       if (blocks.length) {
         const all = new Uint8Array(ix.length + blocks.length * per * 2);
@@ -105,7 +106,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
         wts = [...weights, ...ws];
       }
     }
-    const results = rankFonts(ix, fams, wts, glyphs, limit, !file && !e.data.lookalike).map((r) => ({ ...r, onPage: onPage.has(r.family) }));
+    const results = rankFonts(ix, fams, wts, glyphs, limit, !file && !e.data.lookalike).map((r) => ({ ...r, onPage: onPage.has(r.family), system: system.has(r.family) }));
     (self as unknown as Worker).postMessage({ id, ok: true, results });
   } catch (err) {
     (self as unknown as Worker).postMessage({ id, ok: false, error: String((err as Error)?.message ?? err) });

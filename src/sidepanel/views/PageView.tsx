@@ -124,14 +124,20 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   const [errCopied, flashErr] = useFlash();
   // Save all shows filled once every font on the page is in the collection named after this site.
   const pageIds = (scan?.fonts ?? []).map((f) => fontId(f.family, f.source));
-  const allSaved = useLiveQuery(async () => {
-    if (!pageIds.length || !scan?.host) return false;
-    const cols = (await db.collections.toArray()).filter((c) => c.name === scan.host).map((c) => c.id!);
+  const siteName = scan?.host || 'This page';
+  // Filled straight away when tapped, even before the library catches up or when
+  // more fonts turn up further down the page afterwards.
+  const [justSaved, setJustSaved] = useState<string | null>(null);
+  const savedQuery = useLiveQuery(async () => {
+    if (!pageIds.length || !scan) return false;
+    const cols = (await db.collections.toArray()).filter((c) => c.name === siteName).map((c) => c.id!);
     if (!cols.length) return false;
     const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
     const inSite = new Set(rows.filter((r) => r.collectionIds.some((c) => cols.includes(c))).map((r) => r.fontId));
     return inSite.size >= new Set(pageIds).size;
-  }, [pageIds.join('|'), scan?.host]) ?? false;
+  }, [pageIds.join('|'), siteName]) ?? false;
+  const allSaved = savedQuery || justSaved === siteName;
+  useEffect(() => setJustSaved(null), [siteName]);
 
   useEffect(() => {
     hasAllSitesAccess().then(setCanInject);
@@ -335,7 +341,8 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     // Tapping the filled bookmark unsaves: the page's fonts leave the site's collection,
     // and the ones in no other collection leave your library.
     if (allSaved) {
-      const cols = await db.collections.filter((c) => c.name === scan.host).toArray();
+      setJustSaved(null);
+      const cols = await db.collections.filter((c) => c.name === siteName).toArray();
       const colIds = cols.map((c) => c.id!);
       const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
       for (const row of rows) {
@@ -356,7 +363,8 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
       return;
     }
     const n = await db.collections.count();
-    const colId = await db.collections.add({ name: scan.host || 'This page', color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
+    setJustSaved(siteName);
+    const colId = await db.collections.add({ name: siteName, color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
     const fresh: number[] = [];
     for (const f of scan.fonts) {
       const rec = recordFromUsage(f, bestFileUrl(f, f.sample.fontWeight));
@@ -367,6 +375,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
     toast(`Saved ${plural(scan.fonts.length, 'font')} to “${scan.host}”`, {
       label: 'Undo',
       run: async () => {
+        setJustSaved(null);
         await db.savedFonts.bulkDelete(fresh);
         for (const row of await db.savedFonts.where('collectionIds').equals(colId).toArray()) {
           await db.savedFonts.update(row.id!, { collectionIds: row.collectionIds.filter((c) => c !== colId) });
