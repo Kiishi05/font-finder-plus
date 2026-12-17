@@ -32,7 +32,7 @@ import {
 import { parsePayload, type FigmaFont, type FigmaPayload, type FigmaStyle } from '../../src/shared/figma-payload';
 import { INDEX_COUNT } from '../../src/sidepanel/lib/matcher';
 import { isFree, readPicture, type PicResult } from './picture';
-import { adviseType, INDUSTRIES, kindOf, makeTypeSystem, PLATFORMS, type FontRole, type Industry, type Platform } from './typesystem';
+import { adviseType, INDUSTRIES, kindOf, makeTypeSystem, PLATFORMS, type Advice, type FontRole, type Industry, type Platform } from './typesystem';
 import { buildWebPayload, payloadName, roleWhenTicked, ROLE_BREAKS, ROLES, type Role, type WebStyle } from './web';
 
 type IconNode = [string, Record<string, string>][];
@@ -288,7 +288,12 @@ const sizeAt = (s: FigmaStyle, k: ScreenKey) => {
 };
 const hasScreens = () => !!payload?.styles.some((s) => s.screens);
 const screensDiffer = () => hasScreens() && payload!.styles.some((s) => SCREEN_KEYS.some(([k]) => Math.abs(sizeAt(s, k) - sizeAt(s, 'desktop')) >= 0.5));
-const shortLabel = (s: FigmaStyle) => s.token ?? styleLabel(s);
+/** Each font suggestion once: a later piece of advice drops a swap an earlier one already offers. */
+function dedupeSwaps(list: Advice[]): Advice[] {
+  const seen = new Set<string>();
+  return list.map((a) => ({ ...a, swaps: a.swaps?.filter((w) => { const k = `${w.role}:${w.family}`; if (seen.has(k)) return false; seen.add(k); return true; }) }));
+}
+const shortLabel = (s: FigmaStyle) => (s.token ? s.token.charAt(0).toUpperCase() + s.token.slice(1) : styleLabel(s));
 
 /** The sizes table (Screen sizes: paste preview), or one column when every screen is the same. */
 function screensCard() {
@@ -948,7 +953,7 @@ function tsHtml() {
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
       <label class="field sel"><select id="ts-industry" aria-label="Industry">${(Object.keys(INDUSTRIES) as Industry[]).map((k) => `<option value="${k}"${ts.industry === k ? ' selected' : ''}>${esc(INDUSTRIES[k].label)}</option>`).join('')}</select>${icon(ArrowDown01Icon, 15)}</label></section>
     ${advice.length ? `<div class="label"><h2>Advice</h2></div>
-    <section class="card"><ul class="tsadv">${advice.map((a) => `<li class="${a.tone}"><span class="dot"></span><div><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tsswaps">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">Use ${esc(w.family)} for ${roleWord[w.role]}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ul></section>` : ''}
+    <section class="card"><ul class="tsadv">${dedupeSwaps(advice).map((a) => `<li class="${a.tone}"><span class="dot"></span><div><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tsswaps">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">Use ${esc(w.family)} for ${roleWord[w.role]}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ul></section>` : ''}
     ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
     <section class="card"><div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>
       <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,

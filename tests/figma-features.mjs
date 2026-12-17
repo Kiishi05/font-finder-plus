@@ -95,6 +95,21 @@ check('the image bytes are handed to the window', bytesMsg?.bytes?.length === pi
 const [styled] = (await run(penv, { type: 'pic-styles', styles: [{ name: 'Picture / Heading', family: 'Fraunces', bold: true, size: 52 }, { name: 'Picture / Body', family: 'Inter', bold: false, size: 16 }] })).filter((m) => m.type === 'pic-styled');
 check('Make text styles creates Picture styles in the matched fonts', styled?.result.styles === 2 && penv.textStyles.some((s) => s.name === 'Picture / Heading' && s.fontName.family === 'Fraunces' && s.fontName.style === 'Bold' && s.fontSize === 52));
 const [texted] = (await run(penv, { type: 'pic-text', width: 800, bg: '#F4F1EA', lines: [{ text: 'Notes on slow', family: 'Fraunces', bold: false, size: 40, x: 10, y: 20, color: '#2B2B2B' }] })).filter((m) => m.type === 'pic-texted');
+if (process.env.FULL) {
+  // A fuller example of editable text, drawn as HTML for design review.
+  const xenv = fakeFigma([...base]);
+  await startPlugin(xenv, code);
+  xenv.page.selection = [xenv.imageLayer('cafe-poster.png', picBytes, 800, 240)];
+  xenv.handlers.selectionchange?.();
+  await run(xenv, { type: 'pic-text', width: 800, bg: '#F4F1EA', lines: [
+    { text: 'Notes on slow', family: 'Fraunces', bold: true, size: 56, x: 40, y: 40, color: '#2B2B2B' },
+    { text: 'Coffee, bread and long mornings', family: 'Inter', bold: false, size: 22, x: 40, y: 120, color: '#5C5346' },
+    { text: 'OPEN 7AM TO 3PM', family: 'JetBrains Mono', bold: false, size: 14, x: 40, y: 176, color: '#B4532A' },
+  ] });
+  const fr = xenv.figma.currentPage.selection[0];
+  const sx = (n) => ({ type: n.type, name: n.name, layoutMode: n.layoutMode, clipsContent: n.clipsContent, visible: n.visible, x: n.x, y: n.y, width: n.width, height: n.height, fills: (n.fills ?? []).filter((f) => f.type === 'SOLID'), characters: n.characters, fontSize: n.fontSize, fontName: n.fontName, lineHeight: n.lineHeight, children: (n.children ?? []).filter((c) => c.visible !== false).map(sx) });
+  fs.writeFileSync(path.join(root, 'tests/output/figma-pictext.json'), JSON.stringify(sx(fr)));
+}
 check('Copy as editable text makes text layers next to the image', texted?.result.layers === 1 && penv.figma.currentPage.selection[0]?.name === 'Text from cafe-poster.png' && penv.figma.currentPage.selection[0].children.find((c) => c.type === 'TEXT')?.fontSize === 20 && penv.figma.currentPage.selection[0].x === 100 + 400 + 40);
 {
   const fr = penv.figma.currentPage.selection[0];
@@ -121,7 +136,18 @@ await page.evaluate(() => { window.__sent = []; window.addEventListener('message
 const tell = (m) => frame.evaluate((x) => window.dispatchEvent(new MessageEvent('message', { data: { pluginMessage: x } })), m);
 const sent = () => page.evaluate(() => window.__sent);
 const text = async () => (await frame.innerText('#main')).replace(/\s+/g, ' ');
-const shot = (name) => page.screenshot({ path: path.join(out, `figma-ui-${name}.png`) });
+const shot = async (name) => {
+  if (!process.env.FULL) return page.screenshot({ path: path.join(out, `figma-ui-${name}.png`) });
+  // The whole screen, not just the first 640px: the window grows to fit, for design review.
+  const h = await frame.evaluate(() => { const m = [...document.querySelectorAll('.body')].find((x) => x.offsetParent); const sc = m && m.scrollHeight > m.clientHeight ? m.scrollHeight - m.clientHeight : 0; return Math.max(640, 640 + sc); });
+  await page.setViewportSize({ width: 360, height: h });
+  await frame.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
+  await page.evaluate((x) => { document.getElementById('w').style.height = `${x}px`; }, h);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(out, `figma-full-${name}.png`) });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => { document.getElementById('w').style.height = '640px'; });
+};
 await tell({ type: 'init', file: 'Northwind type', settings: { variables: true, specimen: true, naming: 'site' }, recent: [], selection: { count: 0, name: '', image: null } });
 await frame.waitForSelector('#licstart');
 check('Home has Fonts in a picture and Check font licences', /Fonts in a picture/.test(await text()) && /Check font licences/.test(await text()));
@@ -219,6 +245,13 @@ check('Make type system builds 13 styles with the style guide and screen modes, 
   await startPlugin(benv, code);
   const [bt] = (await run(benv, { type: 'build', payload: tb.payload, choices: [], opts: tb.opts })).filter((m) => m.type === 'built');
   const names = benv.log.styles.map((x) => x.name);
+  if (process.env.FULL) {
+    const ser = (n) => ({ type: n.type, name: n.name, layoutMode: n.layoutMode, layoutWrap: n.layoutWrap, counterAxisSpacing: n.counterAxisSpacing, clipsContent: n.clipsContent, x: n.x, y: n.y, lineHeight: n.lineHeight, letterSpacing: n.letterSpacing, strokes: n.strokes, strokeWeight: n.strokeWeight, rangeFills: n.rangeFills, primaryAxisSizingMode: n.primaryAxisSizingMode, itemSpacing: n.itemSpacing, padding: [n.paddingTop, n.paddingRight, n.paddingBottom, n.paddingLeft], width: n.width, height: n.height, fills: n.fills, strokeBottomWeight: n.strokeBottomWeight, strokeTopWeight: n.strokeTopWeight, textAlignHorizontal: n.textAlignHorizontal, maxLines: n.maxLines, rangeAt: n.rangeFills ? 1 : 0, cornerRadius: n.cornerRadius, counterAxisAlignItems: n.counterAxisAlignItems, primaryAxisAlignItems: n.primaryAxisAlignItems, layoutSizingHorizontal: n.layoutSizingHorizontal, counterAxisSizingMode: n.counterAxisSizingMode, characters: n.characters, fontSize: n.fontSize, fontName: n.fontName, textStyle: n.textStyleId ? (() => { const st = benv.log.styles.find((x) => x.id === n.textStyleId); return st && { size: st.fontSize, family: st.fontName.family, style: st.fontName.style, lineHeight: st.lineHeight, textCase: st.textCase }; })() : null, children: (n.children ?? []).map(ser) });
+    fs.writeFileSync(path.join(out, 'figma-ts-specimen.json'), JSON.stringify(ser(benv.log.pages[0]).children[0]));
+    await tell({ type: 'built', result: bt.result });
+    await page.waitForTimeout(200);
+    await shot('ts-done');
+  }
   check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Headings/Heading 1') && names.includes('Code/Code'), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
 }
 check('window has no script errors', errors.filter((e) => !/net::ERR|Failed to load resource|focus-without-user-activation/.test(e)).length === 0, errors.join(' | ').slice(0, 300));
