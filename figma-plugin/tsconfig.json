@@ -10,5 +10,5 @@
     "resolveJsonModule": true,
     "typeRoots": ["../node_modules/@figma", "../node_modules/@types"]
   },
-  "include": ["src/**/*.ts", "../src/shared/figma-payload.ts"]
+  "include": ["src/**/*.ts", "../src/shared/figma-payload.ts", "../src/shared/logo.ts"]
 }

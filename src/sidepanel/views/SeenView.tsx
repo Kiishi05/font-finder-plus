@@ -123,7 +123,7 @@ export function SeenView({ settings, update, host, onBack, onOpenFontId, toast }
   }
 
   const tone = (g: SeenGroup) => licenseBadge(g.licenseType).text;
-  const tones = ['Free', 'Paid', 'System', 'Unknown'].map((t) => ({ t, n: groups.filter((g) => tone(g) === t).length })).filter((x) => x.n);
+  const tones = ['Free', 'Commercial', 'System', 'Unknown'].map((t) => ({ t, n: groups.filter((g) => tone(g) === t).length })).filter((x) => x.n);
   const shown = lic === 'all' ? groups : groups.filter((g) => tone(g) === lic);
   const rows = allRows ? shown : shown.slice(0, FIRST_ROWS);
   const siteRows = allSites ? sites : sites.slice(0, FIRST_SITES);

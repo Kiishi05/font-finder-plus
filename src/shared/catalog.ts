@@ -182,7 +182,7 @@ export const LICENSE_LABEL: Record<LicenseType, string> = {
 export function licenseBadge(l: LicenseType): { text: string; tone: 'free' | 'warn' | 'neutral' } {
   if (l === 'OFL' || l === 'APACHE' || l === 'UFL' || l === 'free-other') return { text: 'Free', tone: 'free' };
   if (l === 'system') return { text: 'System', tone: 'warn' };
-  if (l === 'commercial') return { text: 'Paid', tone: 'warn' };
+  if (l === 'commercial') return { text: 'Commercial', tone: 'warn' };
   return { text: 'Unknown', tone: 'neutral' };
 }
 

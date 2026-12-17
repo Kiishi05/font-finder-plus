@@ -22,14 +22,16 @@ function draw(n, parent) {
     const lh = lhv?.unit === 'PIXELS' ? `${lhv.value}px` : 'normal';
     const ls = n.letterSpacing?.unit === 'PERCENT' ? `letter-spacing:${n.letterSpacing.value / 100}em;` : '';
     const tc = ts?.textCase === 'UPPER' ? 'uppercase' : 'none';
-    const w = n.width && n.width !== 100 ? `width:${n.width}px;` : '';
+    const w = n.layoutSizingHorizontal === 'FILL' ? 'flex:1 1 0;min-width:0;' : n.width && n.width !== 100 ? `width:${n.width}px;flex:none;` : '';
+    const ta = n.textAlignHorizontal === 'RIGHT' ? 'text-align:right;' : '';
+    const clamp = n.maxLines ? `display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden;` : '';
     let body = esc(n.characters ?? '');
     // A label coloured differently at the start ("Licence  ...").
-    if (n.rangeFills?.[0]) {
+    if (n.rangeFills?.[0] && !n.rangeAt) {
       const k = (n.characters ?? '').indexOf('  ');
       if (k > 0) body = `<span style="color:${rgb(n.rangeFills[0].color)}">${esc(n.characters.slice(0, k))}</span>${esc(n.characters.slice(k))}`;
     }
-    return `<div style="${abs}${w}font-family:'${fam}',Inter,sans-serif;font-weight:${weight(st)};font-style:${/italic/i.test(st) ? 'italic' : 'normal'};font-size:${size}px;line-height:${lh};${ls}text-transform:${tc};color:${fill ? rgb(fill.color) : '#111'}">${body}</div>`;
+    return `<div style="${abs}${w}font-family:'${fam}',Inter,sans-serif;font-weight:${weight(st)};font-style:${/italic/i.test(st) ? 'italic' : 'normal'};font-size:${size}px;line-height:${lh};${ls}${ta}${clamp}text-transform:${tc};color:${fill ? rgb(fill.color) : '#111'}">${body}</div>`;
   }
   if (n.type === 'RECTANGLE') return `<div style="width:${n.width}px;height:${n.height}px;background:#ddd"></div>`;
   if (!n.layoutMode) {
@@ -40,10 +42,11 @@ function draw(n, parent) {
   const [pt = 0, pr = 0, pb = 0, pl = 0] = n.padding ?? [];
   const bg = fill ? `background:${rgb(fill.color)};` : '';
   const stroke = n.strokes?.[0];
-  const border = stroke && n.strokeWeight ? `border:${n.strokeWeight}px solid ${rgb(stroke.color)};` : n.strokeBottomWeight ? 'border-bottom:1px solid #e6e6e8;' : '';
-  const fixedW = n.counterAxisSizingMode === 'FIXED' || (n.primaryAxisSizingMode === 'FIXED' && n.layoutMode === 'HORIZONTAL') ? `width:${n.width}px;flex:none;` : '';
-  const fillW = n.layoutSizingHorizontal === 'FILL' ? 'align-self:stretch;flex:1 1 auto;' : '';
-  const align = n.counterAxisAlignItems === 'CENTER' ? 'align-items:center;' : 'align-items:flex-start;';
+  const sc = stroke ? `rgba(${Math.round(stroke.color.r * 255)},${Math.round(stroke.color.g * 255)},${Math.round(stroke.color.b * 255)},${stroke.opacity ?? 1})` : '';
+  const border = stroke && n.strokeWeight ? `border:${n.strokeWeight}px solid ${sc};` : stroke && n.strokeBottomWeight ? `border-bottom:1px solid ${sc};` : stroke && n.strokeTopWeight ? `border-top:1px solid ${sc};` : '';
+  const fixedW = (n.layoutMode === 'VERTICAL' && n.counterAxisSizingMode === 'FIXED') || (n.primaryAxisSizingMode === 'FIXED' && n.layoutMode === 'HORIZONTAL') ? `width:${n.width}px;flex:none;` : '';
+  const fillW = n.layoutSizingHorizontal === 'FILL' ? 'align-self:stretch;flex:1 1 auto;' : 'flex:none;';
+  const align = n.counterAxisAlignItems === 'CENTER' ? 'align-items:center;' : n.counterAxisAlignItems === 'MAX' ? 'align-items:flex-end;' : 'align-items:flex-start;';
   const justify = n.primaryAxisAlignItems === 'SPACE_BETWEEN' ? 'justify-content:space-between;' : '';
   const gap = n.layoutWrap === 'WRAP' ? `gap:${n.counterAxisSpacing ?? 0}px ${n.itemSpacing ?? 0}px;flex-wrap:wrap;` : `gap:${n.itemSpacing ?? 0}px;`;
   return `<div title="${esc(n.name)}" style="display:flex;flex-direction:${dir};${gap}padding:${pt}px ${pr}px ${pb}px ${pl}px;${bg}${border}${fixedW}${fillW}${align}${justify}border-radius:${n.cornerRadius ?? 0}px;box-sizing:border-box">${(n.children ?? []).map((c) => draw(c, n)).join('')}</div>`;

@@ -682,11 +682,11 @@ function MakeItFree({ fonts, tabId, swaps, toast }: { fonts: PageFontUsage[]; ta
   };
   return (
     <div className="secgroup">
-    <SecLabel title="Make it free" info="Preview this page with free fonts that look closest to the paid ones. Only you see the change." open={open} onToggle={() => setOpen(!open)} />
+    <SecLabel title="Make it free" info="Preview this page with free fonts that look closest to the commercial ones. Only you see the change." open={open} onToggle={() => setOpen(!open)} />
     {open && (
     <section className="section mif" aria-label="Make it free">
       <p className="info">
-        {rows.length === 1 ? 'One font here is' : `${rows.length} fonts here are`} paid or have an unknown licence. Preview the page with the closest free fonts from Google Fonts and Fontshare instead.
+        {rows.length === 1 ? 'One font here is' : `${rows.length} fonts here are`} commercial or have an unknown licence. Preview the page with the closest free fonts from Google Fonts and Fontshare instead.
       </p>
       <ul className="mflist">
         {(all ? rows : rows.slice(0, 5)).map((r) => {

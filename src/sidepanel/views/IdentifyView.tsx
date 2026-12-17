@@ -935,8 +935,8 @@ function Results({ matches, usedLetters, text, lines, image, scan, tabId, toast,
   }, [image, lines]);
   let say = '';
   if (verdict === 'exact' && top) say = `Likely ${top.family}: its letters match very closely.${top.onPage && topUsage ? ` It is a font this page uses${topKnown ? `, sold by ${topKnown.by}` : ''}.` : ''}`;
-  else if (verdict === 'close') say = 'No clear free match. It may be one of these, or a paid font like them.';
-  else say = usedLetters < 4 ? `Only ${plural(usedLetters, 'letter was', 'letters were')} compared. Crop around one line and fix misread letters.` : 'Probably a paid or custom font. These are the closest free ones.';
+  else if (verdict === 'close') say = 'No clear free match. It may be one of these, or a commercial font like them.';
+  else say = usedLetters < 4 ? `Only ${plural(usedLetters, 'letter was', 'letters were')} compared. Crop around one line and fix misread letters.` : 'Probably a commercial or custom font. These are the closest free ones.';
   if (close && verdict !== 'unlikely') say += ' Compare a, g, R and y.';
   const how = `Compared on this computer with ${INDEX_COUNT.toLocaleString()} free fonts${onPage ? ' and this page\'s fonts' : ''}.`;
   const shared = { matches, verdict, text, image, scan, tabId, toast, onOpenFontId };
@@ -1021,7 +1021,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
   const why = m.onPage
     ? 'A font this page uses. Its letters match the picture.'
     : likely ? 'Exact match. The letters line up very closely.'
-      : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably paid or made for this design.'
+      : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably commercial or made for this design.'
         : pick === 0 ? 'Closest free font by its letters.' : 'Another close free font.';
   const coverage = !ready ? '' : missing.length ? ` Missing ${missing.length} of your letters (${missing.slice(0, 6).map((c) => `“${c}”`).join(' ')}).` : ' Has every letter of your text.';
   return { m, usage, target, live, trying, tryLive, css: ready ? css : null, sample, id, save, why: why + coverage };
