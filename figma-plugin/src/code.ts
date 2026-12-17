@@ -14,7 +14,7 @@ declare const __html__: string;
 
 type Index = ReturnType<typeof familyIndex>;
 interface Choice { key: string; family: string | null }
-interface Opts { styles: boolean; variables: boolean; specimen: boolean; screens?: boolean; naming?: 'site' | 'role' }
+interface Opts { styles: boolean; variables: boolean; specimen: boolean; screens?: boolean; naming?: 'site' | 'role'; /** A folder in front of role names, so a Phone type system sits apart from the Website one. */ prefix?: string }
 interface Saved { realNames: string[]; weight: string; italic: boolean; site: string; font: string; licence?: string }
 interface Settings { variables: boolean; specimen: boolean; naming: 'site' | 'role' }
 const DEFAULT_SETTINGS: Settings = { variables: true, specimen: true, naming: 'site' };
@@ -179,8 +179,8 @@ const spacingPct = (s: FigmaStyle) => { const v = Math.round((s.letterSpacing / 
 const CASE: Record<string, string> = { uppercase: 'Uppercase', lowercase: 'Lowercase', capitalize: 'Title case' };
 
 /** "example.com/Headings/h1" by site and tag, or "Headings/Heading 1" by role (Settings). */
-function styleName(s: FigmaStyle, site: string, naming: 'site' | 'role') {
-  if (naming === 'role') return `${s.group ?? 'Body'}/${slug((s.label ?? s.name).replace(/\s*\(.*\)$/, '').replace(/\//g, '-'))}`;
+function styleName(s: FigmaStyle, site: string, naming: 'site' | 'role', prefix?: string) {
+  if (naming === 'role') return `${prefix ? `${prefix}/` : ''}${s.group ?? 'Body'}/${slug((s.label ?? s.name).replace(/\s*\(.*\)$/, '').replace(/\//g, '-'))}`;
   return `${site}/${s.group ? `${s.group}/` : ''}${keyOf(s)}`;
 }
 
@@ -274,7 +274,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const italic = s.style !== 'normal';
       const font: FontName = { family: u.family, style: pickStyle(u.styles, s.weight, italic) ?? 'Regular' };
       if (!(await load(font))) continue;
-      const name = styleName(s, site, opts.naming ?? 'site');
+      const name = styleName(s, site, opts.naming ?? 'site', opts.prefix);
       const st = local.find((x) => x.name === name) ?? figma.createTextStyle();
       st.name = name;
       st.fontName = font;
@@ -312,7 +312,10 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     page = figma.createPage();
     lastPageId = page.id;
     page.name = `Typography · ${site}`;
-    await figma.setCurrentPageAsync(page);
+    // A type system made from a picture keeps you on your page with the picture;
+    // Go to the style guide opens the new page.
+    const stay = !!opts.prefix;
+    if (!stay) await figma.setCurrentPageAsync(page);
     const W = 1000;
     const PAD = 48;
     const INNER = W - PAD * 2;
@@ -584,7 +587,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     }
     madeBy.appendChild(text(`Made by Fynder from ${site}`, ui.regular, 12, { color: FAINT, lineHeight: 16 }));
     foot.appendChild(text('Licence notes are a summary, not legal advice', ui.regular, 12, { color: FAINT, lineHeight: 16 }));
-    figma.viewport.scrollAndZoomIntoView([root]);
+    if (!opts.prefix) figma.viewport.scrollAndZoomIntoView([root]);
   }
   return { styles: made, variables: vars.size, modes: modes ? 3 : 0, modesNote, page: page?.name ?? null, missing: p.fonts.filter((f) => !used.get(f.key)!.real).map((f) => f.name) };
 }
@@ -1067,9 +1070,17 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
       figma.ui.postMessage({ type: 'pic-texted', result: r });
     } else if (msg.type === 'pic-show-styles') {
       figma.notify('The styles are in the Text styles list (Picture).');
+    } else if (msg.type === 'ts-sites') {
+      // Type systems already in this file, so the plugin can say when one would be made again.
+      const sites = new Set<string>();
+      for (const st of await figma.getLocalTextStylesAsync()) {
+        try { const v = st.getPluginData('ffp'); if (v) sites.add(JSON.parse(v).site); } catch { /* not ours */ }
+      }
+      figma.ui.postMessage({ type: 'ts-sites', list: [...sites] });
     } else if (msg.type === 'families') {
       const ix = await getIndex(true);
-      figma.ui.postMessage({ type: 'families', list: [...ix.values()].map((e) => e.family).filter((f) => !f.startsWith('.')).sort((a, b) => a.localeCompare(b)) });
+      const fams = [...ix.values()].filter((e) => !e.family.startsWith('.'));
+      figma.ui.postMessage({ type: 'families', list: fams.map((e) => e.family).sort((a, b) => a.localeCompare(b)), styles: Object.fromEntries(fams.map((e) => [e.family, e.styles.length])) });
     } else if (msg.type === 'lic-scan') {
       figma.ui.postMessage({ type: 'lic-scanned', result: await licenceScan() });
     } else if (msg.type === 'lic-swap') {

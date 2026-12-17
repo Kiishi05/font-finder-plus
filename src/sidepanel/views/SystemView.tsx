@@ -688,24 +688,19 @@ function DevCard({ system, scan }: { system: SystemScan; scan: PageScan }) {
   );
 }
 
-/** Type system health: the score ring, then every part as a line saying what was found, worst first. */
+/** Type system health: the score on a straight bar, then every part as a line saying what was found, worst first. */
 function HealthCard({ health }: { health: Health }) {
-  const R = 26, L = 2 * Math.PI * R;
   const parts = [...health.parts].sort((a, b) => a.score - b.score);
   const weakest = parts[0];
   const tone = toneOf(health.score);
   return (
     <Block id="sys-parts" title="Type system health" info="Fonts, sizes, weights, loading and readability, scored from what this page uses." count={<ScorePill n={health.score} />}>
-      <div className={`rscore ${tone}`}>
-        <svg viewBox="0 0 64 64" className="ring" aria-hidden="true">
-          <circle cx="32" cy="32" r={R} className="rtrack" />
-          <circle cx="32" cy="32" r={R} className="rfill" strokeDasharray={`${(health.score / 100) * L} ${L}`} transform="rotate(-90 32 32)" />
-        </svg>
-        <span className="rnum">{health.score}</span>
-        <div className="rtext">
+      <div className={`hscore ${tone}`}>
+        <div className="htop">
           <b>{health.score}/100 · {health.grade}</b>
           <span>{weakest && weakest.score < 85 ? `Weakest: ${weakest.label}` : 'Every part is in good shape'}</span>
         </div>
+        <div className="hbar" role="img" aria-label={`${health.score} out of 100`}><i style={{ width: `${health.score}%` }} /></div>
       </div>
       <ul className="hlist">
         {parts.map((p) => (

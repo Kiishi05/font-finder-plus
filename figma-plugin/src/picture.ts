@@ -159,7 +159,8 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
       const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
       all = mixed ? averaged(g.map((i) => lists[i] ?? [])) : await matchGlyphs(glyphs, 80).catch(() => all);
     }
-    const top = all.slice(0, 4);
+    // Only real look-alikes: the best, then others over 30% and within 5 points of it.
+    const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - 5)).slice(0, 4);
     if (!top.length) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);

@@ -427,7 +427,11 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
 }) {
   // Every place in the picture this card covers (up to three), top to bottom, each showing only its own lines.
   const thumbs = useMemo(() => (members?.length ? members : [block]).slice(0, 3).map((b) => crop(image, b.box, b.lines.map((l) => l.line.bbox))), [image, block, members]);
-  const m = result?.matches.find((x) => x.family === picked) ?? result?.matches[0] ?? null;
+  // Only real look-alikes: nothing under 30%, and others only within 5 points of the best.
+  const best = result?.matches[0]?.score ?? 0;
+  const noMatch = !!result && result.matches.length > 0 && best < 30 && !named;
+  const close = result && !noMatch ? result.matches.filter((x, k) => k === 0 || (x.score >= 30 && x.score >= best - 5)) : [];
+  const m = noMatch ? null : close.find((x) => x.family === picked) ?? close[0] ?? null;
   const g = useGoogleFontReady(m && !m.onPage && !m.system ? m.family : null);
   const sample = block.text.slice(0, 60);
   const isTop = m && result && m === result.matches[0];
@@ -443,7 +447,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   const subjectFamily = confirmed || aboutName ? named!.name : m?.family ?? '';
   const subject = confirmed || aboutName ? named!.name : m ? `${m.family}${m.bold ? ' Bold' : ''}` : '';
   const k = named ? knownFont(named.name) : null;
-  const showChips = !!result && result.matches.length > 1 && !confirmed;
+  const showChips = !!result && close.length > 1 && !confirmed;
   const pageFont = !!m?.onPage && !aboutName && !confirmed;
   const systemFont = !!m?.system && !aboutName && !confirmed;
 
@@ -474,7 +478,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
       <Score m={m} letters={result.letters} />
     </div>
   ) : result && !m && named ? <div className="nmrow"><b>{named.name}</b><Lic name={named.name} /></div> : null;
-  const others = result && m && showChips ? result.matches.filter((x) => x.family !== m.family) : [];
+  const others = result && m && showChips ? close.filter((x) => x.family !== m.family) : [];
   const acts = result && m && !pageFont ? (
     <div className="iacts">
       <SaveFontButton fontId={recordForName(subjectFamily).id} name={subjectFamily} onSave={() => saveWithImage(recordForName(subjectFamily), image)} toast={toast} />
@@ -498,15 +502,16 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
       <div className="ihbody">
         {head}
         {!result && <p className="iwhy">Comparing letters…</p>}
-        {result && !m && <p className="iwhy">Too few letters could be cut out to compare. Joined-up script lettering often cannot be split into letters.</p>}
+        {noMatch && <p className="iwhy"><b className="nomatch">No close match</b> None of the fonts Fynder knows looks like this text (the nearest is only {best}%). It may be commercial or custom. A bigger, sharper crop of just this text helps.</p>}
+        {result && !m && !noMatch && <p className="iwhy">Too few letters could be cut out to compare. Joined-up script lettering often cannot be split into letters.</p>}
         {result && m && css && <div className="ispec isample" dir="auto" style={{ fontFamily: css, fontWeight: m.bold ? 700 : 400 }}>{sample}</div>}
         {status && <p className="iwhy">{status}{places > 1 ? ` Used in ${places} places in the picture, so their letters were compared together.` : ''}</p>}
       </div>
       {others.length > 0 && m && (
         <div className="chips" role="radiogroup" aria-label={`Matches for text style ${i + 1}`}>
           <span className="olbl">{aboutName ? 'Closest free' : 'Also close'}</span>
-          {result!.matches.map((x) => (
-            <button key={x.family} role="radio" aria-checked={x.family === m.family} className={`chip${x.family === m.family ? ' on' : ''}`} onClick={() => onPick(x.family)}>{x.family}<em>{x.score}</em></button>
+          {close.map((x) => (
+            <button key={x.family} role="radio" aria-checked={x.family === m.family} className={`chip${x.family === m.family ? ' on' : ''}`} onClick={() => onPick(x.family)}>{x.family}<em>{x.score}%</em></button>
           ))}
         </div>
       )}

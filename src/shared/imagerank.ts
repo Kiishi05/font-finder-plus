@@ -8,21 +8,27 @@ export interface Ranked { family: string; total: number; onPage?: boolean; syste
 const skip = (family: string) => {
   const gf = googleFamily(family);
   // Little-used families made first for another alphabet often borrow their Latin letters.
-  return (!!gf?.ps && (gf.p ?? 9999) > 300) || /\b(Symbols|Math|Emoji|Music)\b/.test(family);
+  // Barcodes, redaction and line fonts are not lettering anyone sets text in.
+  return (!!gf?.ps && (gf.p ?? 9999) > 300) || /\b(Symbols|Math|Emoji|Music)\b/.test(family) || /Barcode|Redacted|^Flow (Block|Circular|Rounded)$|Wavefont|Linefont|^Blank/.test(family);
 };
 
 /** Shown score, 0 to 100. Raw similarity runs from about 0.75 (unrelated) to 1 (same font). */
 export const shownScore = (total: number) => Math.round(Math.max(0, Math.min(1, (total - 0.75) / 0.23)) * 100);
 
 const TIE = 0.0025;
+/** About 4 points of the shown score. */
+const SYSTEM_LIFT = 0.009;
 
 export function orderImageMatches<T extends Ranked>(list: T[], limit: number): T[] {
-  const sorted = list.filter((r) => r.onPage || r.system || !skip(r.family)).sort((a, b) => b.total - a.total);
+  // A font built into this computer wins a near tie: a screenshot of this computer is set in it
+  // (SF Pro over Miranda Sans for a Mac Finder window).
+  const lift = (r: T) => r.total + (r.system ? SYSTEM_LIFT : 0);
+  const sorted = list.filter((r) => r.onPage || r.system || !skip(r.family)).sort((a, b) => lift(b) - lift(a));
   // Near ties (the same drawings, e.g. Inter and Inter Tight): the better known family first.
   const out: T[] = [];
   for (let i = 0; i < sorted.length; ) {
     let j = i + 1;
-    while (j < sorted.length && sorted[i].total - sorted[j].total < TIE) j++;
+    while (j < sorted.length && lift(sorted[i]) - lift(sorted[j]) < TIE) j++;
     out.push(...sorted.slice(i, j).sort((a, b) => (googleFamily(a.family)?.p ?? 9999) - (googleFamily(b.family)?.p ?? 9999)));
     i = j;
   }
