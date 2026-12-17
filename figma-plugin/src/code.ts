@@ -408,9 +408,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       card.appendChild(aa);
 
       // The name, with the licence tag at the far end of its line.
+      // The name and its details sit close together, apart from the big "Aa".
+      const about = plain(column('About', 6, 0));
+      card.appendChild(about);
+      fill(about);
       const nameRow = plain(row('Name', 8, 0, 0));
       nameRow.primaryAxisAlignItems = 'SPACE_BETWEEN';
-      card.appendChild(nameRow);
+      about.appendChild(nameRow);
       fill(nameRow);
       // When Figma shows a stand-in, the card is about the font in use (National Park),
       // and says which font it stands in for.
@@ -428,7 +432,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         /* older Figma: the name just wraps */
       }
       const pill = row('Licence', 0, 8, 0);
-      pill.cornerRadius = 8;
+      pill.cornerRadius = 4;
       pill.fills = [{ type: 'SOLID', color: tag.bg }];
       pill.counterAxisSizingMode = 'FIXED';
       pill.resize(pill.width, 24);
@@ -438,7 +442,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const roles = f.roles.length ? f.roles.map((r, i) => (i ? r : r[0].toUpperCase() + r.slice(1))).join(', ') : 'Text';
       const weights = f.weights.map(weightName).join(', ');
       const info = plain(column('Details', 4, 0));
-      card.appendChild(info);
+      about.appendChild(info);
       fill(info);
       const small = (chars: string, color: RGB = MUTED, font: FontName = ui.regular) => {
         const t = text(chars, font, 12, { color, lineHeight: 18, width: CARD_W - 40 });
@@ -503,7 +507,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         }
         line.appendChild(link);
         link.setRangeHyperlink(0, src.length, { type: 'URL', value: f.getIt.url });
-      } else if (by) small(by);
+      } else if (by && by !== f.name) small(by); // a bare name would just repeat the line above
     }
     // Cards in a row as tall as the tallest one in it, so the row lines up.
     const cards = grid.children.filter((c): c is FrameNode => c.type === 'FRAME');

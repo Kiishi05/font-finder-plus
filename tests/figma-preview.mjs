@@ -39,6 +39,9 @@ function draw(n, parent) {
     }
     return `<div style="${abs}${w}font-family:'${fam}',Inter,sans-serif;font-weight:${weight(st)};font-style:${/italic/i.test(st) ? 'italic' : 'normal'};font-size:${size}px;line-height:${lh};${ls}${ta}${clamp}${hug}text-transform:${tc};color:${fill ? rgb(fill.color) : '#111'}">${body}</div>`;
   }
+  // A picture of the real font's name: draw that name in the font, as Figma shows the picture.
+  const real = /^(.+), drawn in the real font$/.exec(n.name ?? '');
+  if (real) return `<div style="height:24px;font:400 22px/24px '${real[1]}',${/serif|caslon|garamond|times/i.test(real[1]) && !/sans/i.test(real[1]) ? 'serif' : 'sans-serif'};color:#111;white-space:nowrap">${esc(real[1])}</div>`;
   if (n.type === 'RECTANGLE') return `<div style="width:${n.width}px;height:${n.height}px;background:#ddd"></div>`;
   if (!n.layoutMode) {
     // A frame without auto layout: children placed by x and y (the "Aa" card).
