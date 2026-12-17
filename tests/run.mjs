@@ -587,11 +587,14 @@ try {
   const parts = await panel.locator('#sys-parts').innerText();
   check('health check gives one score out of 100 with a grade', score >= 0 && score <= 100 && /\d+\/100 · (Excellent|Good|Fair|Needs work)/.test(parts), `${score} ${parts.slice(0, 80).replace(/\n/g, ' ')}`);
   check('health check scores families, sizes, weights, loading and readability', ['Font families', 'Sizes', 'Weights', 'Loading', 'Readability'].every((k) => parts.includes(k)));
-  // One part opens at a time: read each one's findings.
-  await panel.locator('#sys-parts button.part', { hasText: 'Readability' }).click();
-  const healthRead = await panel.locator('#sys-parts').innerText();
-  await panel.locator('#sys-parts button.part', { hasText: 'Font families' }).click();
-  const healthOpen = healthRead + '\n' + (await panel.locator('#sys-parts').innerText());
+  // Every part says what was found, worst first, with nothing to open.
+  await panel.locator('#sys-parts').screenshot({ path: path.join(out, 'panel-health.png') }).catch(() => {});
+  await panel.locator('#sys-parts .hrow', { hasText: 'Readability' }).locator('.hmore').click().catch(() => {});
+  let healthOpen = await panel.locator('#sys-parts').innerText();
+  await panel.locator('#sys-parts .hrow', { hasText: 'Font families' }).locator('.hmore').click().catch(() => {});
+  healthOpen += '\n' + (await panel.locator('#sys-parts').innerText());
+  const scores = await panel.locator('#sys-parts .hrow .hn').allInnerTexts();
+  check('health parts are lines, worst first, nothing to open', scores.length === 5 && scores.every((n, i) => i === 0 || Number(scores[i - 1]) <= Number(n)) && (await panel.locator('#sys-parts button.part').count()) === 0, scores.join(' '));
   check('health findings say what to fix (low contrast, a font that never loads)', /Low contrast text/.test(healthOpen) && /never loads/.test(healthOpen) && score < 100, healthOpen.replace(/\s+/g, ' ').slice(0, 300));
   await panel.locator('#sys-compare button.fold').click();
   const cmp = await panel.locator('#sys-compare').innerText();

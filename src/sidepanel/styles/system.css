@@ -482,6 +482,21 @@
 .svw .find { display: flex; align-items: flex-start; gap: 10px; padding: 0; border: 0; font: 400 13px/18px var(--ui); color: var(--ink); }
 .svw .find .st { background: var(--card); width: 22px; height: 22px; }
 
+/* Type system health: ring on top, then one line per part, worst first */
+.svw #sys-parts .rscore { margin-bottom: 16px; }
+.svw .hlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.svw .hrow { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.svw .hrow:first-child { border-top: 0; padding-top: 0; }
+.svw .hdot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: var(--st-ok); }
+.svw .hdot.warn { background: var(--st-warn); } .svw .hdot.bad { background: var(--st-no); }
+.svw .htext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.svw .htext b { font: 500 13px/18px var(--ui); color: var(--ink); }
+.svw .htext p { margin: 0; font: 400 13px/18px var(--ui); color: var(--ddesc); overflow-wrap: anywhere; }
+.svw .htext p.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.svw .hmore { all: unset; align-self: flex-start; margin-top: 4px; font: 500 13px/18px var(--ui); color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.svw .hmore:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.svw .hn { font: 400 13px/18px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
 /* Developer checks: tips and families as grey rows, no lines */
 .svw .dlist { gap: 4px; }
 .svw .dlist > div, .svw .dlist > div:first-child { padding: 10px 12px; border: 0; border-radius: 12px; background: var(--dbox); align-items: flex-start; }

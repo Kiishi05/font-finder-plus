@@ -453,29 +453,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       const match = f.standIn && f.standIn.family === u.family ? ` · ${f.standIn.score}% match` : '';
       if (u.real) small(`In Figma · ${f.licence.name}`, OK);
       else {
-        small(`Stands in for ${f.name}${match}`, WARN);
-        small(`${f.name} is ${f.licence.type === 'commercial' ? 'commercial and ' : ''}not in Figma`);
-      }
-      // How the real font looks, when Figma shows a stand-in.
-      if (!u.real && f.preview) {
-        try {
-          let node: SceneNode;
-          if (f.preview.kind === 'svg') {
-            const svg = figma.createNodeFromSvg(f.preview.svg);
-            svg.rescale(24 / Math.max(1, f.preview.height));
-            node = svg;
-          } else {
-            const img = figma.createImage(figma.base64Decode(f.preview.data.split(',')[1]));
-            const rect = figma.createRectangle();
-            rect.resize(Math.min(CARD_W - 40, Math.max(1, (f.preview.width / Math.max(1, f.preview.height)) * 24)), 24);
-            rect.fills = [{ type: 'IMAGE', imageHash: img.hash, scaleMode: 'FIT' }];
-            node = rect;
-          }
-          node.name = `${f.name}, drawn in the real font`;
-          info.appendChild(node);
-        } catch {
-          /* the rest of the card still shows */
-        }
+        small(`Stands in for ${f.name} (not in Figma)${match}`, WARN);
       }
       // Short: one maker, then where to get it ("Rasmus Andersson · Google Fonts ↗").
       const maker = (f.foundry ?? f.designers[0] ?? '').replace(/\s*\([^)]*\)/g, '').trim();
