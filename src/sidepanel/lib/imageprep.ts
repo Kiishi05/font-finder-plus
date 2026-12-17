@@ -168,7 +168,22 @@ export function looksInverted(c: HTMLCanvasElement): boolean {
     add(0, y);
     add(c.width - 1, y);
   }
-  return n > 0 && sum / n < 110;
+  if (!n) return false;
+  const bg = sum / n;
+  if (bg < 90) return true;
+  if (bg > 170) return false;
+  // A mid-tone background (orange, a brand colour): the letters are whichever side of it holds the
+  // ink. Count the pixels clearly lighter and clearly darker than the background.
+  let lighter = 0, darker = 0;
+  const step = Math.max(1, Math.floor(Math.sqrt((c.width * c.height) / 40000)));
+  for (let y = 0; y < c.height; y += step) {
+    for (let x = 0; x < c.width; x += step) {
+      const v = d[(y * c.width + x) * 4];
+      if (v > bg + 45) lighter++;
+      else if (v < bg - 45) darker++;
+    }
+  }
+  return lighter > darker * 1.5 ? true : darker > lighter * 1.5 ? false : bg < 110;
 }
 
 /** Threshold that best splits dark from light (Otsu). */
@@ -323,7 +338,9 @@ export function cutGlyphs(img: HTMLCanvasElement, chosen: { line: OcrLine; index
   for (let i = 0; i < gray.length; i++) gray[i] = d[i * 4];
   const whole = otsu(gray);
   const out: QueryGlyph[] = [];
+  const starts: number[] = [];
   chosen.forEach(({ line, index: li }) => {
+    starts.push(out.length);
     // Each line gets its own threshold and its own ink colour: a page can mix dark and light sections.
     const lx0 = Math.max(0, Math.floor(line.bbox.x0)), lx1 = Math.min(img.width, Math.ceil(line.bbox.x1));
     const ly0 = Math.max(0, Math.floor(line.bbox.y0)), ly1 = Math.min(img.height, Math.ceil(line.bbox.y1));
@@ -370,6 +387,33 @@ export function cutGlyphs(img: HTMLCanvasElement, chosen: { line: OcrLine; index
       tc.getContext('2d')!.drawImage(img, x0, y0, w, h, 0, 0, w, h);
       out.push({ char, ci, bits: cellBits(ink), aspect: ink.w / ink.h, h: ink.h, bottom: baseline - inkBottom, thumb: tc.toDataURL(), box: { x0, y0, x1, y1 } });
     });
+  });
+  return sameScale(out, starts);
+}
+
+/**
+ * Letters are compared by their heights against each other. Lines of a different size in one
+ * block (a paragraph and a smaller note under it) are scaled to the size of the longest line,
+ * so a 15px "x" does not look like a squat 18px one.
+ */
+function sameScale(out: QueryGlyph[], starts: number[]): QueryGlyph[] {
+  if (starts.length < 2) return out;
+  const ends = [...starts.slice(1), out.length];
+  const sizeOf = (a: number, b: number) => {
+    const g = out.slice(a, b);
+    const small = g.filter((x) => /[acemnorsuvwxz]/.test(x.char)).map((x) => x.h).sort((p, q) => p - q);
+    if (small.length >= 2) return small[Math.floor(small.length / 2)] / 0.52;
+    const caps = g.filter((x) => /[A-Z0-9]/.test(x.char) && !/[QJ]/.test(x.char)).map((x) => x.h).sort((p, q) => p - q);
+    return caps.length ? caps[Math.floor(caps.length / 2)] / 0.72 : 0;
+  };
+  const sizes = starts.map((a, i) => sizeOf(a, ends[i]));
+  let ref = -1;
+  starts.forEach((a, i) => { if (sizes[i] && (ref < 0 || ends[i] - a > ends[ref] - starts[ref])) ref = i; });
+  if (ref < 0) return out;
+  starts.forEach((a, i) => {
+    const k = sizes[i] ? sizes[ref] / sizes[i] : 1;
+    if (Math.abs(k - 1) < 0.06) return;
+    for (let j = a; j < ends[i]; j++) out[j] = { ...out[j], h: out[j].h * k, bottom: out[j].bottom * k };
   });
   return out;
 }

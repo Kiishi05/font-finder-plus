@@ -19,7 +19,7 @@ import { cutGlyphs } from '../../lib/imageprep';
 import { ensureRecord, newImageCollection, pageFontFiles, recordForName, saveWithImage } from '../../lib/imagefonts';
 import { matchGlyphs, type ImageMatch } from '../../lib/matcher';
 import type { OcrLine } from '../../lib/ocr';
-import { averaged, blockSize, blocksFor, fontList, sameFontGroups } from '../../lib/fontgroups';
+import { averaged, blockSize, blocksFor, fontList, sameFontGroups, settleWeak } from '../../lib/fontgroups';
 export { blocksFor, fontList, sameFontGroups };
 
 interface BlockResult {
@@ -160,7 +160,11 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
       if (!live) return;
       // Lines in the same font become one: matched again with all their letters, which is more accurate.
       const fixedBlock = blocks.map((b, i) => !!out[i]?.nameCheck || !!out[i]?.corrected || !!names.find((n) => b.lines.some((l) => l.index === n.line)));
-      const found = sameFontGroups(lists, fixedBlock);
+      const letterCount = blocks.map((b) => b.text.replace(/\W/g, '').length);
+      const settled = settleWeak(sameFontGroups(lists, fixedBlock), lists, letterCount, fixedBlock);
+      const found = settled.groups;
+      // Icons and logo marks that match nothing are left out instead of shown as "No close match".
+      for (const i of settled.dropped) out[i] = { matches: [], letters: 0, verdict: imageVerdict([], 0) };
       for (const g of found) {
         if (g.length < 2) continue;
         const glyphs = cutGlyphs(image, g.flatMap((i) => blocks[i].lines), {});
@@ -168,7 +172,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         // their size, so each keeps its own comparison and the scores are averaged.
         const sizes = g.map((i) => blockSize(blocks[i]));
         const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
-        const all = mixed ? averaged(g.map((i) => lists[i] ?? [])) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        const all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
         if (!live) return;
         if (!all.length) continue;
         const matches = all.slice(0, 4);
@@ -256,7 +260,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const left = (i: number) => !!results[i] && results[i]!.matches.every((m) => m.score === 0) && !nameOf(blocks[i]);
   // One card per font: the block with the biggest text stands for the others set in the same font.
   const groupOf = (i: number) => groups?.find((g) => g.includes(i)) ?? [i];
-  const repOf = (g: number[]) => [...g].sort((a, b) => blocks[b].size - blocks[a].size || a - b)[0];
+  // The card leads with the line that has the most letters: the font's everyday text, not a lone bold title.
+  const repOf = (g: number[]) => [...g].sort((a, b) => blocks[b].text.replace(/\W/g, '').length - blocks[a].text.replace(/\W/g, '').length || a - b)[0];
   const isRep = (i: number) => repOf(groupOf(i)) === i;
   const shownCount = blocks.filter((_, i) => !left(i) && isRep(i)).length;
   const hiddenCount = blocks.filter((_, i) => left(i)).length;

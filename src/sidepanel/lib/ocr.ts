@@ -122,7 +122,12 @@ export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: numb
   const out = [...first];
   // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
   const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
-  merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.15), scale).catch(() => [])));
+  merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.1), scale).catch(() => [])));
+  // Very big headings (a poster, a hero) are only read at a quarter of that again. The copy is small, so it is quick.
+  const smaller = scale / 2;
+  if (Math.max(canvas.width, canvas.height) * smaller >= 240) {
+    merge(out, realLines(await readLines(softened(canvas, smaller), (p) => onProgress?.(0.45 + p * 0.05), smaller).catch(() => [])));
+  }
   // A closer look, slice by slice: small text in a screenshot of a whole page or a dark section.
   const small = median(out.map((l) => l.bbox.y1 - l.bbox.y0));
   const tall = canvas.height > canvas.width * 1.6;

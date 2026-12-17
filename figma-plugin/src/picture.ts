@@ -3,7 +3,7 @@
 import { googleFamily } from '../../src/shared/catalog';
 import { freeFont } from '../../src/shared/freecatalog';
 import { imageVerdict, type Verdict } from '../../src/shared/imagerank';
-import { averaged, blockSize, blocksFor, sameFontGroups } from '../../src/sidepanel/lib/fontgroups';
+import { averaged, blockSize, blocksFor, sameFontGroups, settleWeak } from '../../src/sidepanel/lib/fontgroups';
 import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, scaleLine } from '../../src/sidepanel/lib/imageprep';
 import { matchGlyphs, setMatcherSource, type ImageMatch } from '../../src/sidepanel/lib/matcher';
 import { recognize, setOcrSource, type OcrLine } from '../../src/sidepanel/lib/ocr';
@@ -144,7 +144,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     lists.push(glyphs.length >= 2 ? await matchGlyphs(glyphs, 80).catch(() => []) : []);
     step(2, `${i + 1} of ${blocks.length}`, (i + 1) / blocks.length);
   }
-  const allGroups = sameFontGroups(lists, blocks.map(() => false));
+  const allGroups = settleWeak(sameFontGroups(lists, blocks.map(() => false)), lists, blocks.map((b) => b.text.replace(/\W/g, '').length), blocks.map(() => false)).groups;
   const groups = allGroups.filter((g) => g.some((i) => lists[i]?.length));
   const px = original.getContext('2d')!.getImageData(0, 0, original.width, original.height);
   const bgRgb = edgeColour(px);
@@ -157,7 +157,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
       letters = glyphs.length;
       const sizes = g.map((i) => blockSize(blocks[i]));
       const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
-      all = mixed ? averaged(g.map((i) => lists[i] ?? [])) : await matchGlyphs(glyphs, 80).catch(() => all);
+      all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : await matchGlyphs(glyphs, 80).catch(() => all);
     }
     // Only real look-alikes: the best, then others over 30% and within 5 points of it.
     const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - 5)).slice(0, 4);
