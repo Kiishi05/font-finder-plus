@@ -212,25 +212,45 @@ await frame.waitForSelector('[data-screen="pic"]', { timeout: 120000 }).catch(()
 const pt = await text();
 const fams = await frame.locator('.card.fg .fg-t b').allTextContents();
 check('the picture is read inside the plugin, with no network', (await frame.locator('[data-screen="pic"]').count()) === 1 && fams.length >= 1, `${((Date.now() - t0) / 1000).toFixed(1)}s, ${pt.slice(0, 160)}`);
-await frame.locator('.card.fg [data-dd]').first().click();
-const menu = await frame.locator('.menu').innerText().catch(() => '');
+// Other matches only show when they are close to the best one (30% or more, within 5 points).
+const hasDd = (await frame.locator('.card.fg [data-dd]').count()) > 0;
+let menu = '';
+if (hasDd) {
+  await frame.locator('.card.fg [data-dd]').first().click();
+  menu = await frame.locator('.menu').innerText().catch(() => '');
+  await shot('pic-menu');
+  await frame.locator('.menu [data-pick]').first().click();
+}
 check('the font in the picture is among the closest matches', fams.some((f) => /Fraunces/.test(f)) || /Fraunces/.test(menu), `${fams.join(', ')} | ${menu.replace(/\s+/g, ' ')}`);
-await shot('pic-menu');
-await frame.locator('.menu [data-pick]').first().click();
+const shown = await frame.locator('.card.fg .score').allTextContents();
+const offered = [...menu.matchAll(/(\d+)%/g)].map((x) => Number(x[1]));
+check('no weak look-alikes are offered: 30% or more, within 5 points of the best', offered.every((n) => n >= 30 && n >= Math.max(...offered) - 5) && shown.every((t) => /^\d+% match$/.test(t)), `${shown.join(', ')} | ${offered.join(' ')}`);
 check('each font has a crop of its line and Make a type system', (await frame.locator('.card.fg img.crop').count()) === fams.length && /Make a type system/.test(await frame.locator('#picstyles').innerText()));
 await shot('pic-results');
 await frame.click('#picstyles');
 await frame.waitForSelector('[data-screen="ts"]');
-check('the picture\'s fonts are filled in for you', fams.includes(await frame.inputValue('#ts-heading')) && fams.includes(await frame.inputValue('#ts-body')), await frame.inputValue('#ts-heading'));
-check('the font field is called Mono, not Code', /Mono \(optional\)/.test(await frame.innerText('[data-screen="ts"]')) && !/Code \(optional\)/.test(await frame.innerText('[data-screen="ts"]')));
+const slotVal = (r) => frame.getAttribute(`[data-tsslot="${r}"]`, 'data-value');
+check('the picture\'s fonts are filled in for you', fams.includes(await slotVal('heading')) && fams.includes(await slotVal('body')), await slotVal('heading'));
+check('the font field is called Mono, not Code', /Mono font · optional/.test(await frame.innerText('[data-screen="ts"]')) && !/Code \(optional\)/.test(await frame.innerText('[data-screen="ts"]')));
 check('the type system window asks for the families', (await sent()).some((m) => m.type === 'families'));
 await tell({ type: 'families', list: ['DM Sans', 'Fraunces', 'Geist', 'Geist Mono', 'Inter', 'JetBrains Mono', 'Lobster', 'Roboto', 'Source Serif 4'] });
-await frame.fill('#ts-heading', 'Fraunces');
-await frame.dispatchEvent('#ts-heading', 'change');
-await frame.fill('#ts-body', 'Lobster');
-await frame.dispatchEvent('#ts-body', 'change');
+// Pick a font: open the slot, search, tap the font.
+const pick = async (role, q, fam) => {
+  await frame.click(`[data-tsslot="${role}"]`);
+  await frame.fill('#ts-q', q);
+  await frame.click(`[data-tsfill="${role}:${fam}"]`);
+};
+await frame.click('[data-tsslot="heading"]');
+const openList = await frame.innerText('#tspicklist');
+check('an open slot lists the picture\'s fonts first, then fonts in Figma', /From your picture/.test(openList) && /In this Figma/.test(openList), openList.replace(/\s+/g, ' ').slice(0, 200));
+await frame.fill('#ts-q', 'sour');
+check('search finds any font in this Figma', (await frame.locator('#tspicklist [data-tsfill="heading:Source Serif 4"]').count()) === 1 && (await frame.locator('#tspicklist .tsopt').count()) === 1);
+await shot('ts-pick');
+await frame.click('[data-tsslot="heading"]');
+await pick('heading', 'frau', 'Fraunces');
+await pick('body', 'lob', 'Lobster');
+check('picked fonts show in their slots', (await slotVal('heading')) === 'Fraunces' && (await slotVal('body')) === 'Lobster');
 await frame.selectOption('#ts-industry', 'finance');
-check('a font from the picture stays one tap away under the field', (await frame.locator('[data-tsfill^="heading:"]').count()) >= 1);
 await frame.waitForSelector('.tsissues');
 const adv = await frame.innerText('.tsissues');
 const advHead = await frame.locator('.label', { hasText: 'Advice' }).innerText();
@@ -240,10 +260,9 @@ check('every advice text fits in two lines, without cutting', advLines.length >=
 check('each suggested font is offered once', (await frame.locator('[data-tsswap]').evaluateAll((b) => b.map((x) => x.dataset.tsswap))).every((v, k, a) => a.indexOf(v) === k));
 await shot('ts-advice');
 await frame.locator('[data-tsswap^="body:"]').first().click();
-const bodyNow = await frame.inputValue('#ts-body');
+const bodyNow = await slotVal('body');
 check('a suggested font swaps in', bodyNow !== 'Lobster' && bodyNow.length > 0, bodyNow);
-await frame.fill('#ts-code', 'JetBrains Mono');
-await frame.dispatchEvent('#ts-code', 'change');
+await pick('code', 'jet', 'JetBrains Mono');
 check('when everything looks good there is no Advice section', (await frame.locator('.tsissues').count()) === 0 && !/Advice/.test(await frame.innerText('[data-screen="ts"]')));
 check('what you get is short: one row per group, Mono included', (await frame.locator('.tsg').count()) === 4 && /Heading 1 to 4/.test(await frame.innerText('.tsgroups')) && /Mono/.test(await frame.innerText('.tsgroups')) && (await frame.locator('.tslist').count()) === 0, (await frame.innerText('.tsgroups')).replace(/\s+/g, ' '));
 await frame.click('#tsall');
@@ -254,6 +273,10 @@ await frame.click('[data-tsplat="phone"]');
 await frame.click('#tsall');
 check('a phone app gets phone sizes and no modes', (await frame.locator('.tslist > div').count()) === 13 && !/on phones/.test(await frame.innerText('.tslist')) && /Display/.test(await frame.innerText('.tslist')));
 await frame.click('[data-tsplat="web"]');
+await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone'] });
+check('a type system for another screen is new, not an update', (await frame.innerText('#tsmake')) === 'Make type system' && (await frame.locator('.tsagain').count()) === 0, await frame.innerText('#tsmake'));
+await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone', `${await slotVal('heading')} and ${await slotVal('body')} · Website`] });
+check('the same fonts for the same screen say it is already in the file', (await frame.innerText('#tsmake')) === 'Update type system' && /already in this file/.test(await frame.innerText('.tsagain')), await frame.innerText('#tsmake'));
 await frame.click('#tsmake');
 const tb = (await sent()).filter((m) => m.type === 'build').at(-1);
 check('Make type system builds 13 styles with the style guide and screen modes, named by role', tb && tb.payload.styles.length === 13 && tb.opts.specimen && tb.opts.screens && tb.opts.naming === 'role' && tb.payload.styles.find((x) => x.token === 'h1')?.fontName === 'Fraunces', JSON.stringify(tb?.opts));
@@ -270,7 +293,14 @@ check('Make type system builds 13 styles with the style guide and screen modes, 
     await page.waitForTimeout(200);
     await shot('ts-done');
   }
-  check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Headings/Heading 1') && names.includes('Code/Code'), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
+  check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Website/Headings/Heading 1') && names.includes('Website/Code/Code') && / · Website$/.test(tb.payload.site.host), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
+  // Then a phone version of the same fonts: it is added next to the website one, not over it.
+  const phone = { ...tb.payload, site: { ...tb.payload.site, host: tb.payload.site.host.replace(/Website$/, 'Phone'), title: tb.payload.site.host.replace(/Website$/, 'Phone') } };
+  await run(benv, { type: 'build', payload: phone, choices: [], opts: { ...tb.opts, prefix: 'Phone', screens: false } });
+  const after = benv.log.styles.map((x) => x.name);
+  check('a phone type system sits next to the website one, nothing replaced', after.includes('Website/Headings/Heading 1') && after.includes('Phone/Headings/Heading 1') && after.filter((n) => n.startsWith('Website/')).length === 13 && benv.log.pages.length === 2, `${after.length} styles, ${benv.log.pages.length} pages`);
+  const [sites] = (await run(benv, { type: 'ts-sites' })).filter((m) => m.type === 'ts-sites');
+  check('the file reports both type systems', sites?.list.some((x) => / · Website$/.test(x)) && sites.list.some((x) => / · Phone$/.test(x)), JSON.stringify(sites?.list));
 }
 check('window has no script errors', errors.filter((e) => !/net::ERR|Failed to load resource|focus-without-user-activation/.test(e)).length === 0, errors.join(' | ').slice(0, 300));
 await browser.close();
