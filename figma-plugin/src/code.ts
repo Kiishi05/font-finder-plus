@@ -1079,7 +1079,8 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
       figma.ui.postMessage({ type: 'ts-sites', list: [...sites] });
     } else if (msg.type === 'families') {
       const ix = await getIndex(true);
-      figma.ui.postMessage({ type: 'families', list: [...ix.values()].map((e) => e.family).filter((f) => !f.startsWith('.')).sort((a, b) => a.localeCompare(b)) });
+      const fams = [...ix.values()].filter((e) => !e.family.startsWith('.'));
+      figma.ui.postMessage({ type: 'families', list: fams.map((e) => e.family).sort((a, b) => a.localeCompare(b)), styles: Object.fromEntries(fams.map((e) => [e.family, e.styles.length])) });
     } else if (msg.type === 'lic-scan') {
       figma.ui.postMessage({ type: 'lic-scanned', result: await licenceScan() });
     } else if (msg.type === 'lic-swap') {
