@@ -922,8 +922,7 @@ function startTs(fromPicture: { family: string; size: number; lines: number }[])
   tsQ = '';
   tsPic = fromPicture;
   tsMade = false;
-  tsFind = false;
-  tsMore = false;
+  tsHi = 0;
   // Every slot starts empty: you add each font, then change it. A picture's fonts are offered first.
   ts.heading = ts.body = ts.code = '';
   if (!tsFams) post({ type: 'families' });
@@ -948,60 +947,55 @@ function joinLabels(labels: string[]) {
   return out.join(', ');
 }
 let tsAll = false;
-/** The font slot that is open, what is typed in its search, and whether the search or the longer list shows. */
+/** The font field being typed in, what is typed, and which suggestion the arrow keys are on. */
 let tsOpen: FontRole | null = null;
 let tsQ = '';
-let tsFind = false;
-let tsMore = false;
-const TS_FIRST = 8;
-/** One font as a card: a plus (a tick when picked), its name in its own letters, and how many weights Figma has. */
-function tsCard(role: FontRole, f: string) {
-  const on = same(ts[role], f);
-  const n = tsStyles[f] ?? 0;
-  return `<button class="tscard" aria-pressed="${on}" data-tsfill="${role}:${esc(f)}"><span class="plus" aria-hidden="true">${icon(on ? Tick02Icon : PlusSignIcon, 16)}</span><span class="t"><span class="fn" style="font-family:'${esc(f)}',sans-serif">${esc(f)}</span>${n ? `<small>${plural(n, 'weight')}</small>` : ''}</span></button>`;
+let tsHi = 0;
+/** One suggestion: the name in its own letters, and why it is offered or how many weights it has. */
+function tsItem(role: FontRole, f: string, note: string, k: number) {
+  return `<button class="tsit${k === tsHi ? ' hi' : ''}" role="option" aria-selected="${k === tsHi}" data-tsfill="${role}:${esc(f)}"><span class="fn" style="font-family:'${esc(f)}',sans-serif">${esc(f)}</span><small>${note}</small></button>`;
 }
-/** Fonts to pick for a slot, only ones this Figma has: from the picture, suggested for the industry, then the rest. */
-function tsPickList(role: FontRole) {
-  const isMono = (f: string) => kindOf(f) === 'mono';
-  const fits = (f: string) => (role === 'code' ? isMono(f) : true);
+/** What the field offers: with nothing typed, a few suggestions (your picture, then the industry); typing, the closest fonts in this Figma. */
+function tsOptions(role: FontRole): { f: string; note: string }[] {
+  if (!tsFams) return [];
   const q = tsQ.trim().toLowerCase();
-  const has = (f: string) => !!tsFams && !!tsHas(f);
-  if (!tsFams) return '<p class="tsnone">Loading the fonts in this Figma…</p>';
-  if (tsFind) {
-    if (!q) return '';
+  const fits = (f: string) => (role === 'code' ? kindOf(f) === 'mono' : true);
+  const w = (f: string) => (tsStyles[f] ? plural(tsStyles[f], 'weight') : '');
+  if (q) {
     const all = tsFams.filter((f) => f.toLowerCase().includes(q));
-    all.sort((a, b) => Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q)) || a.localeCompare(b));
-    return all.length ? all.slice(0, 40).map((f) => tsCard(role, f)).join('') : `<p class="tsnone">No fonts match \u201c${esc(tsQ.trim())}\u201d.</p>`;
+    all.sort((a, b) => Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q)) || Number(!fits(a)) - Number(!fits(b)) || a.length - b.length || a.localeCompare(b));
+    return all.map((f) => ({ f, note: w(f) }));
   }
-  const pic = [...new Set(tsPic.map((f) => tsHas(f.family)).filter((f): f is string => !!f))].filter(fits);
   const ind = INDUSTRIES[ts.industry];
-  const sug = [...new Set((role === 'code' ? ['JetBrains Mono', 'IBM Plex Mono', 'Geist Mono', 'Fira Code', 'Roboto Mono', 'Source Code Pro'] : role === 'heading' ? ind.heading : ind.body).map((f) => tsHas(f)).filter((f): f is string => !!f))].filter((f) => !pic.some((p) => same(p, f)));
-  const rest = tsFams.filter((f) => fits(f) && !pic.some((p) => same(p, f)) && !sug.some((p) => same(p, f)));
-  const items: { f: string; g: string }[] = [
-    ...pic.map((f) => ({ f, g: 'From your picture' })),
-    ...sug.map((f) => ({ f, g: ts.industry === 'other' ? 'Suggested' : `Suggested for ${ind.label.toLowerCase()}` })),
-    ...rest.map((f) => ({ f, g: 'In this Figma' })),
-  ];
-  const shown = items.slice(0, tsMore ? 60 : TS_FIRST);
-  let last = '';
-  const none = role === 'code' && ts.code ? `<button class="tscard" data-tsfill="code:"><span class="plus" aria-hidden="true">${icon(Cancel01Icon, 16)}</span><span class="t"><span class="fn none">No mono font</span><small>Code and data use your body font</small></span></button>` : '';
-  return none + shown.map(({ f, g }) => { const head = g !== last ? `<span class="tsgrp">${esc(g)}</span>` : ''; last = g; return head + tsCard(role, f); }).join('') + (items.length ? '' : '<p class="tsnone">No mono fonts in this Figma yet.</p>');
+  const pic = [...new Set(tsPic.map((f) => tsHas(f.family)).filter((f): f is string => !!f))].filter(fits).map((f) => ({ f, note: 'In your picture' }));
+  const want = role === 'code' ? ['JetBrains Mono', 'IBM Plex Mono', 'Geist Mono', 'Fira Code', 'Roboto Mono', 'Source Code Pro'] : ts.industry === 'other' ? (role === 'heading' ? ['Inter', 'Fraunces', 'DM Sans', 'Playfair Display'] : ['Inter', 'DM Sans', 'Source Sans 3', 'Source Serif 4']) : role === 'heading' ? ind.heading : ind.body;
+  const why = ts.industry === 'other' || role === 'code' ? 'Popular pick' : `Suits ${ind.label.split(' ')[0].toLowerCase()}`;
+  const sug = [...new Set(want.map((f) => tsHas(f)).filter((f): f is string => !!f))].filter((f) => !pic.some((p) => same(p.f, f))).map((f) => ({ f, note: why }));
+  return [...pic, ...sug].filter((o) => !same(o.f, ts[role])).slice(0, 5);
 }
-function tsActs(role: FontRole) {
-  if (tsFind || !tsFams) return '';
-  const total = tsFams.filter((f) => role !== 'code' || kindOf(f) === 'mono').length;
-  return `<div class="tsacts">${!tsMore && total > TS_FIRST ? `<button class="btn sec wide" id="tsmore">${icon(ArrowDown01Icon, 16)}Show more fonts</button>` : ''}<button class="btn sec wide" id="tsfind">${icon(Search01Icon, 16)}Find another font</button></div>`;
+function tsPickList(role: FontRole) {
+  if (!tsFams) return '<p class="tsnone">Loading the fonts in this Figma…</p>';
+  const q = tsQ.trim();
+  const opts = tsOptions(role);
+  const shown = opts.slice(0, 6);
+  if (q && !opts.length) return `<p class="tsnone">No fonts match \u201c${esc(q)}\u201d in this Figma.</p>`;
+  const none = role === 'code' && ts.code && !q ? `<button class="tsit" data-tsfill="code:"><span class="fn ui">No mono font</span><small>Use the body font</small></button>` : '';
+  if (!shown.length && !none) return '';
+  return `${q ? '' : '<span class="tsgrp">Try</span>'}${shown.map((o, k) => tsItem(role, o.f, o.note, k)).join('')}${none}${q && opts.length > shown.length ? `<p class="tsmore">${shown.length} of ${opts.length} matches. Keep typing to narrow them.</p>` : ''}`;
 }
 const sizeRange = (sizes: number[]) => { const lo = Math.min(...sizes), hi = Math.max(...sizes); return lo === hi ? `${num(lo)}px` : `${num(lo)} to ${num(hi)}px`; };
 
 function tsHtml() {
-  const slot = (role: FontRole, label: string, hint: string) => {
+  const slot = (role: FontRole, label: string) => {
     const v = ts[role];
     const open = tsOpen === role;
-    const btn = v
-      ? `<button class="tsslot set" data-tsslot="${role}" data-value="${esc(v)}" aria-expanded="${open}" aria-label="${label}: ${esc(v)}. Change"><span class="aa" style="font-family:'${esc(v)}',sans-serif">Aa</span><span class="t"><small>${label}</small><b class="fname" style="font-family:'${esc(v)}',sans-serif">${esc(v)}</b></span><span class="chg">Change</span></button>`
-      : `<button class="tsslot" data-tsslot="${role}" data-value="" aria-expanded="${open}"><span class="aa">${icon(PlusSignIcon, 18)}</span><span class="t"><b>${label}</b><small>${hint}</small></span></button>`;
-    return `<div class="tsslotw${open ? ' open' : ''}">${btn}${open ? `<div class="tspanel">${tsFind ? `<label class="field tsq">${icon(Search01Icon)}<input id="ts-q" value="${esc(tsQ)}" placeholder="Type a font name" aria-label="Find a font for the ${label.toLowerCase()}" autocomplete="off" spellcheck="false"></label>` : ''}<div id="tspicklist">${tsPickList(role)}</div>${tsActs(role)}</div>` : ''}</div>`;
+    const search = icon(Search01Icon, 16);
+    const field = open
+      ? `<label class="tsfield on">${search}<input id="ts-q" value="${esc(tsQ)}" placeholder="Type a font name" aria-label="Font for ${label}" role="combobox" aria-expanded="true" aria-controls="tspicklist" autocomplete="off" spellcheck="false">${tsQ ? `<button class="tsclr" id="tsclr" aria-label="Clear">${icon(Cancel01Icon, 14)}</button>` : ''}</label><div class="tspop" id="tspicklist" role="listbox">${tsPickList(role)}</div>`
+      : v
+        ? `<button class="tsfield set" data-tsslot="${role}" data-value="${esc(v)}" aria-label="${label}: ${esc(v)}. Change"><span class="fn" style="font-family:'${esc(v)}',sans-serif">${esc(v)}</span><span class="chg">Change</span></button>`
+        : `<button class="tsfield" data-tsslot="${role}" data-value="">${search}<span class="ph">Type a font name</span></button>`;
+    return `<div class="tsslotw${open ? ' open' : ''}" data-role="${role}"><span class="tslab">${label}</span>${field}</div>`;
   };
   const ready = !!ts.heading && !!ts.body && !!tsHas(ts.heading) && !!tsHas(ts.body) && (!ts.code || !!tsHas(ts.code));
   const i = tsInput();
@@ -1014,8 +1008,8 @@ function tsHtml() {
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
   return {
     body: `${subTop(tsPic.length ? 'pic' : 'home', '<b>Make a type system</b>')}
-    <section class="card"><div class="ht"><h3>Your fonts</h3><p>Tap a slot to add a font from this Figma.</p></div>
-      <div class="tsslots">${slot('heading', 'Heading font', 'Tap to choose')}${slot('body', 'Body font', 'Tap to choose')}${slot('code', 'Mono font \u00b7 optional', 'For code and data')}</div></section>
+    <section class="card"><div class="ht"><h3>Your fonts</h3><p>Type a font name, or pick a suggestion.</p></div>
+      <div class="tsslots">${slot('heading', 'Heading')}${slot('body', 'Body')}${slot('code', 'Mono \u00b7 optional')}</div></section>
     <section class="card"><div class="ht"><h3>Made for</h3><p>${esc(plat.note)}.</p></div>
       <div class="seg four" role="group" aria-label="Made for">${PLATFORMS.map((x) => `<button data-tsplat="${x.id}" aria-pressed="${ts.platform === x.id}">${platLabel(x.id)}</button>`).join('')}</div></section>
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
@@ -1097,23 +1091,24 @@ document.addEventListener('click', (e) => {
   if (q('#picread')) return void startPicture();
   if (q('#picstyles') && picRes) return startTs(picRes.fonts.map((f, i) => ({ family: picFamily(i), size: f.size, lines: f.lines.length })));
   if (q('#tsstart')) return startTs([]);
-  if ((el = q('[data-tsslot]'))) {
-    const role = el.dataset.tsslot as FontRole;
-    tsOpen = tsOpen === role ? null : role;
+  if (tsOpen && !q('.tsslotw.open')) {
+    tsOpen = null;
     tsQ = '';
-    tsFind = tsMore = false;
-    render();
-    return;
+    if (!q('[data-tsslot]')) render();
   }
-  if (q('#tsfind')) {
-    tsFind = true;
+  if ((el = q('[data-tsslot]'))) {
+    tsOpen = el.dataset.tsslot as FontRole;
+    tsQ = '';
+    tsHi = 0;
     render();
     $<HTMLInputElement>('ts-q')?.focus();
     return;
   }
-  if (q('#tsmore')) {
-    tsMore = true;
+  if (q('#tsclr')) {
+    tsQ = '';
+    tsHi = 0;
     render();
+    $<HTMLInputElement>('ts-q')?.focus();
     return;
   }
   if ((el = q('[data-tsfill]'))) {
@@ -1122,7 +1117,6 @@ document.addEventListener('click', (e) => {
     ts[role] = fam;
     tsOpen = null;
     tsQ = '';
-    tsFind = tsMore = false;
     render();
     return;
   }
@@ -1257,6 +1251,25 @@ document.addEventListener('keydown', (e) => {
     focusDd(k);
     return;
   }
+  if (t.id === 'ts-q' && tsOpen) {
+    const items = Array.from(document.querySelectorAll<HTMLElement>('#tspicklist .tsit'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      tsHi = (tsHi + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items.forEach((x, k) => { x.classList.toggle('hi', k === tsHi); x.setAttribute('aria-selected', String(k === tsHi)); });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      items[tsHi]?.click();
+    } else if (e.key === 'Escape') {
+      const role = tsOpen;
+      tsOpen = null;
+      tsQ = '';
+      render();
+      document.querySelector<HTMLElement>(`[data-tsslot="${role}"]`)?.focus();
+    }
+    return;
+  }
   if (t.matches('.menu li') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
     const items = Array.from(t.parentElement!.querySelectorAll<HTMLElement>('li'));
@@ -1275,8 +1288,12 @@ document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'ts-q' && tsOpen) {
     tsQ = t.value;
+    tsHi = 0;
     const l = $('tspicklist');
     if (l) l.innerHTML = tsPickList(tsOpen);
+    const lab = t.parentElement!;
+    const has = !!lab.querySelector('#tsclr');
+    if (!!tsQ !== has) { if (tsQ) lab.insertAdjacentHTML('beforeend', `<button class="tsclr" id="tsclr" aria-label="Clear">${icon(Cancel01Icon, 14)}</button>`); else lab.querySelector('#tsclr')?.remove(); }
     return;
   }
   if (t.id === 'manual') {

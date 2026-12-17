@@ -408,38 +408,35 @@ body.has-foot #toast { bottom: 76px; }
 .tslist .v { min-width: 0; text-align: right; color: var(--ddesc); font-family: var(--mono); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tslist .v em { font-style: normal; color: var(--faint); }
 
-/* Type system: font slots like the extension's Pick your fonts. Add a font, then Change it. */
-.tsslots { display: flex; flex-direction: column; gap: 8px; }
-.tsslotw { display: flex; flex-direction: column; gap: 8px; }
-.tsslot { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--dchip); color: var(--ink); cursor: pointer; transition: background-color 150ms; }
-@media (hover: hover) and (pointer: fine) { .tsslot:hover { background: var(--hover); } }
-.tsslot:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.tsslot[aria-expanded="true"] { background: var(--dchip); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.tsslot .aa { width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--hover); display: grid; place-items: center; color: var(--ink); font-size: 18px; line-height: 1; overflow: hidden; }
-.tsslot .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tsslot .t b { font-size: 13px; line-height: 18px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tsslot .t small { font-size: 12px; line-height: 18px; color: var(--ddesc); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tsslot.set .t b.fname { font-size: 17px; line-height: 22px; font-weight: 400; }
-.tsslot .chg { flex: none; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--hover); font-size: 13px; line-height: 18px; font-weight: 500; color: var(--ink); }
-.tspanel { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
-.tspanel .tsq:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink); }
-.tspanel .tsq input { font-weight: 500; }
-#tspicklist { display: flex; flex-direction: column; gap: 8px; }
-#tspicklist:empty { display: none; }
-.tsgrp { display: block; padding: 8px 4px 0; font-size: 12px; line-height: 18px; color: var(--ddesc); }
-.tsgrp:first-child { padding-top: 0; }
-.tscard { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 12px; background: var(--dbox); color: var(--ink); cursor: pointer; min-width: 0; transition: background-color 150ms; }
-@media (hover: hover) and (pointer: fine) { .tscard:hover { background: var(--dchip); } }
-.tscard:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.tscard[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
-.tscard .plus { width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--dchip); display: grid; place-items: center; color: var(--ink); }
-.tscard[aria-pressed="true"] .plus { background: var(--on-bg); color: var(--on-ink); }
-.tscard .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.tscard .fn { font-size: 18px; line-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tscard .fn.none { font-size: 13px; line-height: 18px; font-weight: 500; }
-.tscard small { font-size: 12px; line-height: 18px; color: var(--ddesc); }
-.tsacts { display: flex; flex-direction: column; gap: 8px; }
-.tsnone { margin: 0; padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--ink); }
+/* Type system: each font is a search box. Focus it for a few suggestions, type for the closest fonts. */
+.tsslots { display: flex; flex-direction: column; gap: 12px; }
+.tsslotw { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.tslab { font-size: 12px; line-height: 16px; color: var(--ddesc); }
+.tsfield { all: unset; box-sizing: border-box; width: 100%; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--dchip); color: var(--ink); cursor: text; font-size: 13px; line-height: 18px; }
+button.tsfield.set { cursor: pointer; }
+.tsfield svg { flex: none; color: var(--ddesc); }
+.tsfield .ph { color: var(--faint); }
+.tsfield .fn { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tsfield .chg { flex: none; font-size: 12.5px; font-weight: 500; color: var(--ddesc); }
+@media (hover: hover) and (pointer: fine) { button.tsfield:hover { background: var(--hover); } button.tsfield.set:hover .chg { color: var(--ink); } }
+.tsfield:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tsfield.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.tsfield input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-weight: 500; }
+.tsfield input:focus, .tsfield input:focus-visible { outline: none; box-shadow: none; }
+.tsfield input::placeholder { color: var(--faint); font-weight: 400; }
+.tsclr { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--ddesc); }
+@media (hover: hover) and (pointer: fine) { .tsclr:hover { background: var(--hover); color: var(--ink); } }
+.tspop { display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line); }
+.tspop:empty { display: none; }
+.tsgrp { padding: 4px 10px; font-size: 11.5px; line-height: 16px; color: var(--ddesc); }
+.tsit { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+.tsit.hi { background: var(--dchip); }
+@media (hover: hover) and (pointer: fine) { .tsit:hover { background: var(--dchip); } }
+.tsit .fn { min-width: 0; font-size: 15px; line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tsit .fn.ui { font-size: 13px; font-weight: 500; }
+.tsit small { flex: none; font-size: 11.5px; line-height: 16px; color: var(--faint); }
+.tsmore { margin: 0; padding: 6px 10px 4px; font-size: 12px; line-height: 16px; color: var(--ddesc); }
+.tsnone { margin: 0; padding: 8px 10px; font-size: 13px; line-height: 18px; color: var(--ink); }
 .tsagain { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 4px; font-size: 12.5px; line-height: 18px; color: var(--ddesc); }
 .tsagain svg { flex: none; margin-top: 2px; }
 /* What you get: 4px tighter around See every size */
