@@ -152,9 +152,9 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 .field input::placeholder, textarea.field::placeholder { color: var(--ddesc); }
 
 /* A card you click to go somewhere (Page: Fonts did not load) */
-.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 150ms; }
+.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; }
 /* Hover: a hairline just darker than the grey page, and the plain arrow turns from light grey to ink. */
-@media (hover: hover) and (pointer: fine) { .rowlink:hover { box-shadow: inset 0 0 0 1px var(--hover); } .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
+@media (hover: hover) and (pointer: fine) { .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
 .rowlink > .t, .opt .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rowlink b, .opt b { font-size: 13px; line-height: 18px; font-weight: 500; }
 .rowlink .t span, .opt .t span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
@@ -400,7 +400,8 @@ body.has-foot #toast { bottom: 76px; }
 .tsg .f { text-align: right; align-items: flex-end; flex: none; max-width: 50%; }
 .tsg b { font-size: 13px; line-height: 18px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
 .tsg span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
-.tsg .f span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.tsg b span { font-size: 14px; line-height: 18px; color: var(--ink); }
+.tsg .f > span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .tslist { display: flex; flex-direction: column; }
 .tslist > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; }
 .tslist > div:first-child { border-top: 0; }
@@ -433,6 +434,13 @@ button.tsfield.set { cursor: pointer; }
 .tsit small { margin-left: auto; }
 .tsload { display: block; height: 36px; }
 .tspop:empty { display: none; }
+.tschips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tsslotw.typing .tschips { display: none; }
+.tschip { all: unset; box-sizing: border-box; height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; background: var(--dchip); color: var(--ink); cursor: pointer; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.tschip.ui { font-size: 12.5px; font-weight: 500; color: var(--ddesc); }
+@media (hover: hover) and (pointer: fine) { .tschip:hover { background: var(--hover); } }
+.tschip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tsswap span { font-size: 13px; font-weight: 400; }
 .tsgrp { padding: 4px 10px; font-size: 11.5px; line-height: 16px; color: var(--ddesc); }
 .tsit { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
 .tsit.hi { background: var(--dchip); }
