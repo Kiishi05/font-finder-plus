@@ -1,6 +1,7 @@
 // Share cards and specimen boards, drawn on a canvas so the preview is
 // exactly the PNG that is downloaded.
 import { CLASS_LABEL, googleFamily, licenseBadge, LICENSE_LABEL } from '../../shared/catalog';
+import { drawLogo } from '../../shared/logo';
 import type { FontRecord } from '../../shared/types';
 import { aliasFor, loadPreviewFamily, previewFaces } from './fonts';
 import { linkGoogleFamily } from './google';
@@ -53,7 +54,7 @@ export function cardFontFor(rec: FontRecord, css: string, weight = '400', style 
   const name = rec.displayName ?? rec.family;
   const free = licenseBadge(rec.licenseType).tone === 'free';
   const onGoogle = !!rec.catalogFamily || rec.source === 'google';
-  const label = [CLASS_LABEL[rec.classification], onGoogle ? 'Free on Google Fonts' : free ? 'Free' : rec.licenseType === 'commercial' ? 'Paid' : null].filter(Boolean).join(' · ').toUpperCase();
+  const label = [CLASS_LABEL[rec.classification], onGoogle ? 'Free on Google Fonts' : free ? 'Free' : rec.licenseType === 'commercial' ? 'Commercial' : null].filter(Boolean).join(' · ').toUpperCase();
   const by = rec.designers?.length ? `Designed by ${rec.designers.slice(0, 2).join(', ')}` : rec.foundry ? `By ${rec.foundry}` : null;
   const lic = rec.licenseType !== 'unknown' ? LICENSE_LABEL[rec.licenseType] : null;
   return { name, css, weight, style, label, details: [by, lic].filter(Boolean).join(' · ') };
@@ -216,10 +217,8 @@ function drawMark(c: CanvasRenderingContext2D, t: (typeof THEMES)[Theme], right:
   const w = c.measureText(label).width;
   c.fillStyle = t.ink;
   c.fillText(label, right - w, baseline);
-  c.fillStyle = '#19C05A';
-  c.beginPath();
-  c.arc(right - w - size * 0.7, baseline - size * 0.35, size * 0.28, 0, Math.PI * 2);
-  c.fill();
+  const ls = size * 1.2;
+  drawLogo(c, right - w - size * 0.4 - ls, baseline - size * 0.35 - ls / 2, ls);
 }
 
 export interface BoardOptions {
@@ -300,10 +299,8 @@ export async function drawBoard(canvas: HTMLCanvasElement, o: BoardOptions): Pro
     const x = W - padX - w;
     c.fillStyle = t.mark;
     c.fillText(label, x, fy + 16 * k);
-    c.fillStyle = '#4CC884';
-    c.beginPath();
-    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
-    c.fill();
+    const ls = cap * 1.4;
+    drawLogo(c, x - 6 * k - ls, fy + 16 * k + cap / 2 - ls / 2, ls);
   }
 }
 
@@ -404,10 +401,8 @@ export async function drawSiteCard(canvas: HTMLCanvasElement, o: { size: CardSiz
     const x = W - padX - w;
     c.fillStyle = t.mark;
     c.fillText(label, x, fy + 16 * k);
-    c.fillStyle = '#4CC884';
-    c.beginPath();
-    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
-    c.fill();
+    const ls = cap * 1.4;
+    drawLogo(c, x - 6 * k - ls, fy + 16 * k + cap / 2 - ls / 2, ls);
   }
 }
 
@@ -482,9 +477,7 @@ export async function drawFontCard(canvas: HTMLCanvasElement, o: { size: CardSiz
     const x = W - padX - w;
     c.fillStyle = t.mark;
     c.fillText(label, x, fy + 16 * k);
-    c.fillStyle = '#4CC884';
-    c.beginPath();
-    c.arc(x - 4 * k - 3 * k, fy + 16 * k + cap / 2, 3 * k, 0, Math.PI * 2);
-    c.fill();
+    const ls = cap * 1.4;
+    drawLogo(c, x - 6 * k - ls, fy + 16 * k + cap / 2 - ls / 2, ls);
   }
 }

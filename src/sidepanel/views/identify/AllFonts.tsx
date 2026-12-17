@@ -39,7 +39,7 @@ const freeNames = () => (free ??= [...allGoogleFamilies(), ...allFreeFonts().fil
 export const VERDICT_LABEL: Record<Verdict, string> = {
   exact: 'Likely this font',
   close: 'Closest free fonts',
-  unlikely: 'Probably a paid or custom font',
+  unlikely: 'Probably a commercial or custom font',
 };
 
 /** The best match of one block, for the Recent list. */
@@ -271,7 +271,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const foot = (
     <>
       {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
-      Matched on this computer with free fonts{samePage ? ' and this page\'s fonts' : ''}. A paid font shows its closest free look-alike unless its name is in the picture.
+      Matched on this computer with free fonts{samePage ? ' and this page\'s fonts' : ''}. A commercial font shows its closest free look-alike unless its name is in the picture.
     </>
   );
   const cards = (
@@ -451,14 +451,14 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
     if (confirmed) status = result.corrected ? <>Read as “{result.corrected.read}”; the letters match {named!.name}.</> : <>Name and letters match. The picture names this font and its letters agree.</>;
     else if (aboutName) {
       status = k?.licence === 'commercial'
-        ? <>Paid, from {k.by}. Closest free: {m.family} {m.score}%.</>
+        ? <>Commercial, from {k.by}. Closest free: {m.family} {m.score}%.</>
         : k
           ? <>From {k.by}, so its letters cannot be compared here. Closest free: {m.family} {m.score}%.</>
           : <>{named!.name} is not in the font lists we check, so its letters cannot be compared. Closest free: {m.family} {m.score}%.</>;
     } else if (differs) status = <>The image names {named!.name}, but these letters look different. <span className="nlinks"><button className="linkbtn" onClick={() => onOpen(named!.name)}>Details for {named!.name}</button><WhereToGet name={named!.name} /></span></>;
     else if (pageFont) status = <>A font this page uses. Its letters match the picture.</>;
     else if (verdict === 'exact') status = <>Exact match. Likely this font: its letters line up very closely.</>;
-    else if (verdict === 'unlikely') status = <>No free font is a close match, so it is probably paid or made for this design. This is the nearest free one.</>;
+    else if (verdict === 'unlikely') status = <>No free font is a close match, so it is probably commercial or made for this design. This is the nearest free one.</>;
     else status = <>{named ? 'Closest free font by its letters.' : 'Closest free font. No name in the picture, so it is matched by its letters.'}</>;
   }
   // The match drawn in its font (a free Google font, once loaded).

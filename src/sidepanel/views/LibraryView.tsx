@@ -33,7 +33,7 @@ function readView(): 'list' | 'grid' {
 const CLASSES: Classification[] = ['serif', 'sans', 'mono', 'display', 'script', 'unknown'];
 const LICENSES: { value: Exclude<LicenseFilter, 'all'>; label: string }[] = [
   { value: 'free', label: 'Free' },
-  { value: 'commercial', label: 'Paid' },
+  { value: 'commercial', label: 'Commercial' },
   { value: 'system', label: 'System font' },
   { value: 'unknown', label: 'Unknown' },
 ];

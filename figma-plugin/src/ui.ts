@@ -112,7 +112,7 @@ let copiedSite = '';
 
 const LIC: Record<string, [string, string]> = {
   OFL: ['free', 'Free'], APACHE: ['free', 'Free'], UFL: ['free', 'Free'], 'free-other': ['free', 'Free'],
-  commercial: ['paid', 'Paid'], system: ['system', 'System'], unknown: ['unknown', 'Unknown'],
+  commercial: ['paid', 'Commercial'], system: ['system', 'System'], unknown: ['unknown', 'Unknown'],
 };
 const licBadge = (type: string | null | undefined) => {
   if (!type) return '';
@@ -198,7 +198,7 @@ function homeHtml() {
     <section class="card"><div class="ht"><h3>Bring a website's type in</h3><p>Text styles, variables and a style guide from any site you check in Chrome.</p></div>${dropZone()}</section>
     <section class="card"><div class="ht"><h3>See your type on the web</h3><p>Try this file's text styles on any website. Nothing changes for anyone else.</p></div><button class="btn full" data-go="web-styles">${icon(Globe02Icon, 16)}Choose text styles</button></section>
     <button class="rowlink" data-go="pic-select"><span class="t"><b>Fonts in a picture</b><span>Find the fonts in an image layer</span></span>${icon(ArrowRight01Icon)}</button>
-    <button class="rowlink" id="licstart"><span class="t"><b>Check font licences</b><span>See which fonts in this file are paid</span></span>${icon(ArrowRight01Icon)}</button>
+    <button class="rowlink" id="licstart"><span class="t"><b>Check font licences</b><span>See which fonts in this file are commercial</span></span>${icon(ArrowRight01Icon)}</button>
     <button class="rowlink" data-go="fix-select"><span class="t"><b>Fix a captured page</b><span>Swap fonts Figma is missing in a frame</span></span>${icon(ArrowRight01Icon)}</button>
     ${standInCard()}
     ${privacy}`,
@@ -529,7 +529,7 @@ function picHtml() {
       return `<section class="card fg"><div class="fg-t"><b title="${esc(fam)}">${esc(fam)}</b>${licBadge(isFree(fam) ? 'OFL' : 'unknown')}<span class="grow"></span><span class="score">${m.score}% match</span></div>
       <p class="meta">${roles[i]} · ${m.bold ? 'Bold' : 'Regular'} · about ${f.size}px in the picture</p>
       <img class="crop" alt="${esc(f.lines[0]?.text ?? '')}" src="${f.crop}">
-      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a paid or custom font. These are the closest free fonts.</p>' : ''}
+      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : ''}
       ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
     }).join('')}`,
     foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make ${plural(r.fonts.length, 'text style')}</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
@@ -603,17 +603,17 @@ function licHtml() {
   const paid = licOf('paid'), unsure = licOf('unknown');
   const fine2 = [...licOf('free'), ...licOf('system')].sort((a, b) => b.layers - a.layers);
   const shown = licAll ? fine2 : fine2.slice(0, 4);
-  const head = paid.length ? `${plural(paid.length, 'font')} ${paid.length === 1 ? 'needs' : 'need'} a licence` : unsure.length ? 'No paid fonts found' : 'Every font is free to use';
+  const head = paid.length ? `${plural(paid.length, 'font')} ${paid.length === 1 ? 'needs' : 'need'} a licence` : unsure.length ? 'No commercial fonts found' : 'Every font is free to use';
   const card = (f: LicFont, body: string) => `<section class="card fg"><div class="fg-t"><b title="${esc(f.family)}">${esc(f.family)}</b>${licBadge(f.kind === 'paid' ? 'commercial' : 'unknown')}<span class="grow"></span><span class="state">${plural(f.layers, 'layer')}</span></div>${body}</section>`;
   return {
     body: `${top}
     <section class="card"><div class="stline"><div class="t"><small>Whole file · ${plural(lic.fonts.length, 'font')}</small><b>${head}</b></div></div>
-      <div class="tiles four"><div><b>${paid.length}</b><span>Paid</span></div><div><b>${licOf('free').length}</b><span>Free</span></div><div><b>${licOf('system').length}</b><span>System</span></div><div><b>${unsure.length}</b><span>Unknown</span></div></div></section>
-    ${paid.length ? `<div class="label"><h2>Paid</h2><span class="count">${plural(paid.length, 'font')}</span></div>${paid.map((f) => card(f, `<p class="meta">${usedLine(f)}</p>${swapField(f)}`)).join('')}` : ''}
+      <div class="tiles four"><div><b>${paid.length}</b><span>Commercial</span></div><div><b>${licOf('free').length}</b><span>Free</span></div><div><b>${licOf('system').length}</b><span>System</span></div><div><b>${unsure.length}</b><span>Unknown</span></div></div></section>
+    ${paid.length ? `<div class="label"><h2>Commercial</h2><span class="count">${plural(paid.length, 'font')}</span></div>${paid.map((f) => card(f, `<p class="meta">${usedLine(f)}</p>${swapField(f)}`)).join('')}` : ''}
     ${unsure.length ? `<div class="label"><h2>Not sure</h2><span class="count">${plural(unsure.length, 'font')}</span></div>${unsure.map((f) => card(f, `<p class="meta">${esc(f.note)}</p><button class="btn full" data-licshow="${esc(f.family)}">Show its layers</button>`)).join('')}` : ''}
     ${fine2.length ? `<div class="label"><h2>Fine to use</h2><span class="count">${plural(fine2.length, 'font')}</span></div>
     <section class="card lrows">${shown.map((f) => `<div class="lrow"><span class="t"><b>${esc(f.family)}</b><span>${esc(f.note)} · ${plural(f.layers, 'layer')}</span></span>${licBadge(f.kind === 'free' ? 'OFL' : 'system')}</div>`).join('')}${fine2.length > 4 ? `<button class="lrow more" id="licall">${licAll ? 'Show less' : `Show ${fine2.length - 4} more`}${icon(ArrowDown01Icon, 16)}</button>` : ''}</section>` : ''}`,
-    foot: paid.length ? `<button class="btn pri wide" id="licswap"${licBusy || !paid.some((f) => f.alts.length) ? ' disabled' : ''}>${licBusy ? 'Swapping…' : `Swap ${plural(paid.filter((f) => f.alts.length).length, 'paid font')}`}</button>` : undefined,
+    foot: paid.length ? `<button class="btn pri wide" id="licswap"${licBusy || !paid.some((f) => f.alts.length) ? ' disabled' : ''}>${licBusy ? 'Swapping…' : `Swap ${plural(paid.filter((f) => f.alts.length).length, 'commercial font')}`}</button>` : undefined,
   };
 }
 
@@ -625,7 +625,7 @@ function licDoneHtml() {
   const said = pairs.map(([a, b]) => `${esc(a)} is now ${esc(b)}`);
   return {
     body: `${subTop('home', '<b>Check font licences</b>')}
-    <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${left.length ? `${plural(pairs.length, 'font')} swapped` : 'No paid fonts left'}</h3><p>${said.length ? `${list(said, 3)}, in ${plural(r.styles, 'text style')} and ${plural(r.layers, 'layer')}.` : 'Nothing changed.'}${r.failed.length ? ` ${esc(list(r.failed))} could not be swapped.` : ''}</p></div>
+    <section class="card donecard"><span class="bigic">${icon(Tick02Icon, 22)}</span><div class="ht"><h3>${left.length ? `${plural(pairs.length, 'font')} swapped` : 'No commercial fonts left'}</h3><p>${said.length ? `${list(said, 3)}, in ${plural(r.styles, 'text style')} and ${plural(r.layers, 'layer')}.` : 'Nothing changed.'}${r.failed.length ? ` ${esc(list(r.failed))} could not be swapped.` : ''}</p></div>
       <div class="tiles"><div><b>${pairs.length}</b><span>${pairs.length === 1 ? 'Font swapped' : 'Fonts swapped'}</span></div><div><b>${n0(r.styles)}</b><span>${r.styles === 1 ? 'Text style' : 'Text styles'}</span></div><div><b>${n0(r.layers)}</b><span>${r.layers === 1 ? 'Layer' : 'Layers'}</span></div></div></section>
     ${unsure.length ? `<section class="card"><div class="ht"><h3>${unsure.length === 1 ? `${esc(unsure[0].family)} is still not sure` : `${plural(unsure.length, 'font')} are still not sure`}</h3><p>Check where ${unsure.length === 1 ? 'it' : 'they'} came from before you share this file.</p></div>${unsure.map((f) => `<button class="btn full" data-licshow="${esc(f.family)}">Show ${unsure.length === 1 ? 'its' : `${esc(f.family)}'s`} ${plural(f.layers, 'layer')}</button>`).join('')}</section>` : ''}`,
     foot: `<button class="btn pri wide" data-go="home">Done</button><button class="btn sec wide" id="licundo">Undo the swap</button>`,
@@ -684,7 +684,7 @@ function webStylesHtml() {
       return `<section class="card fg" data-family="${esc(family)}"><div class="fg-t"><button class="ck fam" role="checkbox" aria-checked="${state}" aria-label="Use every ${esc(family)} style" data-usefam="${esc(family)}">${icon(state === 'mixed' ? MinusSignIcon : Tick02Icon, 14)}</button><b style="font-family:${esc(cssFamily(family))}">${esc(family)}</b><span class="fgn">${on} of ${items.length}</span>${items.some((s) => s.paid && !s.standInFor) ? licBadge('commercial') : ''}</div>
       ${stand ? `<p class="meta">Stands in for ${esc(stand.standInFor)}. Chrome gets ${esc(family)}.</p>` : ''}
       <div class="srows">${items.map((s) => `<div class="srow${use.get(s.id) ? '' : ' off'}"><button class="ck" role="checkbox" aria-checked="${!!use.get(s.id)}" aria-label="Use ${esc(s.name)}" data-use="${esc(s.id)}">${icon(Tick02Icon, 14)}</button><span class="si"><b title="${esc(s.name)}">${esc(shortName(s.name))}</b><span>${s.weight} · ${num(s.size)}/${num(s.lineHeight)}</span></span>${roleBtn(s)}</div>`).join('')}</div>
-      ${paid ? `<div class="paidnote"><span class="dot"></span><span>Paid. Chrome shows ${esc(family)} only on a computer that has it installed.</span></div>` : ''}</section>`;
+      ${paid ? `<div class="paidnote"><span class="dot"></span><span>Commercial. Chrome shows ${esc(family)} only on a computer that has it installed.</span></div>` : ''}</section>`;
     }).join('')}`,
     foot: `<button class="btn pri wide" data-go="web-site" id="web-next"${chosen().length ? '' : ' disabled'}>Next: pick a website</button>`,
   };

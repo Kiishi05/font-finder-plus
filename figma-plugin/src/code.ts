@@ -6,6 +6,7 @@
 // file's own text styles for the extension to try on a website.
 import type { FigmaFont, FigmaPayload, FigmaStyle } from '../../src/shared/figma-payload';
 import { familyIndex, findFamily, isItalicStyle, pickStyle, slug, textCase, weightOfStyle, type AvailableFont } from './match';
+import { logoSvg } from '../../src/shared/logo';
 import { freeAltsFor, licenceOf, type LicKind } from './licence';
 import { guessRoles, letterSpacingEm, lineHeightPx, type FigmaLetterSpacing, type FigmaLineHeight, type WebStyle } from './web';
 
@@ -64,7 +65,7 @@ async function check(p: FigmaPayload) {
   return status;
 }
 
-let uiFonts: { regular: FontName; medium: FontName; semibold: FontName; bold: FontName } | null = null;
+let uiFonts: { regular: FontName; medium: FontName; semibold: FontName; bold: FontName; mono: FontName } | null = null;
 async function loadUiFonts() {
   if (uiFonts) return uiFonts;
   const ix = await getIndex();
@@ -73,8 +74,11 @@ async function loadUiFonts() {
   const fam = uiFam ? uiFam.family : 'Inter';
   const styles = uiFam?.styles ?? ['Regular', 'Medium', 'Semi Bold', 'Bold'];
   const f = (w: number): FontName => ({ family: fam, style: pickStyle(styles, w, false) ?? 'Regular' });
-  uiFonts = { regular: f(400), medium: f(500), semibold: f(600), bold: f(700) };
+  const monoFam = findFamily(ix, ['Geist Mono', 'Roboto Mono', 'JetBrains Mono', 'IBM Plex Mono', 'Source Code Pro']);
+  const mono: FontName = monoFam ? { family: monoFam.family, style: pickStyle(monoFam.styles, 400, false) ?? 'Regular' } : f(400);
+  uiFonts = { regular: f(400), medium: f(500), semibold: f(600), bold: f(700), mono };
   await Promise.all([load(uiFonts.regular), load(uiFonts.medium), load(uiFonts.semibold), load(uiFonts.bold)]);
+  if (!(await load(mono))) uiFonts.mono = uiFonts.regular;
   return uiFonts;
 }
 
@@ -157,6 +161,10 @@ const INFO_BG = hexRgb('#F7F7F8');
 const LINK = hexRgb('#2E46E8');
 const OK = hexRgb('#147A4A');
 const WARN = hexRgb('#996100');
+const INK = hexRgb('#171717');
+const MUTED = hexRgb('#737373');
+const FAINT = hexRgb('#A3A3A3');
+const CARD_BG = hexRgb('#FBFBFB');
 
 const keyOf = (s: FigmaStyle) => slug(s.token ?? s.name);
 const GROUPS = ['Headings', 'Body', 'Buttons & labels', 'Code'] as const;
@@ -290,187 +298,264 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     progress(`Made ${made} text styles.`);
   }
 
-  // Specimen page: a style guide laid out like a designer's (1000px wide, black header,
-  // one block per font with an "Aa" card, then every text style with its values and a sample).
+  // Specimen page: the card style guide. A header with counts, one card per font
+  // (Aa, name with its licence tag, roles, whether Figma has it, where to get it),
+  // one row per text style (name, a sample in the style, its values), then a footer.
   let page: PageNode | null = null;
   if (opts.specimen) {
-    progress('Drawing the specimen page…');
+    progress('Drawing the style guide…');
     page = figma.createPage();
     lastPageId = page.id;
     page.name = `Typography · ${site}`;
     await figma.setCurrentPageAsync(page);
+    const W = 1000;
+    const PAD = 48;
+    const INNER = W - PAD * 2;
     const root = column(`Style guide · ${site}`, 0, 0);
     root.fills = [{ type: 'SOLID', color: WHITE }];
     root.counterAxisSizingMode = 'FIXED';
-    root.resize(1000, root.height);
+    root.resize(W, root.height);
     page.appendChild(root);
     const fill = <T extends SceneNode & { layoutSizingHorizontal: string }>(n: T) => {
       n.layoutSizingHorizontal = 'FILL';
       return n;
     };
+    const hairline = (n: FrameNode, side: 'top' | 'bottom') => {
+      n.strokes = [{ type: 'SOLID', color: BLACK, opacity: 0.08 }];
+      n.strokeTopWeight = side === 'top' ? 1 : 0;
+      n.strokeBottomWeight = side === 'bottom' ? 1 : 0;
+      n.strokeLeftWeight = n.strokeRightWeight = 0;
+    };
+    const plain = (n: FrameNode) => {
+      n.fills = [];
+      return n;
+    };
 
-    // Header: black band, "Style Guide ~ Typography".
-    const head = row('Header', 10, 24, 24);
-    head.fills = [{ type: 'SOLID', color: BLACK }];
+    // Header: site and date, "Typography", and the counts (each lined up on the left).
+    const head = row('Header', 24, PAD, 0);
+    head.paddingTop = PAD;
+    head.paddingBottom = 40;
+    head.primaryAxisAlignItems = 'SPACE_BETWEEN';
+    head.counterAxisAlignItems = 'MAX';
+    hairline(head, 'bottom');
     root.appendChild(head);
     fill(head);
-    head.appendChild(text('Style Guide ~ Typography', ui.semibold, 16, { color: WHITE, lineHeight: 21, tracking: -3 }));
+    const title = plain(column('Title', 8, 0));
+    head.appendChild(title);
+    const when = new Date(p.scannedAt);
+    const date = isNaN(when.getTime()) ? '' : ` · Copied ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    title.appendChild(text(`${site}${date}`, ui.regular, 13, { color: MUTED, lineHeight: 18 }));
+    title.appendChild(text('Typography', ui.semibold, 40, { color: INK, lineHeight: 44, tracking: -3 }));
+    const counts = plain(row('Counts', 32, 0, 0));
+    counts.counterAxisAlignItems = 'MIN';
+    head.appendChild(counts);
+    const commercial = p.fonts.filter((f) => f.licence.type === 'commercial').length;
+    const count = (n: number, one: string, many: string) => {
+      const c = plain(column(one, 2, 0));
+      c.counterAxisAlignItems = 'MIN';
+      c.appendChild(text(String(n), ui.medium, 20, { color: INK, lineHeight: 24 }));
+      c.appendChild(text(n === 1 ? one : many, ui.regular, 13, { color: MUTED, lineHeight: 18 }));
+      counts.appendChild(c);
+    };
+    count(p.fonts.length, 'font', 'fonts');
+    count(p.styles.length, 'text style', 'text styles');
+    if (commercial) count(commercial, 'commercial font', 'commercial fonts');
 
-    // One block per font.
+    // Fonts: three cards a row.
+    const fontsSec = plain(column('Fonts', 16, 0));
+    fontsSec.paddingLeft = fontsSec.paddingRight = PAD;
+    fontsSec.paddingTop = fontsSec.paddingBottom = 40;
+    root.appendChild(fontsSec);
+    fill(fontsSec);
+    fontsSec.appendChild(text('Fonts', ui.regular, 13, { color: MUTED, lineHeight: 18 }));
+    const grid = plain(row('Font cards', 16, 0, 0));
+    grid.layoutWrap = 'WRAP';
+    grid.counterAxisSpacing = 16;
+    grid.counterAxisAlignItems = 'MIN';
+    grid.primaryAxisSizingMode = 'FIXED';
+    grid.resize(INNER, grid.height);
+    fontsSec.appendChild(grid);
+    const CARD_W = Math.floor((INNER - 32) / 3);
+    const TAG: Record<string, { label: string; bg: RGB; fg: RGB }> = {
+      free: { label: 'Free', bg: hexRgb('#EEF6EE'), fg: hexRgb('#2E7D32') },
+      commercial: { label: 'Commercial', bg: hexRgb('#FFF5E6'), fg: hexRgb('#A15F00') },
+      system: { label: 'System', bg: hexRgb('#F3F3F3'), fg: hexRgb('#525252') },
+      unknown: { label: 'Check licence', bg: hexRgb('#F3F3F3'), fg: hexRgb('#525252') },
+    };
+    const tagOf = (t: string) => (t === 'commercial' ? TAG.commercial : t === 'system' ? TAG.system : t === 'unknown' ? TAG.unknown : TAG.free);
     for (const f of p.fonts) {
       const u = used.get(f.key)!;
-      const block = row(`Font · ${f.name}`, 40, 40, 24);
-      block.primaryAxisAlignItems = 'SPACE_BETWEEN';
-      block.counterAxisAlignItems = 'MIN';
-      block.strokes = [{ type: 'SOLID', color: HAIRLINE }];
-      block.strokeWeight = 1;
-      root.appendChild(block);
-      fill(block);
-
-      const left = column('Font', 75, 0);
-      left.fills = [];
-      block.appendChild(left);
-      left.appendChild(text(`Font ~ ${f.name}`, ui.semibold, 18, { color: BLACK, lineHeight: 18, tracking: -2 }));
-      const lower = column('Alphabet and info', 16, 0);
-      lower.fills = [];
-      left.appendChild(lower);
+      const card = column(`Font · ${f.name}`, 14, 20);
+      card.cornerRadius = 20;
+      card.fills = [{ type: 'SOLID', color: CARD_BG }];
+      card.strokes = [{ type: 'SOLID', color: BLACK, opacity: 0.05 }];
+      card.strokeWeight = 1;
+      card.counterAxisSizingMode = 'FIXED';
+      card.resize(CARD_W, card.height);
+      card.clipsContent = false;
+      grid.appendChild(card);
       const regular: FontName = { family: u.family, style: pickStyle(u.styles, 400, false) ?? 'Regular' };
-      const sampleFont = (await load(regular)) ? regular : ui.regular;
-      lower.appendChild(text('ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 !@#$%^&*()', sampleFont, 18, { color: TEXT, lineHeight: 24, width: 640 }));
+      const regularOk = await load(regular);
+      const semi: FontName = { family: u.family, style: pickStyle(u.styles, 600, false) ?? regular.style };
+      const semiFont = (await load(semi)) ? semi : regularOk ? regular : ui.semibold;
+      const aa = text('Aa', semiFont, 64, { color: INK, lineHeight: 72 });
+      aa.name = 'Aa';
+      card.appendChild(aa);
 
-      // Light grey box: installed or not, licence, foundry, where to get it.
-      const info = column('Font info', 6, 16);
-      info.paddingTop = info.paddingBottom = 12;
-      info.cornerRadius = 12;
-      info.fills = [{ type: 'SOLID', color: INFO_BG }];
-      info.counterAxisSizingMode = 'FIXED';
-      info.resize(640, info.height);
-      lower.appendChild(info);
-      const line = (k: string, v: string, color: RGB = VALUE, link?: string) => {
-        const t = text(`${k}  ${v}`, ui.regular, 12, { color, lineHeight: 20, width: 608, link });
-        t.setRangeFills(0, k.length, [{ type: 'SOLID', color: LABEL }]);
+      // The name, with the licence tag at the far end of its line.
+      const nameRow = plain(row('Name', 8, 0, 0));
+      nameRow.primaryAxisAlignItems = 'SPACE_BETWEEN';
+      card.appendChild(nameRow);
+      fill(nameRow);
+      const tag = tagOf(f.licence.type);
+      const nameText = text(f.name, semiFont, 16, { color: INK, lineHeight: 22 });
+      nameRow.appendChild(nameText);
+      try {
+        nameText.layoutSizingHorizontal = 'FILL';
+        nameText.textTruncation = 'ENDING';
+        nameText.maxLines = 1;
+      } catch {
+        /* older Figma: the name just wraps */
+      }
+      const pill = row('Licence', 0, 8, 0);
+      pill.cornerRadius = 8;
+      pill.fills = [{ type: 'SOLID', color: tag.bg }];
+      pill.counterAxisSizingMode = 'FIXED';
+      pill.resize(pill.width, 24);
+      pill.appendChild(text(tag.label, ui.medium, 12, { color: tag.fg, lineHeight: 16 }));
+      nameRow.appendChild(pill);
+
+      const roles = f.roles.length ? f.roles.map((r, i) => (i ? r : r[0].toUpperCase() + r.slice(1))).join(', ') : 'Text';
+      const weights = f.weights.map(weightName).join(', ');
+      const info = plain(column('Details', 4, 0));
+      card.appendChild(info);
+      fill(info);
+      const small = (chars: string, color: RGB = MUTED, font: FontName = ui.regular) => {
+        const t = text(chars, font, 12, { color, lineHeight: 18, width: CARD_W - 40 });
         info.appendChild(t);
+        return t;
       };
-      const match = f.standIn && f.standIn.family === u.family ? ` (${f.standIn.score}% match, free)` : '';
-      line('Status', u.real ? 'Installed in Figma' : f.catalogFamily ? `Free on Google Fonts, not installed in this Figma yet. Shown with ${u.family}${match}.` : `Not installed in Figma. Shown with ${u.family}${match}.`, u.real ? OK : WARN);
-      line('Licence', `${f.licence.name}. ${f.licence.short} This is a summary, not legal advice.`);
-      line('Foundry', [f.foundry ?? 'unknown', f.designers.length ? `design by ${f.designers.join(', ')}` : null].filter(Boolean).join(', '));
-      line('Used for', `${f.roles.join(', ') || 'text'}, weights ${f.weights.join(', ')}`);
-      if (f.getIt) line('Get it', `${f.getIt.label} ↗`, LINK, f.getIt.url);
+      small(weights ? `${roles} · ${weights}` : roles);
+      const match = f.standIn && f.standIn.family === u.family ? ` · ${f.standIn.score}% match` : '';
+      if (u.real) small(`In Figma · ${f.licence.name}`, OK);
+      else small(`Not in Figma · Shown in ${u.family}${match}`, WARN);
+      // How the real font looks, when Figma shows a stand-in.
       if (!u.real && f.preview) {
         try {
           let node: SceneNode;
           if (f.preview.kind === 'svg') {
             const svg = figma.createNodeFromSvg(f.preview.svg);
-            svg.rescale(32 / Math.max(1, f.preview.height));
+            svg.rescale(24 / Math.max(1, f.preview.height));
             node = svg;
           } else {
             const img = figma.createImage(figma.base64Decode(f.preview.data.split(',')[1]));
             const rect = figma.createRectangle();
-            rect.resize(Math.max(1, (f.preview.width / Math.max(1, f.preview.height)) * 32), 32);
+            rect.resize(Math.min(CARD_W - 40, Math.max(1, (f.preview.width / Math.max(1, f.preview.height)) * 24)), 24);
             rect.fills = [{ type: 'IMAGE', imageHash: img.hash, scaleMode: 'FIT' }];
             node = rect;
           }
           node.name = `${f.name}, drawn in the real font`;
           info.appendChild(node);
         } catch {
-          /* the rest of the block still shows */
+          /* the rest of the card still shows */
         }
       }
-
-      // The "Aa" card: 217 by 166, radius 32, the letters large and cropped.
-      const card = figma.createFrame();
-      card.name = 'Aa';
-      card.resize(217, 166);
-      card.cornerRadius = 32;
-      card.clipsContent = true;
-      card.fills = [{ type: 'SOLID', color: CARD }];
-      block.appendChild(card);
-      const semi: FontName = { family: u.family, style: pickStyle(u.styles, 600, false) ?? regular.style };
-      const aa = text('Aa', (await load(semi)) ? semi : sampleFont, 150, { color: BLACK, lineHeight: 180, tracking: -4 });
-      card.appendChild(aa);
-      aa.x = -35;
-      aa.y = 23;
+      const by = f.foundry ?? (f.designers.length > 2 ? `${f.designers.slice(0, 2).join(', ')} and ${f.designers.length - 2} more` : f.designers.join(', '));
+      if (f.getIt) {
+        const label = `${by ? `${by} · ` : ''}${f.getIt.label} ↗`;
+        const t = small(label, MUTED);
+        t.setRangeFills(label.length - f.getIt.label.length - 2, label.length, [{ type: 'SOLID', color: INK }]);
+        t.setRangeHyperlink(label.length - f.getIt.label.length - 2, label.length, { type: 'URL', value: f.getIt.url });
+      } else if (by) small(by);
     }
 
-    // Every text style: values on the left, a sample on the right.
-    const all = column('All fonts', 64, 0);
-    all.paddingTop = all.paddingBottom = 32;
-    all.fills = [];
-    root.appendChild(all);
-    fill(all);
+    // Text styles: name and group, a sample in the style, then its values.
+    const stylesSec = plain(column('Text styles', 0, 0));
+    stylesSec.paddingLeft = stylesSec.paddingRight = PAD;
+    stylesSec.paddingBottom = 40;
+    root.appendChild(stylesSec);
+    fill(stylesSec);
+    const label0 = text('Text styles', ui.regular, 13, { color: MUTED, lineHeight: 18 });
+    stylesSec.appendChild(label0);
+    const gap = plain(row('Space', 0, 0, 0));
+    gap.resize(1, 8);
+    gap.counterAxisSizingMode = 'FIXED';
+    stylesSec.appendChild(gap);
+    const NAME_W = 120;
+    const VAL_W = 260;
+    const SAMPLE_W = INNER - NAME_W - VAL_W - 48;
     const ordered = GROUPS.flatMap((g) => p.styles.filter((s) => (s.group ?? 'Body') === g));
     for (const s of ordered) {
       const f = byKey.get(s.fontKey);
       if (!f) continue;
-      const u = used.get(f.key)!;
       const g = s.group ?? 'Body';
-      const label = s.label ?? s.name;
-      const r = row(label, 64, 40, 0);
-      r.primaryAxisAlignItems = 'SPACE_BETWEEN';
+      const label = (s.label ?? s.name).replace(/\s*\(.*\)$/, '');
+      const r = plain(row(label, 24, 0, 20));
       r.counterAxisAlignItems = 'MIN';
-      all.appendChild(r);
+      hairline(r, 'top');
+      r.clipsContent = false;
+      stylesSec.appendChild(r);
       fill(r);
 
-      const spec = column('Values', 16, 0);
-      spec.fills = [];
-      spec.counterAxisSizingMode = 'FIXED';
-      spec.resize(263, spec.height);
-      r.appendChild(spec);
-      spec.appendChild(text(label, ui.medium, 14, { color: BLACK, lineHeight: 16, tracking: -2, width: 263 }));
-      const grid = row('Values grid', 24, 0, 0);
-      grid.layoutWrap = 'WRAP';
-      grid.counterAxisSpacing = 16;
-      grid.primaryAxisSizingMode = 'FIXED';
-      grid.resize(263, grid.height);
-      grid.fills = [];
-      spec.appendChild(grid);
-      const pair = (k: string, v: string) => {
-        const cell = column(k, 0, 0);
-        cell.fills = [];
-        cell.counterAxisSizingMode = 'FIXED';
-        cell.resize(119, cell.height);
-        cell.appendChild(text(k, ui.regular, 12, { color: LABEL, lineHeight: 20 }));
-        cell.appendChild(text(v, ui.regular, 12, { color: VALUE, lineHeight: 20, width: 119 }));
-        grid.appendChild(cell);
-      };
-      pair('Font', u.real ? f.name : `${f.name} (shown in ${u.family})`);
-      pair('Letter Spacing', spacingPct(s));
-      pair('Size', `${Math.round(s.size * 10) / 10}px`);
-      pair('Paragraph Spacing', `${Math.round(s.paragraphSpacing ?? 0)}px`);
-      pair('Line Height', s.lineHeight ? `${Math.round(s.lineHeight * 10) / 10}px` : 'Auto');
-      pair('Weight', weightName(s.weight) + (s.style !== 'normal' ? ' Italic' : ''));
+      const nameCol = plain(column('Style', 2, 0));
+      nameCol.counterAxisSizingMode = 'FIXED';
+      nameCol.resize(NAME_W, nameCol.height);
+      r.appendChild(nameCol);
+      nameCol.appendChild(text(label, ui.medium, 13, { color: INK, lineHeight: 18, width: NAME_W }));
+      nameCol.appendChild(text(g, ui.regular, 12, { color: MUTED, lineHeight: 18, width: NAME_W }));
 
-      const right = row('Sample', 40, 0, 0);
-      right.layoutWrap = 'WRAP';
-      right.counterAxisSpacing = 48;
-      right.primaryAxisSizingMode = 'FIXED';
-      right.resize(604, right.height);
-      right.fills = [];
-      // Big headings draw past their line box (descenders, accents): never cut them off.
-      right.clipsContent = false;
-      r.clipsContent = false;
-      r.appendChild(right);
       const button = g === 'Buttons & labels';
-      const sample = column(label, button ? 16 : 4, 0);
-      sample.fills = [];
-      sample.clipsContent = false;
-      sample.counterAxisSizingMode = 'FIXED';
-      sample.resize(604, sample.height);
-      right.appendChild(sample);
-      const first =
-        g === 'Headings' ? label.replace(/\s*\(.*\)$/, '')
+      const sampleText =
+        g === 'Headings' ? (s.sample && s.sample.length <= 60 && /\p{L}{2,}/u.test(s.sample) ? s.sample.trim() : 'The quick brown fox')
           : g === 'Code' ? 'const total = price * 1.2;'
-            : button ? (/link/i.test(s.token ?? s.name) ? 'LINK' : 'BUTTON')
-              : sentenceOr(s.sample, 'The quick brown fox jumps over the lazy dog.').slice(0, 160);
+            : button ? (s.sample && s.sample.length <= 24 && /\p{L}{2,}/u.test(s.sample) ? s.sample.trim() : /link/i.test(s.token ?? s.name) ? 'Read more' : 'Get started')
+              : sentenceOr(s.sample, 'The quick brown fox jumps over the lazy dog.').slice(0, 140);
+      const sample = text(sampleText, ui.regular, 14, { color: INK, width: SAMPLE_W });
+      sample.name = 'Sample';
       const id = styleIds.get(keyOf(s));
-      for (const chars of [first, button ? weightName(s.weight).toUpperCase() : weightName(s.weight)]) {
-        const t = text(chars, ui.regular, 14, { color: BLACK, width: 604 });
-        if (id) await t.setTextStyleIdAsync(id);
-        t.name = chars;
-        sample.appendChild(t);
+      if (id) await sample.setTextStyleIdAsync(id);
+      try {
+        sample.textTruncation = 'ENDING';
+        sample.maxLines = 2;
+      } catch {
+        /* older Figma: the whole sample shows */
       }
+      r.appendChild(sample);
+
+      const lh = s.lineHeight ? `${Math.round(s.size)}/${Math.round(s.lineHeight)}` : `${Math.round(s.size)}/auto`;
+      const parts = [
+        `${f.name} ${Math.round(Number(s.weight)) || s.weight}${s.style !== 'normal' ? ' italic' : ''}`,
+        lh,
+        spacingPct(s).replace('-', '\u2212'),
+        CASE[s.transform] ?? null,
+      ].filter(Boolean) as string[];
+      const vals = parts.join(' · ');
+      const v = text(vals, ui.mono, 12, { color: MUTED, lineHeight: 18, width: VAL_W });
+      v.name = 'Values';
+      v.textAlignHorizontal = 'RIGHT';
+      const at0 = vals.indexOf(lh, parts[0].length);
+      v.setRangeFills(at0, at0 + lh.length, [{ type: 'SOLID', color: INK }]);
+      r.appendChild(v);
     }
+
+    // Footer: Fynder's logo and name, and the licence note.
+    const foot = row('Footer', 16, PAD, 24);
+    foot.primaryAxisAlignItems = 'SPACE_BETWEEN';
+    foot.fills = [];
+    hairline(foot, 'top');
+    root.appendChild(foot);
+    fill(foot);
+    const madeBy = plain(row('Made by Fynder', 8, 0, 0));
+    foot.appendChild(madeBy);
+    try {
+      const logo = figma.createNodeFromSvg(logoSvg(16));
+      logo.name = 'Fynder';
+      madeBy.appendChild(logo);
+    } catch {
+      /* the name still shows */
+    }
+    madeBy.appendChild(text(`Made by Fynder from ${site}`, ui.regular, 12, { color: FAINT, lineHeight: 16 }));
+    foot.appendChild(text('Licence notes are a summary, not legal advice', ui.regular, 12, { color: FAINT, lineHeight: 16 }));
     figma.viewport.scrollAndZoomIntoView([root]);
   }
   return { styles: made, variables: vars.size, modes: modes ? 3 : 0, modesNote, page: page?.name ?? null, missing: p.fonts.filter((f) => !used.get(f.key)!.real).map((f) => f.name) };

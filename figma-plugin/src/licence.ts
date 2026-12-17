@@ -76,5 +76,5 @@ export function licenceOf(family: string): LicInfo {
   if (known) return { kind: 'paid', note: `Sold by ${known.by}`, family };
   const free = freeFont(family);
   if (free) return { kind: 'free', note: 'Free to use', family };
-  return { kind: 'unknown', note: 'Not in any free or paid list we know. Check where your team got it before you share this file.', family };
+  return { kind: 'unknown', note: 'Not in any free or commercial list we know. Check where your team got it before you share this file.', family };
 }
