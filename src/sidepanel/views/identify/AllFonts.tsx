@@ -17,7 +17,7 @@ import { findFontNames, lookupName, namesFromContext, type NamedFont } from '../
 import { useGoogleFontReady } from '../../lib/google';
 import { cutGlyphs } from '../../lib/imageprep';
 import { ensureRecord, newImageCollection, pageFontFiles, recordForName, saveWithImage } from '../../lib/imagefonts';
-import { matchGlyphs, type ImageMatch } from '../../lib/matcher';
+import { loadLocalFamilies, localFamiliesCount, localFontsCanAsk, matchGlyphs, type ImageMatch } from '../../lib/matcher';
 import type { OcrLine } from '../../lib/ocr';
 import { averaged, blockSize, blocksFor, fontList, sameFontGroups, settleWeak } from '../../lib/fontgroups';
 export { blocksFor, fontList, sameFontGroups };
@@ -84,6 +84,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const [groups, setGroups] = useState<number[][] | null>(null);
   const [pick, setPick] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
+  // How many fonts installed on this computer are compared too (0 until Chrome allows it).
+  const [localN, setLocalN] = useState(localFamiliesCount());
   // The collection Save all made, once it has saved.
   const [savedTo, setSavedTo] = useState<{ id: number; name: string; n: number; fresh: string[] } | null>(null);
   const doneRef = useRef(onDone);
@@ -97,12 +99,14 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     setGroups(null);
     setSavedTo(null);
     (async () => {
+      // Fonts installed on this computer are compared too, once Chrome has been allowed to list them.
+      if (await loadLocalFamilies()) setLocalN(localFamiliesCount());
       const extra = pageScan ? await pageFontFiles(pageScan.fonts, tabId) : [];
       const out: BlockResult[] = [];
       const lists: ImageMatch[][] = [];
       for (let i = 0; i < blocks.length; i++) {
         const glyphs = cutGlyphs(image, blocks[i].lines, {});
-        const all = glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        const all = glyphs.length >= 2 ? await matchGlyphs(glyphs, glyphs.length < 4 ? 600 : 80, extra).catch(() => []) : [];
         const b = blocks[i];
         // One line of a few words: the whole word can be drawn in each candidate and compared with the picture.
         const single = b.lines.length === 1 && b.text.trim().length >= 3 && b.text.length <= 40;
@@ -179,8 +183,20 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         const r: BlockResult = { matches, letters: glyphs.length, verdict: imageVerdict(matches.map((m) => m.score), glyphs.length) };
         for (const i of g) out[i] = r;
       }
+      // Two cards that end up naming the same family (a bold header row and the list under it) are one font.
+      const merged: number[][] = [];
+      const byFam = new Map<string, number[]>();
+      for (const g of found) {
+        const fam = out[g[0]]?.matches[0]?.family;
+        if (!fam || !out[g[0]]!.matches[0].score || g.some((i) => fixedBlock[i])) { merged.push(g); continue; }
+        const prev = byFam.get(fam);
+        if (!prev) { const c = [...g]; byFam.set(fam, c); merged.push(c); continue; }
+        const keep = out[prev[0]]!.letters >= out[g[0]]!.letters ? out[prev[0]]! : out[g[0]]!;
+        prev.push(...g);
+        for (const i of prev) out[i] = keep;
+      }
       setResults([...out]);
-      setGroups(found);
+      setGroups(merged);
       const best = out
         .map((r, i) => ({ m: r.matches[0], b: blocks[i] }))
         .filter(({ m }) => m && m.score > 0)
@@ -192,7 +208,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     return () => {
       live = false;
     };
-  }, [blocks, image, pageScan, tabId, names]);
+  }, [blocks, image, pageScan, tabId, names, localN]);
 
   // A name written inside a block names that block's font ("Clash Display" set in Clash Display).
   const nameOf = (b: TextBlock) => names.find((n) => b.lines.some((l) => l.index === n.line)) ?? null;
@@ -276,7 +292,10 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const foot = (
     <>
       {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
-      Matched on this computer with free fonts{samePage ? ' and this page\'s fonts' : ''}. A commercial font shows its closest free look-alike unless its name is in the picture.
+      Matched on this computer with free fonts{localN ? `, the ${localN.toLocaleString('en')} fonts installed here` : ''}{samePage ? ' and this page\'s fonts' : ''}. A commercial font you do not have shows its closest free look-alike unless its name is in the picture.
+      {!localN && localFontsCanAsk() && !pending && (
+        <button className="linkbtn" onClick={async () => { if (await loadLocalFamilies(true)) setLocalN(localFamiliesCount()); }}>Also compare the fonts installed on this computer</button>
+      )}
     </>
   );
   const cards = (
@@ -467,7 +486,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
           : <>{named!.name} is not in the font lists we check, so its letters cannot be compared. Closest free: {m.family} {m.score}%.</>;
     } else if (differs) status = <>The image names {named!.name}, but these letters look different. <span className="nlinks"><button className="linkbtn" onClick={() => onOpen(named!.name)}>Details for {named!.name}</button><WhereToGet name={named!.name} /></span></>;
     else if (pageFont) status = <>A font this page uses. Its letters match the picture.</>;
-    else if (systemFont) status = verdict === 'exact' ? <>Exact match. {m.family} is built into {m.system!.where}, so you already have it there.</> : <>Closest match. {m.family} is built into {m.system!.where}.</>;
+    else if (systemFont) status = verdict === 'exact' ? <>Exact match. {m.family} is {m.system!.installed ? 'installed on this computer' : `built into ${m.system!.where}`}, so you already have it there.</> : <>Closest match. {m.family} is {m.system!.installed ? 'installed on this computer' : `built into ${m.system!.where}`}.</>;
     else if (verdict === 'exact') status = <>Exact match. Likely this font: its letters line up very closely.</>;
     else if (verdict === 'unlikely') status = <>No free font is a close match, so it is probably commercial or made for this design. This is the nearest free one.</>;
     else status = <>{named ? 'Closest free font by its letters.' : 'Closest free font. No name in the picture, so it is matched by its letters.'}</>;
@@ -478,7 +497,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   const head = result && m ? (
     <div className="nmrow">
       <b>{subject}</b>
-      {pageFont ? <span className="gtag">On this page</span> : systemFont ? <span className="gtag">Built into {m.system!.where}</span> : <Lic name={subjectFamily} />}
+      {pageFont ? <span className="gtag">On this page</span> : systemFont ? <span className="gtag">{m.system!.installed ? 'On this computer' : `Built into ${m.system!.where}`}</span> : <Lic name={subjectFamily} />}
       <span className="grow" />
       <Score m={m} letters={result.letters} />
     </div>

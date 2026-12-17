@@ -107,11 +107,49 @@ const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math
 /** Keep the better reading where two passes read the same place. */
 function merge(out: OcrLine[], more: OcrLine[]) {
   for (const l of more) {
-    const clash = out.findIndex((o) => overlap(o.bbox, l.bbox) > 0.4);
+    // The same text read twice overlaps at about the same height. A big heading whose box touches
+    // the small paragraph under it is different text, so it is kept.
+    const tall = (b: OcrBox) => b.y1 - b.y0;
+    const clash = out.findIndex((o) => overlap(o.bbox, l.bbox) > 0.4 && Math.max(tall(o.bbox), tall(l.bbox)) / Math.max(1, Math.min(tall(o.bbox), tall(l.bbox))) < 2);
     if (clash < 0) out.push(l);
     else if (wordLetters(l.text) > wordLetters(out[clash].text) * 1.3 && l.confidence >= out[clash].confidence - 10) out[clash] = l;
     else if (wordLetters(l.text) >= wordLetters(out[clash].text) && l.confidence > out[clash].confidence + 8) out[clash] = l;
   }
+}
+
+/**
+ * Boxes read from a smaller copy are loose: a big heading's box can run down over the paragraph
+ * under it. Shrink the box to the tallest band of ink inside it, so its letters are cut cleanly.
+ */
+function fitToInk(canvas: HTMLCanvasElement, l: OcrLine): OcrLine {
+  const x0 = Math.max(0, Math.floor(l.bbox.x0)), x1 = Math.min(canvas.width, Math.ceil(l.bbox.x1));
+  const y0 = Math.max(0, Math.floor(l.bbox.y0)), y1 = Math.min(canvas.height, Math.ceil(l.bbox.y1));
+  if (x1 - x0 < 4 || y1 - y0 < 8) return l;
+  const d = canvas.getContext('2d')!.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  const w = x1 - x0, h = y1 - y0;
+  const g = (x: number, y: number) => d[(y * w + x) * 4];
+  // The background is the colour along the box's edge.
+  const edge: number[] = [];
+  for (let x = 0; x < w; x += 2) edge.push(g(x, 0), g(x, h - 1));
+  edge.sort((a, b) => a - b);
+  const bg = edge[Math.floor(edge.length / 2)];
+  const rows: boolean[] = [];
+  for (let y = 0; y < h; y++) {
+    let n = 0;
+    for (let x = 0; x < w; x++) if (Math.abs(g(x, y) - bg) > 60) n++;
+    rows.push(n > 0);
+  }
+  let best: [number, number] | null = null;
+  for (let y = 0; y < h; ) {
+    if (!rows[y]) { y++; continue; }
+    let e = y;
+    while (e + 1 < h && (rows[e + 1] || rows[e + 2] || rows[e + 3])) e++;
+    if (!best || e - y > best[1] - best[0]) best = [y, e];
+    y = e + 1;
+  }
+  if (!best || best[1] - best[0] > (h - 1) * 0.92) return l;
+  const ny0 = y0 + best[0], ny1 = y0 + best[1] + 1;
+  return { ...l, bbox: { ...l.bbox, y0: ny0, y1: ny1 }, symbols: l.symbols.map((sy) => ({ ...sy, bbox: { ...sy.bbox, y0: Math.max(sy.bbox.y0, ny0), y1: Math.min(sy.bbox.y1, ny1) } })), baseline: null };
 }
 
 /** Read the text in an image. Returns the lines that were really read, with their letters and boxes. */
@@ -122,17 +160,22 @@ export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: numb
   const out = [...first];
   // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
   const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
-  merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.1), scale).catch(() => [])));
+  merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.1), scale).catch(() => [])).map((l) => fitToInk(canvas, l)));
   // Very big headings (a poster, a hero) are only read at a quarter of that again. The copy is small, so it is quick.
   const smaller = scale / 2;
   if (Math.max(canvas.width, canvas.height) * smaller >= 240) {
-    merge(out, realLines(await readLines(softened(canvas, smaller), (p) => onProgress?.(0.45 + p * 0.05), smaller).catch(() => [])));
+    merge(out, realLines(await readLines(softened(canvas, smaller), (p) => onProgress?.(0.45 + p * 0.05), smaller).catch(() => [])).map((l) => fitToInk(canvas, l)));
   }
   // A closer look, slice by slice: small text in a screenshot of a whole page or a dark section.
   const small = median(out.map((l) => l.bbox.y1 - l.bbox.y0));
   const tall = canvas.height > canvas.width * 1.6;
   if (!out.length || small < 22 || tall) {
-    const zoom = Math.min(3, Math.max(2, 26 / Math.max(8, small || 12)));
+    // Zoom for the smallest text too (labels in tiny caps), not only the usual line.
+    const tiny = Math.min(...out.map((l) => l.bbox.y1 - l.bbox.y0), small || 12);
+    let zoom = Math.min(tiny < 10 ? 4 : 3, Math.max(3, 26 / Math.max(6, tiny < 10 ? tiny : small || 12)));
+    // A big screenshot keeps the old zoom so its slices still cover the whole picture.
+    const count = (z: number) => Math.ceil(canvas.width / (Math.round(1100 / z) - 60)) * Math.ceil(canvas.height / (Math.round(1100 / z) - 60));
+    if (count(zoom) > 24) zoom = Math.min(3, Math.max(2, 26 / Math.max(8, small || 12)));
     const side = Math.round(1100 / zoom);
     const step = side - 60;
     const slices: [number, number, number, number][] = [];

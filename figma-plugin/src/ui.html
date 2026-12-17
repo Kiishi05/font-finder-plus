@@ -152,13 +152,13 @@ textarea.field:focus, .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--
 .field input::placeholder, textarea.field::placeholder { color: var(--ddesc); }
 
 /* A card you click to go somewhere (Page: Fonts did not load) */
-.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; transition: background-color 150ms; }
-/* Hover: no fill, no outline. The arrow sits in a grey circle that turns black and nudges right. */
-@media (hover: hover) and (pointer: fine) { .rowlink:hover > svg:last-child { background: var(--on-bg); color: var(--on-ink); transform: translateX(2px); } }
+.rowlink { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); text-align: left; width: 100%; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 150ms; }
+/* Hover: a hairline just darker than the grey page, and the plain arrow turns from light grey to ink. */
+@media (hover: hover) and (pointer: fine) { .rowlink:hover { box-shadow: inset 0 0 0 1px var(--hover); } .rowlink:hover > svg:last-child { color: var(--ink); transform: translateX(2px); } }
 .rowlink > .t, .opt .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rowlink b, .opt b { font-size: 13px; line-height: 18px; font-weight: 500; }
 .rowlink .t span, .opt .t span { font-size: 12px; line-height: 16px; color: var(--ddesc); }
-.rowlink > svg:last-child { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 50%; background: var(--dchip); color: var(--ink); transition: background-color 150ms, color 150ms, transform 200ms var(--ease); }
+.rowlink > svg:last-child { flex: none; width: 16px; height: 16px; color: var(--faint); transition: color 150ms, transform 200ms var(--ease); }
 .smic { width: 40px; height: 40px; border-radius: 12px; background: var(--dchip); display: grid; place-items: center; flex: none; color: var(--ink); }
 .smic svg { width: 16px; height: 16px; }
 .bigic { width: 40px; height: 40px; border-radius: 12px; background: var(--dchip); display: grid; place-items: center; color: var(--ink); }
@@ -426,7 +426,12 @@ button.tsfield.set { cursor: pointer; }
 .tsfield input::placeholder { color: var(--faint); font-weight: 400; }
 .tsclr { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--ddesc); }
 @media (hover: hover) and (pointer: fine) { .tsclr:hover { background: var(--hover); color: var(--ink); } }
-.tspop { display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line); }
+.tspop { display: flex; flex-direction: column; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line); max-height: 296px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.tspop .tsgrp:not(:first-child) { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tsgrp i { font-style: normal; font-family: var(--mono); font-size: 11px; margin-left: 4px; color: var(--faint); }
+.tsit > svg { flex: none; width: 15px; height: 15px; margin-left: -2px; }
+.tsit small { margin-left: auto; }
+.tsload { display: block; height: 36px; }
 .tspop:empty { display: none; }
 .tsgrp { padding: 4px 10px; font-size: 11.5px; line-height: 16px; color: var(--ddesc); }
 .tsit { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }

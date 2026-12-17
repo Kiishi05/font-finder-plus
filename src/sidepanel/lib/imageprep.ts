@@ -435,3 +435,12 @@ export function letterTiles(img: HTMLCanvasElement, chosen: { line: OcrLine; ind
   }
   return out;
 }
+
+/**
+ * The height of the text people read (lines of 8 letters or more), ignoring big headings and
+ * tiny labels. Under about 24px, letters are cut from a copy twice the size: shapes compare better.
+ */
+export function readingSize(lines: { text: string; bbox: { y0: number; y1: number } }[]): number {
+  const hs = lines.filter((l) => l.text.replace(/[^\p{L}0-9]/gu, '').length >= 8).map((l) => l.bbox.y1 - l.bbox.y0).sort((a, b) => a - b);
+  return hs.length ? hs[Math.floor(hs.length / 2)] : Infinity;
+}
