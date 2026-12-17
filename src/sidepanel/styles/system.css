@@ -575,8 +575,8 @@
 /* Status icon in a box, 2px down so it lines up with the first line of text */
 .svw .find .st, .svw .dlist .st { height: 18px; padding-top: 2px; box-sizing: border-box; align-items: flex-start; }
 .svw .find .st svg, .svw .dlist .st svg { width: 14px; height: 14px; }
-/* The opened list: 4px more between rows, 8px more above and below */
-.svw .finds { gap: 16px; padding: 20px 12px 16px; }
+/* The opened list: 4px more between rows; 4px above and below (reduced from 8 in round 17) */
+.svw .finds { gap: 16px; padding: 16px 12px 12px; }
 /* Paste type from Figma: 4px more between the steps, 8px more between the field and the error */
 .svw .fpbody .fpsteps { gap: 8px; }
 .svw .fpfield { gap: 18px; }

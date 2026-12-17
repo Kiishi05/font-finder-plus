@@ -167,6 +167,11 @@ const FAINT = hexRgb('#A3A3A3');
 const CARD_BG = hexRgb('#FBFBFB');
 
 const keyOf = (s: FigmaStyle) => slug(s.token ?? s.name);
+/** Where a font comes from, in a word or two: "Google Fonts (free)" is "Google Fonts", "Red Hat (Font Squirrel)" is "Font Squirrel". */
+function shortSource(label: string) {
+  const plain = label.replace(/\s*\(free\)/i, '').trim();
+  return /\(([^)]+)\)/.exec(plain)?.[1] ?? plain;
+}
 const GROUPS = ['Headings', 'Body', 'Buttons & labels', 'Code'] as const;
 const WEIGHT_NAME: Record<string, string> = { '100': 'Thin', '200': 'Extra Light', '300': 'Light', '400': 'Regular', '500': 'Medium', '600': 'Semi Bold', '700': 'Bold', '800': 'Extra Bold', '900': 'Black' };
 const weightName = (w: string) => WEIGHT_NAME[String(Math.round(Number(w) / 100) * 100)] ?? w;
@@ -468,13 +473,16 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
           /* the rest of the card still shows */
         }
       }
-      const maker = f.foundry ?? (f.designers.length > 2 ? `${f.designers.slice(0, 2).join(', ')} and ${f.designers.length - 2} more` : f.designers.join(', '));
+      // Short: one maker, then where to get it ("Rasmus Andersson · Google Fonts ↗").
+      const maker = (f.foundry ?? f.designers[0] ?? '').replace(/\s*\([^)]*\)/g, '').trim();
       const by = u.real ? maker : maker ? `${f.name} by ${maker}` : f.name;
       if (f.getIt) {
-        const label = `${by ? `${by} · ` : ''}${f.getIt.label} ↗`;
+        const src = shortSource(f.getIt.label);
+        const lead = by && by !== src ? `${by} · ` : '';
+        const label = `${lead}${src} ↗`;
         const t = small(label, MUTED);
-        t.setRangeFills(label.length - f.getIt.label.length - 2, label.length, [{ type: 'SOLID', color: INK }]);
-        t.setRangeHyperlink(label.length - f.getIt.label.length - 2, label.length, { type: 'URL', value: f.getIt.url });
+        t.setRangeFills(lead.length, label.length, [{ type: 'SOLID', color: INK }]);
+        t.setRangeHyperlink(lead.length, label.length, { type: 'URL', value: f.getIt.url });
       } else if (by) small(by);
     }
     // Cards in a row as tall as the tallest one in it, so the row lines up.

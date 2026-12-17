@@ -381,22 +381,13 @@ body.has-foot #toast { bottom: 76px; }
 .tsmiss svg { width: 14px; height: 14px; }
 .tspick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tspick > span { font-size: 12px; line-height: 16px; color: var(--faint); margin-right: 2px; }
-.card.tsadvice { gap: 0; padding: 0; overflow: hidden; }
-.tsverdict { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: center; padding: 16px; }
-.tsverdict .vi { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--sec); color: var(--green); }
-.tsverdict.warn .vi { color: var(--amber); }
-.tsverdict b { display: block; font-size: 14px; line-height: 18px; font-weight: 600; }
-.tsverdict p { margin: 2px 0 0; font-size: 12.5px; line-height: 16px; color: var(--ddesc); }
-.tsissue { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.tsissues { display: flex; flex-direction: column; gap: 20px; }
+.tsissue { display: flex; flex-direction: column; gap: 4px; }
 .tsissue > b { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; }
 .tsissue > b::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
 .tsissue.warn > b::before { background: var(--amber-dot); }
 .tsissue p { margin: 0 0 4px 14px; font-size: 12.5px; line-height: 18px; color: var(--ddesc); }
 .tsissue .tspick { margin-left: 14px; }
-.tsgood { list-style: none; margin: 0; padding: 12px 16px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.tsgood li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: 12.5px; line-height: 18px; color: var(--ddesc); }
-.tsgood svg { margin-top: 2px; color: var(--green); }
-.tsgood b { color: var(--ink); font-weight: 500; }
 .tsswap { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--dchip); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .tsswap:hover { background: var(--hover); } }
 .tsgroups { display: flex; flex-direction: column; }

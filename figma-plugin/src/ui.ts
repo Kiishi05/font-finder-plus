@@ -958,13 +958,9 @@ function tsHtml() {
   const i = tsInput();
   const advice = ready ? dedupeSwaps(adviseType(i, (f) => !!tsHas(f))) : [];
   const issues = advice.filter((a) => a.tone !== 'ok');
-  const goods = advice.filter((a) => a.tone === 'ok');
-  const warns = issues.filter((a) => a.tone === 'warn').length;
   const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
   const preview = ready ? makeTypeSystem(i).styles : [];
   const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'mono' };
-  const pair = same(i.heading, i.body) ? i.heading : `${i.heading} and ${i.body}`;
-  const verdict = warns ? plural(warns, 'thing to change', 'things to change') : issues.length ? 'Good, with a tip' : 'Looks good';
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
   return {
     body: `${subTop(tsPic.length ? 'pic' : 'home', '<b>Make a type system</b>')}
@@ -977,12 +973,8 @@ function tsHtml() {
       <div class="seg four" role="group" aria-label="Made for">${PLATFORMS.map((x) => `<button data-tsplat="${x.id}" aria-pressed="${ts.platform === x.id}">${x.id === 'web' ? 'Website' : x.id === 'phone' ? 'Phone' : x.id === 'tablet' ? 'Tablet' : 'Desktop'}</button>`).join('')}</div></section>
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
       <label class="field sel"><select id="ts-industry" aria-label="Industry">${(Object.keys(INDUSTRIES) as Industry[]).map((k) => `<option value="${k}"${ts.industry === k ? ' selected' : ''}>${esc(INDUSTRIES[k].label)}</option>`).join('')}</select>${icon(ArrowDown01Icon, 15)}</label></section>
-    ${advice.length ? `<div class="label"><h2>Advice</h2></div>
-    <section class="card tsadvice">
-      <div class="tsverdict ${warns ? 'warn' : 'ok'}"><span class="vi">${icon(warns ? Alert02Icon : Tick02Icon, 16)}</span><div><b>${verdict}</b><p>${esc(pair)}${ts.industry !== 'other' ? ` for ${esc(INDUSTRIES[ts.industry].label.toLowerCase())}` : ''}</p></div></div>
-      ${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tspick"><span>Try for ${roleWord[a.swaps[0].role]}</span>${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">${esc(w.family)}</button>`).join('')}</div>` : ''}</div>`).join('')}
-      ${goods.length ? `<ul class="tsgood">${goods.map((a) => `<li>${icon(Tick02Icon, 14)}<span><b>${esc(a.title)}.</b> ${esc(a.text)}</span></li>`).join('')}</ul>` : ''}
-    </section>` : ''}
+    ${issues.length ? `<div class="label"><h2>Advice</h2><span class="count">${plural(issues.length, 'change')}</span></div>
+    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}</p>${a.swaps?.length ? `<div class="tspick"><span>Try for ${roleWord[a.swaps[0].role]}</span>${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}">${esc(w.family)}</button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
     ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
     <section class="card"><div class="tsgroups">${groups.map(({ g, list }) => `<div class="tsg"><div class="t"><b>${g === 'Code' ? 'Mono' : esc(g)}</b><span>${esc(joinLabels(list.map((st) => st.label ?? st.name)))}</span></div><div class="f"><b>${esc([...new Set(list.map((st) => st.fontName))].join(', '))}</b><span>${sizeRange(list.map((st) => st.size))}</span></div></div>`).join('')}</div>
       ${tsAll ? `<div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>` : ''}
