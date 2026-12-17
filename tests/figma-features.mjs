@@ -139,11 +139,18 @@ const text = async () => (await frame.innerText('#main')).replace(/\s+/g, ' ');
 const shot = async (name) => {
   if (!process.env.FULL) return page.screenshot({ path: path.join(out, `figma-ui-${name}.png`) });
   // The whole screen, not just the first 640px: the window grows to fit, for design review.
-  const h = await frame.evaluate(() => { const m = [...document.querySelectorAll('.body')].find((x) => x.offsetParent); const sc = m && m.scrollHeight > m.clientHeight ? m.scrollHeight - m.clientHeight : 0; return Math.max(640, 640 + sc); });
-  await page.setViewportSize({ width: 360, height: h });
-  await frame.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
-  await page.evaluate((x) => { document.getElementById('w').style.height = `${x}px`; }, h);
   await page.waitForTimeout(150);
+  await frame.evaluate(() => { const t = document.getElementById('toast'); if (t) t.hidden = true; });
+  // Grow until nothing scrolls, so the last card shows whole with its round corners.
+  let h = 640;
+  for (let k = 0; k < 4; k++) {
+    const sc = await frame.evaluate(() => { const m = [...document.querySelectorAll('.body')].find((x) => x.offsetParent); return m ? Math.max(0, m.scrollHeight - m.clientHeight) : 0; });
+    if (!sc) break;
+    h += sc;
+    await page.setViewportSize({ width: 360, height: h });
+    await page.evaluate((x) => { document.getElementById('w').style.height = `${x}px`; }, h);
+    await page.waitForTimeout(150);
+  }
   await page.screenshot({ path: path.join(out, `figma-full-${name}.png`) });
   await page.setViewportSize({ width: 360, height: 640 });
   await page.evaluate(() => { document.getElementById('w').style.height = '640px'; });
@@ -228,6 +235,8 @@ await frame.waitForSelector('.tsissues');
 const adv = await frame.innerText('.tsissues');
 const advHead = await frame.locator('.label', { hasText: 'Advice' }).innerText();
 check('advice: a count tag, then each problem with fonts to try', /2 changes/i.test(advHead) && /Lobster is hard to read in paragraphs/.test(adv) && /Lobster may not suit finance and banking/.test(adv) && (await frame.locator('[data-tsswap^="body:"]').count()) >= 1, adv.replace(/\s+/g, ' ').slice(0, 240));
+const advLines = await frame.locator('.tsissue p').evaluateAll((ps) => ps.map((p) => { p.style.webkitLineClamp = 'none'; const n = Math.round(p.scrollHeight / 18); p.style.webkitLineClamp = ''; return n; }));
+check('every advice text fits in two lines, without cutting', advLines.length >= 2 && advLines.every((n) => n <= 2), advLines.join(' '));
 check('each suggested font is offered once', (await frame.locator('[data-tsswap]').evaluateAll((b) => b.map((x) => x.dataset.tsswap))).every((v, k, a) => a.indexOf(v) === k));
 await shot('ts-advice');
 await frame.locator('[data-tsswap^="body:"]').first().click();

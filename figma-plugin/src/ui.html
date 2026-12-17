@@ -43,7 +43,7 @@ b { font-weight: 500; }
 
 /* Window: a scrolling body and an optional footer */
 #main { height: 100vh; display: flex; flex-direction: column; background: var(--pbg); }
-.body { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.body { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 20px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
 .body > * { flex-shrink: 0; }
 .foot { flex: none; padding: 12px; background: var(--pbg); display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 
@@ -386,7 +386,7 @@ body.has-foot #toast { bottom: 76px; }
 .tsissue > b { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; }
 .tsissue > b::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
 .tsissue.warn > b::before { background: var(--amber-dot); }
-.tsissue p { margin: 0 0 4px 14px; font-size: 12.5px; line-height: 18px; color: var(--ddesc); }
+.tsissue p { margin: 0 0 4px 14px; font-size: 12.5px; line-height: 18px; color: var(--ddesc); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tsissue .tspick { margin-left: 14px; }
 .tsswap { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--dchip); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .tsswap:hover { background: var(--hover); } }

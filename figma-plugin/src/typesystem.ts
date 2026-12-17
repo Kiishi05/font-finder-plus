@@ -33,18 +33,18 @@ interface IndustryInfo {
 }
 const isKind = (k: Classification) => (f: string) => kindOf(f) === k;
 const rounded = (f: string) => isRoundedFamily(f);
-const SCRIPT = { test: isKind('script'), what: 'a handwritten font', why: 'it reads as casual' };
-const DISPLAY_BODY = { test: isKind('display'), what: 'a decorative display font', why: 'it can feel like a gimmick' };
+const SCRIPT = { test: isKind('script'), what: 'a handwritten font', why: 'reads as too casual' };
+const DISPLAY_BODY = { test: isKind('display'), what: 'a decorative display font', why: 'can feel like a gimmick' };
 export const INDUSTRIES: Record<Industry, IndustryInfo> = {
   tech: { label: 'Tech and software', avoid: [SCRIPT], heading: ['Inter', 'Geist', 'Space Grotesk', 'Manrope'], body: ['Inter', 'Geist', 'IBM Plex Sans'], fits: 'Clean, even shapes suit software and data.' },
-  finance: { label: 'Finance and banking', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'it reads as playful where people want to feel their money is safe' }], heading: ['Inter', 'IBM Plex Sans', 'Source Serif 4', 'Manrope'], body: ['Inter', 'IBM Plex Sans', 'Public Sans'], fits: 'Steady, sober shapes build trust.' },
+  finance: { label: 'Finance and banking', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Inter', 'IBM Plex Sans', 'Source Serif 4', 'Manrope'], body: ['Inter', 'IBM Plex Sans', 'Public Sans'], fits: 'Steady, sober shapes build trust.' },
   health: { label: 'Health and care', avoid: [SCRIPT, DISPLAY_BODY], heading: ['Nunito Sans', 'Source Sans 3', 'Lora', 'DM Sans'], body: ['Source Sans 3', 'Nunito Sans', 'Atkinson Hyperlegible'], fits: 'Open, friendly shapes that stay easy to read.' },
   education: { label: 'Education', avoid: [SCRIPT], heading: ['Lexend', 'Fraunces', 'Nunito', 'Literata'], body: ['Lexend', 'Atkinson Hyperlegible', 'Literata'], fits: 'Clear letters that are easy for every reader.' },
   kids: { label: 'Kids and play', avoid: [], heading: ['Baloo 2', 'Fredoka', 'Nunito', 'Sniglet'], body: ['Nunito', 'Andika', 'Lexend'], fits: 'Soft, friendly shapes suit young readers.' },
-  fashion: { label: 'Fashion and beauty', avoid: [{ test: rounded, what: 'a rounded font', why: 'it reads as casual rather than refined' }], heading: ['Playfair Display', 'Bodoni Moda', 'Cormorant Garamond', 'Italiana'], body: ['Jost', 'Montserrat', 'Inter'], fits: 'High contrast and fine detail feel refined.' },
+  fashion: { label: 'Fashion and beauty', avoid: [{ test: rounded, what: 'a rounded font', why: 'reads as casual, not refined' }], heading: ['Playfair Display', 'Bodoni Moda', 'Cormorant Garamond', 'Italiana'], body: ['Jost', 'Montserrat', 'Inter'], fits: 'High contrast and fine detail feel refined.' },
   food: { label: 'Food and drink', avoid: [], heading: ['Fraunces', 'Young Serif', 'DM Serif Display', 'Bricolage Grotesque'], body: ['DM Sans', 'Work Sans', 'Inter'], fits: 'Warm shapes with character suit food.' },
-  editorial: { label: 'News and publishing', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'it reads as light where readers want authority' }], heading: ['Newsreader', 'Playfair Display', 'Source Serif 4', 'Fraunces'], body: ['Source Serif 4', 'Newsreader', 'Literata', 'Inter'], fits: 'Book-like text faces are made for long reading.' },
-  legal: { label: 'Legal and government', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'it reads as playful' }], heading: ['Public Sans', 'Source Serif 4', 'Libre Baskerville', 'IBM Plex Sans'], body: ['Public Sans', 'Source Sans 3', 'Source Serif 4'], fits: 'Plain, formal shapes read as serious and fair.' },
+  editorial: { label: 'News and publishing', avoid: [SCRIPT, { test: rounded, what: 'a rounded font', why: 'reads as too light' }], heading: ['Newsreader', 'Playfair Display', 'Source Serif 4', 'Fraunces'], body: ['Source Serif 4', 'Newsreader', 'Literata', 'Inter'], fits: 'Book-like text faces are made for long reading.' },
+  legal: { label: 'Legal and government', avoid: [SCRIPT, DISPLAY_BODY, { test: rounded, what: 'a rounded font', why: 'reads as too playful' }], heading: ['Public Sans', 'Source Serif 4', 'Libre Baskerville', 'IBM Plex Sans'], body: ['Public Sans', 'Source Sans 3', 'Source Serif 4'], fits: 'Plain, formal shapes read as serious and fair.' },
   creative: { label: 'Creative studio', avoid: [], heading: ['Syne', 'Space Grotesk', 'Instrument Serif', 'Bricolage Grotesque'], body: ['Inter', 'DM Sans', 'Instrument Sans'], fits: 'Room for character: let the heading lead.' },
   other: { label: 'Something else', avoid: [], heading: [], body: [], fits: '' },
 };
@@ -93,12 +93,12 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
   const bodyOk = canSetParagraphs(i.body);
   if (!bodyOk) {
     const partners = hShape ? pairsFor(hShape, hk, { exclude: i.heading, usedAs: 'heading', limit: 8 }).filter((p) => p.role === 'body').map((p) => p.family) : [];
-    out.push({ tone: 'warn', title: `${i.body} is hard to read in paragraphs`, text: `It is made for big sizes. Long text set in it is tiring to read.`, swaps: pick('body', [...partners, ...ind.body, 'Inter', 'Source Serif 4'], [i.heading, i.body]) });
+    out.push({ tone: 'warn', title: `${i.body} is hard to read in paragraphs`, text: `Made for big sizes, so long text in it is tiring.`, swaps: pick('body', [...partners, ...ind.body, 'Inter', 'Source Serif 4'], [i.heading, i.body]) });
   }
 
   // How the two go together.
   if (same(i.heading, i.body)) {
-    out.push({ tone: 'ok', title: 'One family for everything', text: `Contrast comes from size and weight. Simple and always consistent.` });
+    out.push({ tone: 'ok', title: 'One family for everything', text: `Contrast comes from size and weight. Simple and consistent.` });
   } else if (bodyOk) {
     const proven = hShape ? pairsFor(hShape, hk, { exclude: i.heading, usedAs: 'heading', limit: 12 }).find((p) => p.role === 'body' && same(p.family, i.body)) : undefined;
     if (proven && /^(A proven pairing|From the same type family)/.test(proven.reason)) {
@@ -106,15 +106,15 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     } else if (hk === bk && (hk === 'sans' || hk === 'serif')) {
       const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05;
       const heads = bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [];
-      if (close) out.push({ tone: 'warn', title: 'These two look almost the same', text: `Two ${kindWord(hk)}s this close read like a mistake. Use one for both, or a heading with more contrast.`, swaps: [...pick('heading', [i.body], [i.heading]), ...pick('heading', heads, [i.heading, i.body])].slice(0, 3) });
-      else out.push({ tone: 'info', title: `Two ${kindWord(hk)}s together`, text: `It works when headings are clearly bolder. A heading with more contrast is safer.`, swaps: pick('heading', heads, [i.heading, i.body]) });
+      if (close) out.push({ tone: 'warn', title: 'These two look almost the same', text: `Two ${kindWord(hk)}s this close look like a mistake.`, swaps: [...pick('heading', [i.body], [i.heading]), ...pick('heading', heads, [i.heading, i.body])].slice(0, 3) });
+      else out.push({ tone: 'info', title: `Two ${kindWord(hk)}s together`, text: `Works only when headings are clearly bolder.`, swaps: pick('heading', heads, [i.heading, i.body]) });
     } else if (hk === 'mono') {
-      out.push({ tone: 'info', title: 'A mono heading feels technical', text: `Good for developer tools. For anything else a ${kindWord(bk === 'serif' ? 'sans' : 'serif')} heading reads warmer.` });
+      out.push({ tone: 'info', title: 'A mono heading feels technical', text: `Good for developer tools. Elsewhere a ${kindWord(bk === 'serif' ? 'sans' : 'serif')} heading feels warmer.` });
     } else {
       out.push({ tone: 'ok', title: 'Clear contrast', text: `A ${kindWord(hk)} heading with a ${kindWord(bk)} body is easy to read.` });
     }
     if (hShape && bShape && !same(i.heading, i.body) && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) > 0.12) {
-      out.push({ tone: 'info', title: 'Different lowercase heights', text: `Keep them on separate lines rather than mixing them in one sentence.` });
+      out.push({ tone: 'info', title: 'Different lowercase heights', text: `Keep them on separate lines, not in one sentence.` });
     }
   }
 
@@ -126,7 +126,7 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
 
   // Code needs a monospaced font.
   if (i.code && kindOf(i.code) !== 'mono') {
-    out.push({ tone: 'warn', title: `${i.code} is not a mono font`, text: `Code and numbers will not line up. Pick a monospaced font.`, swaps: pick('code', MONOS, [i.code]) });
+    out.push({ tone: 'warn', title: `${i.code} is not a mono font`, text: `Code and numbers will not line up.`, swaps: pick('code', MONOS, [i.code]) });
   }
 
   // The industry.
@@ -135,10 +135,10 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     for (const [role, fam] of [['heading', i.heading], ['body', i.body]] as [FontRole, string][]) {
       if (role === 'body' && same(i.body, i.heading)) continue;
       const a = ind.avoid.find((x) => x.test(fam));
-      if (a) misses.push({ tone: 'warn', title: `${fam} may not suit ${ind.label.toLowerCase()}`, text: `It is ${a.what}, and ${ind.label.toLowerCase()} brands usually avoid that for ${role === 'heading' ? 'headings' : 'body text'}: ${a.why}.`, swaps: pick(role, role === 'heading' ? ind.heading : ind.body, [fam]) });
+      if (a) misses.push({ tone: 'warn', title: `${fam} may not suit ${ind.label.toLowerCase()}`, text: `${a.what[0].toUpperCase()}${a.what.slice(1)} ${a.why} here.`, swaps: pick(role, role === 'heading' ? ind.heading : ind.body, [fam]) });
     }
     if (i.industry === 'kids' && !rounded(i.heading) && hk !== 'display') {
-      misses.push({ tone: 'info', title: 'A friendlier heading for kids', text: `A rounded or playful heading feels friendlier than ${i.heading}.`, swaps: pick('heading', ind.heading, [i.heading]) });
+      misses.push({ tone: 'info', title: 'A friendlier heading for kids', text: `A rounded or playful heading feels friendlier.`, swaps: pick('heading', ind.heading, [i.heading]) });
     }
     if (misses.length) out.push(...misses);
     else out.push({ tone: 'ok', title: `Suits ${ind.label.toLowerCase()}`, text: ind.fits });

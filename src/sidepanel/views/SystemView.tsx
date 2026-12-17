@@ -691,7 +691,6 @@ function DevCard({ system, scan }: { system: SystemScan; scan: PageScan }) {
 /** Type system health: the score ring, then every part as a line saying what was found, worst first. */
 function HealthCard({ health }: { health: Health }) {
   const R = 26, L = 2 * Math.PI * R;
-  const [more, setMore] = useState<string | null>(null);
   const parts = [...health.parts].sort((a, b) => a.score - b.score);
   const weakest = parts[0];
   const tone = toneOf(health.score);
@@ -709,30 +708,16 @@ function HealthCard({ health }: { health: Health }) {
         </div>
       </div>
       <ul className="hlist">
-        {parts.map((p) => {
-          // What needs fixing; when nothing does, the one line saying it is fine.
-          const shown = p.findings.filter((f) => f.level !== 'ok');
-          const lines = shown.length ? shown : p.findings.slice(0, 1);
-          // One short line each; the rest only when asked for.
-          const open = more === p.id;
-          return (
-            <li key={p.id} className="hrow" data-part={p.id}>
-              <span className={`hdot ${toneOf(p.score)}`} aria-hidden="true" />
-              <div className="htext">
-                <b>{p.label}</b>
-                {open
-                  ? lines.map((f, i) => <p key={i}>{f.text}{f.fix && ` ${f.fix}`}</p>)
-                  : lines[0] && <p className="clamp">{lines[0].text}</p>}
-                {lines.length > 1 && (
-                  <button className="hmore" aria-expanded={open} onClick={() => setMore(open ? null : p.id)}>
-                    {open ? 'Show less' : `Show ${lines.length - 1} more`}
-                  </button>
-                )}
-              </div>
-              <span className="hn">{p.score}</span>
-            </li>
-          );
-        })}
+        {parts.map((p) => (
+          <li key={p.id} className="hrow" data-part={p.id}>
+            <span className={`hdot ${toneOf(p.score)}`} aria-hidden="true" />
+            <div className="htext">
+              <b>{p.label}</b>
+              <p title={p.summary}>{p.summary}</p>
+            </div>
+            <span className="hn">{p.score}</span>
+          </li>
+        ))}
       </ul>
       <p className="sub foot">Scored from the fonts, sizes, weights, loading and readability this page uses.</p>
     </Block>
