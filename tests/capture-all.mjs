@@ -686,7 +686,7 @@ try {
         await page.waitForTimeout(600);
         await cap(P, F, 8.4, 'Paste type from Figma · H2 added');
       }
-      await P.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
+      await P.locator('#sys-figma-paste button.mfentry').click();
       await page.waitForTimeout(300);
     });
   }

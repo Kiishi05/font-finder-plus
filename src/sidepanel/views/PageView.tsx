@@ -127,16 +127,23 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   const siteName = scan?.host || 'This page';
   // Filled straight away when tapped, even before the library catches up or when
   // more fonts turn up further down the page afterwards.
-  const [justSaved, setJustSaved] = useState<string | null>(null);
-  const savedQuery = useLiveQuery(async () => {
-    if (!pageIds.length || !scan) return false;
+  // It stays filled until one of the fonts it saved is unsaved again.
+  const [justSaved, setJustSaved] = useState<{ site: string; ids: string[]; seen: boolean } | null>(null);
+  const inSite = useLiveQuery(async () => {
+    if (!pageIds.length || !scan) return [] as string[];
     const cols = (await db.collections.toArray()).filter((c) => c.name === siteName).map((c) => c.id!);
-    if (!cols.length) return false;
+    if (!cols.length) return [] as string[];
     const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
-    const inSite = new Set(rows.filter((r) => r.collectionIds.some((c) => cols.includes(c))).map((r) => r.fontId));
-    return inSite.size >= new Set(pageIds).size;
-  }, [pageIds.join('|'), siteName]) ?? false;
-  const allSaved = savedQuery || justSaved === siteName;
+    return [...new Set(rows.filter((r) => r.collectionIds.some((c) => cols.includes(c))).map((r) => r.fontId))];
+  }, [pageIds.join('|'), siteName]) ?? [];
+  const savedQuery = pageIds.length > 0 && new Set(pageIds).size <= inSite.length;
+  const justAll = !!justSaved && justSaved.site === siteName && justSaved.ids.every((id) => inSite.includes(id));
+  useEffect(() => {
+    if (!justSaved) return;
+    if (justAll && !justSaved.seen) setJustSaved({ ...justSaved, seen: true });
+    else if (!justAll && justSaved.seen) setJustSaved(null);
+  }, [justAll, justSaved]);
+  const allSaved = savedQuery || (!!justSaved && justSaved.site === siteName && (!justSaved.seen || justAll));
   useEffect(() => setJustSaved(null), [siteName]);
 
   useEffect(() => {
@@ -363,7 +370,7 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
       return;
     }
     const n = await db.collections.count();
-    setJustSaved(siteName);
+    setJustSaved({ site: siteName, ids: [...new Set(pageIds)], seen: false });
     const colId = await db.collections.add({ name: siteName, color: COLLECTION_COLORS[n % COLLECTION_COLORS.length], createdAt: Date.now() });
     const fresh: number[] = [];
     for (const f of scan.fonts) {

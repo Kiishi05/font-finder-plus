@@ -16,7 +16,7 @@ import type { PageFontUsage, PageScan, ReadabilityIssue, SystemScan } from '../.
 import { Icon } from '../components/Icon';
 import { Block } from '../components/Block';
 import { SectionNav } from './details/SectionNav';
-import { applyToPage, undoOnPage, useAppliedOwner } from '../lib/applytype';
+import { applyToPage, undoIfOwner, undoOnPage, useAppliedOwner } from '../lib/applytype';
 import { buildFigmaPayload } from '../lib/figma';
 import { freeCssUrl, swapFaces } from '../lib/google';
 import { healthCheck, type Health } from '../lib/health';
@@ -311,6 +311,8 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
+  // The page shows its own fonts again for a moment, with your styles kept here.
+  const [off, setOff] = useState(false);
   const owner = useAppliedOwner(tabId);
   const field = useRef<HTMLInputElement>(null);
   const faces = useRef(new Map<string, Promise<Awaited<ReturnType<typeof swapFaces>> | null>>());
@@ -320,8 +322,10 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
   }, [mode]);
   // Replaced by another part of the panel: show the row again.
   useEffect(() => {
-    if (mode === 'done' && owner !== 'figma') setMode('idle');
-  }, [owner, mode]);
+    if (mode === 'done' && !off && owner !== 'figma') setMode('idle');
+  }, [owner, mode, off]);
+  // Leaving this part of the panel puts the page back as it was.
+  useEffect(() => () => { if (tabId != null) undoIfOwner(tabId, 'figma'); }, [tabId]);
 
   /** Put these styles on the page. Google fonts are fetched once by the panel, so the page's security rules cannot block them. */
   const put = async (list: FigmaTypeStyle[]): Promise<ApplyTypeReply | null> => {
@@ -355,6 +359,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     }
     if (tabId == null) return;
     setBad(false);
+    setOff(false);
     setClip(c);
     setStyles(c.styles);
     // One row per level your styles name; the first style for a level wins.
@@ -378,7 +383,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     setStyles(st);
     setLevels(lv);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => put(placed(st, lv)), 120);
+    timer.current = window.setTimeout(() => put(placed(st, lv)).then(() => setOff(false)), 120);
   };
   const change = (i: number, patch: Partial<FigmaTypeStyle>) => edit(styles.map((s, k) => (k === i ? { ...s, ...patch } : s)), levels);
   const pickStyle = (row: number, v: string) => {
@@ -409,8 +414,22 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
     window.clearTimeout(timer.current);
     if (tabId != null) await undoOnPage(tabId);
     setMode('idle');
+    setOff(false);
     setResult(null);
     toast('The page is back as it was');
+  };
+  /** Switch between the site's own fonts and your styles, without closing. */
+  const flip = async () => {
+    window.clearTimeout(timer.current);
+    if (tabId == null) return;
+    if (!off) {
+      setOff(true);
+      await undoOnPage(tabId);
+    } else {
+      // Back on first, then the row counts as yours again (else it would close).
+      await put(placed(styles, levels));
+      setOff(false);
+    }
   };
 
   const open = mode !== 'idle';
@@ -497,7 +516,7 @@ function FigmaPasteRow({ tabId, toast }: { tabId: number | null; toast: (m: stri
               </div>
             </div>
           )}
-          <button className="btn wide" onClick={undo}><Icon icon={SysArrowReloadIcon} size={16} />Put page back</button>
+          <button className="btn wide" aria-pressed={off} onClick={flip}><Icon icon={SysArrowReloadIcon} size={16} />{off ? 'Show my styles' : 'Show the original fonts'}</button>
         </div>
       )}
     </div>

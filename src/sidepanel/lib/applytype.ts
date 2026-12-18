@@ -22,6 +22,11 @@ export async function undoOnPage(tabId: number): Promise<void> {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** Take styles off the page only if this part of the panel put them there. */
+export function undoIfOwner(tabId: number, owner: TypeOwner): void {
+  if (current && current.tabId === tabId && current.owner === owner) undoOnPage(tabId).catch(() => undefined);
+}
+
 /** Who has styles on the page in this tab right now. */
 export function useAppliedOwner(tabId: number | null): TypeOwner | null {
   const read = () => (current && current.tabId === tabId ? current.owner : null);

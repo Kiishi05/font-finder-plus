@@ -197,24 +197,34 @@ export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], l
   if (!strong.length) return { groups, dropped };
   const out = groups.map((g) => [...g]);
   for (const g of groups) {
-    if (strong.includes(g) || g.some((i) => fixed[i])) continue;
+    if (g.some((i) => fixed[i])) continue;
     const top = best(g);
     // Two or three letters (a big "85%") are too few to name a font on their own.
     const few = count(g) < 4;
-    if (top >= 45 && !few) continue;
+    // A short line (a big "8 days") has too few letters to be sure: it joins a font
+    // with many more letters when that font is also among its close ones.
+    const short = count(g) < 12;
+    const weak = !strong.includes(g) && (top < 45 || few);
+    if (!weak && !short) continue;
     const list = lists[g.find((i) => (lists[i]?.[0]?.score ?? 0) === top) ?? g[0]] ?? [];
     // Join the confident font this line's own letters also point to.
     let home: number[] | null = null;
     let homeScore = -1;
     for (const s of strong) {
-      const lead = lists[s.reduce((a, b) => ((lists[a]?.[0]?.score ?? 0) >= (lists[b]?.[0]?.score ?? 0) ? a : b))]?.[0]?.family;
+      if (s === g || (!weak && count(s) < 12)) continue;
+      const leadList = lists[s.reduce((a, b) => ((lists[a]?.[0]?.score ?? 0) >= (lists[b]?.[0]?.score ?? 0) ? a : b))];
+      const lead = leadList?.[0]?.family;
+      // A serif heading never hides inside the sans body text (or a mono inside either):
+      // only a few letters, or a font read as display, may join another kind.
+      const kl = kindOf(list), ks = kindOf(leadList ?? null);
+      if (!few && kl !== ks && kl !== 'display' && ks !== 'display') continue;
       const v = list.find((m) => m.family === lead)?.score ?? -1;
-      if (lead && v >= 0 && (v >= top - 10 || (few && v >= 50)) && v > homeScore) { home = s; homeScore = v; }
+      if (lead && v >= 0 && (v >= top - (weak ? 10 : 25) || (few && v >= 50)) && v > homeScore) { home = s; homeScore = v; }
     }
     const target = home ? out.find((o) => o[0] === home![0]) : null;
     const self = out.findIndex((o) => o[0] === g[0]);
-    if (target) { target.push(...g); out.splice(self, 1); continue; }
-    if (count(g) < 12) { for (const i of g) dropped.add(i); out.splice(self, 1); }
+    if (target && self >= 0) { target.push(...g); out.splice(self, 1); continue; }
+    if (weak && count(g) < 12) { for (const i of g) dropped.add(i); out.splice(self, 1); }
   }
   return { groups: out, dropped };
 }
