@@ -185,6 +185,7 @@ export function usePageScan(tabId: number | null, ready: boolean, url: string | 
 export function useSystemScan(tabId: number | null, ready: boolean, url: string | undefined, scan: PageScan | null, version = 0) {
   const cacheKey = `${tabId}|${url}|${version}`;
   const [system, setSystem] = useState<SystemScan | null>(() => systemCache.get(cacheKey) ?? null);
+  const shownFor = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = useCallback(async () => {
@@ -203,7 +204,12 @@ export function useSystemScan(tabId: number | null, ready: boolean, url: string 
   }, [tabId, ready, url, scan, version]);
   useEffect(() => {
     const cached = systemCache.get(cacheKey);
-    setSystem(cached ?? null);
+    // Keep showing the last result for the same page while a refresh runs, so the
+    // view (and what is open in it, and where it is scrolled) stays put.
+    const page = `${tabId}|${url}`;
+    if (cached) setSystem(cached);
+    else if (shownFor.current !== page) setSystem(null);
+    shownFor.current = page;
     if (ready && !cached && scan) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, cacheKey, !!scan]);

@@ -121,13 +121,16 @@ function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
     let cur: OcrLine['symbols'] = [];
     const flush = () => {
       const text = cur.map((s) => s.text).join('');
-      if (cur.length >= 3 && /^[A-Za-z0-9$%&-]+$/.test(text) && /[A-Za-z]{2}/.test(text)) {
+      const word = cur.length >= 3 && /^[A-Za-z0-9$%&-]+$/.test(text) && /[A-Za-z]{2}/.test(text);
+      // A big number or a two-letter word ("8", "24") also tells fonts apart, when there is little else.
+      const bit = !word && cur.length >= 1 && cur.length <= 2 && /^[A-Za-z0-9]+$/.test(text);
+      if (word || bit) {
         const conf = Math.min(...cur.map((s) => s.confidence));
         const x0 = Math.min(...cur.map((s) => s.bbox.x0)), x1 = Math.max(...cur.map((s) => s.bbox.x1));
         const y0 = Math.min(...cur.map((s) => s.bbox.y0)), y1 = Math.max(...cur.map((s) => s.bbox.y1));
         const pad = 2;
         const ink = conf >= 60 ? inkOf(ctx, Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(image.width, x1 + pad) - Math.max(0, x0 - pad), Math.min(image.height, y1 + pad) - Math.max(0, y0 - pad)) : null;
-        if (ink && ink.h >= 6) out.push({ text, ink: ink.h > BIG ? shrink(ink, BIG) : ink, fullH: ink.h, direct: ink.h > BIG, id: `${text}|${ink.w}x${ink.h}`, conf });
+        if (ink && ink.h >= (bit ? 24 : 6)) out.push({ text, ink: ink.h > BIG ? shrink(ink, BIG) : ink, fullH: ink.h, direct: ink.h > BIG, id: `${text}|${ink.w}x${ink.h}`, conf });
       }
       cur = [];
     };
@@ -138,7 +141,8 @@ function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
     flush();
   }
   const seen = new Set<string>();
-  return out.sort((a, b) => b.conf * b.text.length - a.conf * a.text.length).filter((w) => (seen.has(w.text) ? false : (seen.add(w.text), true))).slice(0, max);
+  const words = out.filter((w) => w.text.length >= 3).length;
+  return out.filter((w) => w.text.length >= 3 || words < 3).sort((a, b) => b.conf * b.text.length - a.conf * a.text.length).filter((w) => (seen.has(w.text) ? false : (seen.add(w.text), true))).slice(0, max);
 }
 
 const drawCanvas = document.createElement('canvas');
@@ -225,8 +229,9 @@ function wordScoreOf(word: Word, weight: number, css: string, k: number): number
     const spaced = drawnLike(word.text, weight, css, word.ink.h, k, extra);
     if (spaced) {
       const r2 = Math.abs(Math.log(picW / ((spaced.w / spaced.h) * H)));
-      // Spreading letters is common in labels; squeezing them is rare.
-      const cost = extra > 0 ? Math.min(0.25, (extra / word.ink.h) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * 2.5);
+      // Spreading letters is common in labels; squeezing them is rarer, except in big headings.
+      const squeeze = word.fullH >= 30 ? 1.2 : 2.5;
+      const cost = extra > 0 ? Math.min(0.25, (extra / word.ink.h) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * squeeze);
       best = Math.max(best, overlap(pic, resample(spaced, picW)) * (1 - cost) * (1 - Math.min(0.6, r2 * 1.5)));
     }
   }
@@ -394,7 +399,10 @@ export function drawnSize(image: HTMLCanvasElement, lines: OcrLine[], family: st
   const css = famCss.get(family);
   if (!css) return null;
   const wt = famWeight.get(family) ?? (bold ? 700 : 400);
-  const sizes = wordsOf(image, lines, 9).map((w) => {
+  const all = wordsOf(image, lines, 9);
+  // The size of the words, not of a big number beside them.
+  const ws = all.some((w) => w.text.length >= 3) ? all.filter((w) => w.text.length >= 3) : all;
+  const sizes = ws.map((w) => {
     const big = drawn(w.text, `${wt} 64px ${css}`);
     return big ? (64 * w.fullH) / big.h / scale : 0;
   }).filter((n) => n > 0).sort((a, b) => a - b);

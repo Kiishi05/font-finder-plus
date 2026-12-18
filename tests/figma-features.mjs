@@ -230,7 +230,9 @@ await shot('pic-results');
 await frame.click('#picstyles');
 await frame.waitForSelector('[data-screen="ts"]');
 const slotVal = (r) => frame.getAttribute(`[data-tsslot="${r}"]`, 'data-value');
-check('every font starts as an empty search box', (await slotVal('heading')) === '' && (await slotVal('body')) === '' && (await frame.locator('.tsfield .ph', { hasText: 'Type a font name' }).count()) === 3);
+const picHead = await slotVal('heading'), picBody = await slotVal('body');
+check('from a picture, its fonts fill the heading and body', !!picHead && !!picBody && fams.some((f) => f.includes(picHead)) && fams.some((f) => f.includes(picBody)), `${picHead} / ${picBody} | ${fams.join(', ')}`);
+
 check('the font field is called Mono, not Code', /Mono · optional/.test(await frame.innerText('[data-screen="ts"]')) && !/Code \(optional\)/.test(await frame.innerText('[data-screen="ts"]')));
 check('the type system window asks for the families', (await sent()).some((m) => m.type === 'families'));
 const FIGMA = [...new Set(['DM Sans', 'Fraunces', 'Geist', 'Geist Mono', 'Inter', 'JetBrains Mono', 'Lobster', 'Roboto', 'Source Serif 4', fams[0]])].sort();

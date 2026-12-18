@@ -663,9 +663,15 @@ try {
   await page.waitForTimeout(200);
   check('picking another style in the card changes only that text', await page.evaluate(() => { const ps = [...document.querySelectorAll('p[data-ffp-type]')]; return ps[0].getAttribute('data-ffp-type') === 'Display' && (ps.length < 2 || ps[1].getAttribute('data-ffp-type') === 'Body'); }));
   await page.keyboard.press('Escape');
-  await panel.locator('#sys-figma-paste button', { hasText: 'Put page back' }).click();
+  await panel.locator('#sys-figma-paste button', { hasText: 'Show the original fonts' }).click();
   await page.waitForTimeout(300);
-  check('Paste type from Figma has an undo', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')));
+  check('Show the original fonts puts the page back and keeps your styles open', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')) && (await panel.locator('#sys-figma-paste .landed').count()) > 0);
+  await panel.locator('#sys-figma-paste button', { hasText: 'Show my styles' }).click();
+  await page.waitForFunction(() => !!document.querySelector('[data-ffp-type]'), null, { timeout: 5000 }).catch(() => {});
+  check('Show my styles puts them back on', await page.evaluate(() => !!document.querySelector('[data-ffp-type]')));
+  await panel.locator('#sys-figma-paste button.mfentry').click();
+  await page.waitForTimeout(300);
+  check('closing Paste type from Figma puts the page back', await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontSize === '48px' && !document.querySelector('[data-ffp-type]')));
 
   // Use with my fonts: its own sub-page in three steps.
   await panel.locator('button.mfentry', { hasText: 'Use with my fonts' }).click();

@@ -608,7 +608,7 @@ function picHtml() {
       return `<section class="card fg"><div class="fg-t"><b title="${esc(fam)}"${ff(fam)}>${esc(fam)}</b>${licBadge(isFree(fam) ? 'OFL' : 'unknown')}<span class="grow"></span><span class="score">${m.score}% match</span></div>
       <p class="meta">${roles[i]} · ${m.bold ? 'Bold' : 'Regular'} · about ${f.size}px in the picture</p>
       <img class="crop" alt="${esc(f.lines[0]?.text ?? '')}" src="${f.crop}">
-      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : ''}
+      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : f.few && f.matches.length > 1 && f.matches[1].score >= f.matches[0].score - 8 ? '<p class="meta">Only a few letters to go on, so these fonts are all close. Pick the one that looks right.</p>' : ''}
       ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
     }).join('')}`,
     foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make a type system</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
@@ -959,7 +959,7 @@ function setRole(id: string, r: Role) {
 
 const ts: { heading: string; body: string; code: string; platform: Platform; industry: Industry } = { heading: '', body: '', code: '', platform: 'web', industry: 'other' };
 /** Fonts found in a picture, to give each a role. */
-let tsPic: { family: string; size: number; lines: number }[] = [];
+let tsPic: { family: string; size: number; lines: number; role?: string }[] = [];
 /** Every family this Figma has, as Figma spells it. */
 let tsFams: string[] | null = null;
 /** How many styles each family has in this Figma. */
@@ -995,17 +995,30 @@ const same = (a: string | null | undefined, b: string | null | undefined) => !!a
 /** The family as Figma spells it, or null when this Figma does not have it. */
 const tsHas = (f: string) => (tsFams ? tsFams.find((x) => same(x, f)) ?? null : f || null);
 
-function startTs(fromPicture: { family: string; size: number; lines: number }[]) {
+function startTs(fromPicture: { family: string; size: number; lines: number; role?: string }[]) {
   tsOpen = null;
   tsQ = '';
   tsPic = fromPicture;
   tsMade = false;
   tsHi = 0;
-  // Every slot starts empty: you add each font, then change it. A picture's fonts are offered first.
+  // Every slot starts empty: you add each font, then change it. From a picture, its
+  // fonts fill the slots they suit (you can still change them).
   ts.heading = ts.body = ts.code = '';
+  if (fromPicture.length) Object.assign(ts, picSlots(fromPicture));
+  if (tsFams) for (const r of ['heading', 'body', 'code'] as const) if (ts[r] && !tsHas(ts[r])) ts[r] = '';
   if (!tsFams) post({ type: 'families' });
   post({ type: 'ts-sites' });
   go('ts');
+}
+
+/** From a picture's fonts: the heading font, the body font and a mono font for code. */
+function picSlots(fonts: { family: string; size: number; lines: number; role?: string }[]) {
+  const mono = fonts.filter((f) => kindOf(f.family) === 'mono');
+  const text = fonts.filter((f) => kindOf(f.family) !== 'mono');
+  const body = text.find((f) => f.role === 'Body') ?? [...text].sort((a, b) => b.lines - a.lines || a.size - b.size)[0];
+  const others = text.filter((f) => f !== body);
+  const heading = others.find((f) => f.role === 'Heading') ?? [...others].sort((a, b) => b.size - a.size)[0] ?? body;
+  return { heading: heading?.family ?? '', body: body?.family ?? heading?.family ?? '', code: mono[0]?.family ?? '' };
 }
 
 function tsInput() {
@@ -1213,7 +1226,7 @@ document.addEventListener('click', (e) => {
   if (q('#copy')) return void copyForChrome();
   if (q('#licstart') || q('#licscan')) return startLic();
   if (q('#picread')) return void startPicture();
-  if (q('#picstyles') && picRes) return startTs(picRes.fonts.map((f, i) => ({ family: picFamily(i), size: f.size, lines: f.lines.length })));
+  if (q('#picstyles') && picRes) { const roles = picRoles(picRes.fonts); return startTs(picRes.fonts.map((f, i) => ({ family: picFamily(i), size: f.size, lines: f.lines.length, role: roles[i] }))); }
   if (q('#tsstart')) return startTs([]);
   if (tsOpen && !q('.tsslotw.open')) {
     tsOpen = null;
@@ -1482,6 +1495,8 @@ window.onmessage = (e: MessageEvent) => {
     tsFams = msg.list as string[];
     tsStyles = (msg.styles as Record<string, number>) ?? {};
     useLocalFamilies(tsFams);
+    // A picture's font this Figma does not have leaves its slot empty to pick.
+    for (const r of ['heading', 'body', 'code'] as const) if (ts[r] && !tsHas(ts[r])) ts[r] = '';
     if (screen === 'ts') render();
   } else if (msg.type === 'built') {
     built = msg.result as Built;

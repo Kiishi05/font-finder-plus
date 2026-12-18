@@ -14,6 +14,8 @@ export interface PicFont {
   /** Closest fonts, best first (Google Fonts or Fontshare). */
   matches: { family: string; score: number; bold: boolean }[];
   verdict: Verdict;
+  /** Only a word or two to go on, so the closest fonts are all likely. */
+  few?: boolean;
   /** Text size in the picture's own pixels (about). */
   size: number;
   /** The lines set in this font, top to bottom, with their boxes in the picture's pixels. */
@@ -168,13 +170,15 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     if (g.length > 1) all = await rerankByDrawing(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), all, blank).catch(() => all);
     if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('DBG', blocks[g[0]].text.slice(0, 30), '|', all.slice(0, 8).map((m) => `${m.family}:${m.score}${m.bold ? 'b' : ''}`).join(', '));
     // Only real look-alikes: the best, then others over 30% and within 5 points of it.
-    const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - 5)).slice(0, 4);
+    // A word or two can look like many fonts: then the others within 15 points are offered too.
+    const near = letters < 12 ? 15 : 5;
+    const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - near)).slice(0, 4);
     if (!top.length) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.
     const size = Math.round(drawnSize(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), top[0].family, top[0].bold) ?? Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
-    fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
+    fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), few: letters < 12, size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
   }
   // Two results naming the same family (a bold header row and the list under it) are one font.
   for (let a = 0; a < fonts.length; a++) {
