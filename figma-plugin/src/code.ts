@@ -14,7 +14,7 @@ declare const __html__: string;
 
 type Index = ReturnType<typeof familyIndex>;
 interface Choice { key: string; family: string | null }
-interface Opts { styles: boolean; variables: boolean; specimen: boolean; screens?: boolean; naming?: 'site' | 'role'; /** A folder in front of role names, so a Phone type system sits apart from the Website one. */ prefix?: string }
+interface Opts { styles: boolean; variables: boolean; specimen: boolean; screens?: boolean; naming?: 'site' | 'role'; /** A folder in front of role names, so a Phone type system sits apart from the Website one. */ prefix?: string; /** The type system this one replaces: its page, variables and leftover styles go. */ replace?: string }
 interface Saved { realNames: string[]; weight: string; italic: boolean; site: string; font: string; licence?: string }
 interface Settings { variables: boolean; specimen: boolean; naming: 'site' | 'role' }
 const DEFAULT_SETTINGS: Settings = { variables: true, specimen: true, naming: 'site' };
@@ -207,6 +207,15 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
     for (const o of order) if (sc?.[o]) return sc[o]![f] ?? (f === 'lineHeight' ? s.lineHeight : s.size);
     return f === 'size' ? s.size : s.lineHeight;
   };
+  // Replacing a type system: its style guide page and variables go (its styles are updated in place below).
+  if (opts.replace) {
+    for (const pg of figma.root.children) if (pg.name === `Typography · ${opts.replace}` && figma.root.children.length > 1) pg.remove();
+    if (opts.replace !== site) {
+      try {
+        for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if (c.name === `Typography · ${opts.replace}`) c.remove();
+      } catch { /* variables are optional */ }
+    }
+  }
   const differ = p.styles.some((s) => s.screens && (['phone', 'tablet'] as Sk[]).some((k) => Math.abs((at(s, k, 'size') ?? 0) - (at(s, 'desktop', 'size') ?? 0)) >= 0.5));
   const wantModes = !!opts.screens && differ;
   let modes: Record<Sk, string> | null = null;
@@ -299,6 +308,14 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       }
       styleIds.set(keyOf(s), st.id);
       made++;
+    }
+    // Styles of the replaced type system that this one does not make (a Mono it no longer has) go too.
+    if (opts.replace) {
+      const kept = new Set(styleIds.values());
+      for (const st of await figma.getLocalTextStylesAsync()) {
+        if (kept.has(st.id)) continue;
+        try { if (JSON.parse(st.getPluginData('ffp') || '{}').site === opts.replace) st.remove(); } catch { /* not ours */ }
+      }
     }
     progress(`Made ${made} text styles.`);
   }
@@ -1073,10 +1090,19 @@ figma.ui.onmessage = async (msg: { type: string; [k: string]: unknown }) => {
     } else if (msg.type === 'ts-sites') {
       // Type systems already in this file, so the plugin can say when one would be made again.
       const sites = new Set<string>();
+      // Each with the folder its styles are in ("Website"), so a second one can be told apart.
+      const folders = new Map<string, string>();
       for (const st of await figma.getLocalTextStylesAsync()) {
-        try { const v = st.getPluginData('ffp'); if (v) sites.add(JSON.parse(v).site); } catch { /* not ours */ }
+        try {
+          const v = st.getPluginData('ffp');
+          if (v) {
+            const site = JSON.parse(v).site as string;
+            sites.add(site);
+            if (!folders.has(site)) folders.set(site, st.name.split('/')[0]);
+          }
+        } catch { /* not ours */ }
       }
-      figma.ui.postMessage({ type: 'ts-sites', list: [...sites] });
+      figma.ui.postMessage({ type: 'ts-sites', list: [...sites], folders: Object.fromEntries(folders) });
     } else if (msg.type === 'families') {
       const ix = await getIndex(true);
       const fams = [...ix.values()].filter((e) => !e.family.startsWith('.'));

@@ -17,6 +17,11 @@ export function fakeFigma(available) {
     n.rescale = (k) => { n.width *= k; n.height *= k; };
     n.setPluginData = (k, v) => { n.pluginData[k] = v; };
     n.getPluginData = (k) => n.pluginData[k] ?? '';
+    n.remove = () => {
+      n.removed = true;
+      if (type === 'PAGE') log.pages.splice(log.pages.indexOf(n), 1);
+      if (type === 'TEXT_STYLE') textStyles.splice(textStyles.indexOf(n), 1);
+    };
     return n;
   };
   const requireLoaded = (f) => {
@@ -30,7 +35,7 @@ export function fakeFigma(available) {
   const images = {};
   const handlers = {};
   const figma = {
-    root: { name: 'Northwind type', findAllWithCriteria: ({ types }) => page.children.flatMap((c) => (types.includes(c.type) ? [c] : [])).concat(page.children.flatMap((c) => (c.type !== 'TEXT' && c.findAllWithCriteria ? c.findAllWithCriteria({ types }) : []))) },
+    root: { name: 'Northwind type', get children() { return [page, ...log.pages]; }, findAllWithCriteria: ({ types }) => page.children.flatMap((c) => (types.includes(c.type) ? [c] : [])).concat(page.children.flatMap((c) => (c.type !== 'TEXT' && c.findAllWithCriteria ? c.findAllWithCriteria({ types }) : []))) },
     loadAllPagesAsync: async () => { log.allPages = true; },
     triggerUndo: () => { log.undoTriggered = (log.undoTriggered ?? 0) + 1; },
     getImageByHash: (h) => (images[h] ? { getBytesAsync: async () => images[h] } : null),
@@ -87,6 +92,7 @@ export function fakeFigma(available) {
       getLocalVariablesAsync: async () => [...variables],
       createVariableCollection: (name) => {
         const c = { id: `c${++id}`, name, modes: [{ modeId: 'm1', name: 'Mode 1' }] };
+        c.remove = () => { collections.splice(collections.indexOf(c), 1); log.removedCollections = [...(log.removedCollections ?? []), name]; };
         c.renameMode = (m, n) => { c.modes.find((x) => x.modeId === m).name = n; };
         c.addMode = (n) => { if (log.oneMode) throw new Error('Limited to 1 modes only'); const m = `m${c.modes.length + 1}`; c.modes.push({ modeId: m, name: n }); return m; };
         collections.push(c);

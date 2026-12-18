@@ -852,7 +852,7 @@ function handleText(t: string) {
   post({ type: 'check', payload: p });
 }
 
-function startBuild(naming?: 'site' | 'role', prefix?: string) {
+function startBuild(naming?: 'site' | 'role', prefix?: string, replace?: string) {
   const p = payload;
   if (!p || !status) return;
   buildError = '';
@@ -866,7 +866,7 @@ function startBuild(naming?: 'site' | 'role', prefix?: string) {
     type: 'build',
     payload: p,
     choices: p.fonts.map((f) => ({ key: f.key, family: currentStandIn(f) })),
-    opts: { ...opts, naming: naming ?? settings.naming, prefix },
+    opts: { ...opts, naming: naming ?? settings.naming, prefix, replace },
   });
 }
 
@@ -967,11 +967,29 @@ let tsStyles: Record<string, number> = {};
 let tsMade = false;
 /** Type systems already in this file ("Fraunces and Inter · Phone"). */
 let tsSites: string[] = [];
+/** The style folder each type system in this file uses ("Website"). */
+let tsFolders: Record<string, string> = {};
 const platLabel = (p: Platform) => (p === 'web' ? 'Website' : p === 'phone' ? 'Phone' : p === 'tablet' ? 'Tablet' : 'Desktop');
 /** The name a type system gets: its fonts, then what it is made for. */
 function tsName() {
   const i = tsInput();
   return `${same(i.heading, i.body) ? `${i.heading}` : `${i.heading} and ${i.body}`} · ${platLabel(ts.platform)}`;
+}
+
+/** The type system already in this platform's style folder ("Website"), if any. */
+function tsOccupant(): string | null {
+  const folder = platLabel(ts.platform);
+  return tsSites.find((x) => (tsFolders[x] ?? folder) === folder && x.endsWith(`· ${folder}`)) ?? null;
+}
+
+/** A folder of its own for a second type system: "Website · Playfair Display + Geist". */
+function tsOwnFolder(): string {
+  const i = tsInput();
+  const base = `${platLabel(ts.platform)} · ${same(i.heading, i.body) ? i.heading : `${i.heading} + ${i.body}`}`;
+  const taken = new Set(Object.values(tsFolders));
+  let name = base;
+  for (let k = 2; taken.has(name); k++) name = `${base} ${k}`;
+  return name;
 }
 const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** The family as Figma spells it, or null when this Figma does not have it. */
@@ -1093,7 +1111,10 @@ function tsHtml() {
   const advice = ready ? dedupeSwaps(adviseType(i, (f) => !!tsHas(f))) : [];
   const issues = advice.filter((a) => a.tone !== 'ok');
   const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
-  const again = ready && tsSites.includes(tsName());
+  const occupant = ready ? tsOccupant() : null;
+  const again = ready && (tsSites.includes(tsName()) || occupant === tsName());
+  // Another type system already in this platform's folder: replace it, or keep both.
+  const other = ready && !tsMade && occupant && occupant !== tsName() ? occupant : null;
   const preview = ready ? makeTypeSystem(i).styles : [];
   const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'mono' };
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
@@ -1112,11 +1133,14 @@ function tsHtml() {
       ${tsAll ? `<div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>` : ''}
       <button class="btn sec wide" id="tsall" aria-expanded="${tsAll}">${tsAll ? 'Hide sizes' : 'See every size'}</button>
       <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,
-    foot: `${again ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}This ${esc(platLabel(ts.platform).toLowerCase())} type system is already in this file. Making it again updates it.</p>` : ''}<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>${again ? 'Update type system' : 'Make type system'}</button>`,
+    foot: other
+      ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}<span>This file already has a ${esc(platLabel(ts.platform).toLowerCase())} type system: <b>${esc(other.replace(/ · [^·]+$/, ''))}</b>. Replace it, or keep both.</span></p><button class="btn pri wide" id="tsreplace">Replace it</button><button class="btn sec wide" id="tskeep">Keep both</button>`
+      : `${again ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}This ${esc(platLabel(ts.platform).toLowerCase())} type system is already in this file. Making it again updates it.</p>` : ''}<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>${again ? 'Update type system' : 'Make type system'}</button>`,
   };
 }
 
-function makeTs() {
+/** `replace`: the type system this one takes the place of. `keep`: a folder of its own, beside the other one. */
+function makeTs(mode: 'make' | 'replace' | 'keep' = 'make') {
   const i = tsInput();
   if (!i.heading || !i.body) return;
   const name = tsName();
@@ -1130,8 +1154,17 @@ function makeTs() {
   opts.specimen = true;
   opts.screens = i.platform === 'web';
   tsMade = true;
+  const occupant = tsOccupant();
+  const folder = mode === 'keep' ? tsOwnFolder() : platLabel(i.platform);
+  // Making the same one again updates it: its old page goes, like a replace.
+  const replace = mode === 'replace' ? occupant ?? undefined : tsSites.includes(name) ? name : undefined;
+  if (replace && replace !== name) {
+    tsSites = tsSites.filter((x) => x !== replace);
+    delete tsFolders[replace];
+  }
   if (!tsSites.includes(name)) tsSites.push(name);
-  startBuild('role', platLabel(i.platform));
+  tsFolders[name] = folder;
+  startBuild('role', folder, replace);
 }
 
 // ------------------------------------------------------------- events
@@ -1229,6 +1262,8 @@ document.addEventListener('click', (e) => {
     return render();
   }
   if (q('#tsmake')) return makeTs();
+  if (q('#tsreplace')) return makeTs('replace');
+  if (q('#tskeep')) return makeTs('keep');
   if (q('#pictext') && picRes) {
     picBusy = true;
     render();
@@ -1441,6 +1476,7 @@ window.onmessage = (e: MessageEvent) => {
     onProgress(String(msg.msg ?? ''));
   } else if (msg.type === 'ts-sites' && Array.isArray(msg.list)) {
     tsSites = msg.list as string[];
+    tsFolders = (msg.folders as Record<string, string>) ?? {};
     if (screen === 'ts') render();
   } else if (msg.type === 'families' && Array.isArray(msg.list)) {
     tsFams = msg.list as string[];
