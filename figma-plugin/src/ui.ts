@@ -511,7 +511,32 @@ let picBusy = false;
 let picAsked = '';
 const PIC_STEPS = ['Finding lines of text', 'Reading the letters', `Matching against ${n0(INDEX_COUNT)} fonts`, 'Choosing the closest'];
 const PIC_SEL_STEPS: [string, string[]] = ['How it works', ['Select an image layer on the canvas', 'Press Find fonts', 'Make text styles from what it finds']];
-const picRoles = (n: number) => (n === 1 ? ['Text'] : n === 2 ? ['Heading', 'Body'] : ['Heading', ...Array.from({ length: n - 2 }, (_, i) => (n === 3 ? 'Subheading' : `Subheading ${i + 1}`)), 'Body']);
+/**
+ * What each font does in the picture, from its text: short lines in capitals are
+ * labels, the font with the most running text is the body, the biggest of the
+ * rest is the heading. Fonts come biggest first.
+ */
+function picRoles(fonts: PicResult['fonts']): string[] {
+  if (fonts.length === 1) return ['Text'];
+  const info = fonts.map((f) => {
+    const text = f.lines.map((l) => l.text).join(' ');
+    const letters = text.replace(/[^A-Za-z]/g, '');
+    const caps = letters.length ? letters.replace(/[^A-Z]/g, '').length / letters.length : 0;
+    const words = text.split(/\s+/).filter(Boolean).length / Math.max(1, f.lines.length);
+    return { chars: text.length, label: caps > 0.8 && words <= 4, running: words >= 4 };
+  });
+  const roles: string[] = fonts.map((_, i) => (info[i].label ? 'Label' : ''));
+  const free = () => roles.map((r, i) => (r ? -1 : i)).filter((i) => i >= 0);
+  const head = free()[0];
+  if (head != null && free().length > 1) roles[head] = 'Heading';
+  const rest = free();
+  const body = rest.filter((i) => info[i].running).sort((a, b) => info[b].chars - info[a].chars)[0] ?? rest[rest.length - 1];
+  if (body != null) roles[body] = 'Body';
+  const subs = free();
+  subs.forEach((i, k) => (roles[i] = subs.length > 1 ? `Subheading ${k + 1}` : 'Subheading'));
+  if (!roles.includes('Heading') && roles[0] === 'Label' && roles.filter((r) => r === 'Label').length > 1) roles[0] = 'Heading';
+  return roles;
+}
 const picFamily = (i: number) => picTo.get(i) ?? picRes!.fonts[i].matches[0].family;
 /**
  * Every line read in the picture, for Copy as editable text: each in its matched font,
@@ -572,7 +597,7 @@ function picHtml() {
   if (!r.fonts.length) {
     return { body: `${top}${estate({ title: r.lines ? 'No font to match' : 'No text found', text: r.lines ? 'The text is too short or too small to match.<br>Try a closer crop of the words.' : 'Try a picture with clearer or larger text.', actions: '<button class="btn" data-go="pic-select">Pick another image</button>' })}` };
   }
-  const roles = picRoles(r.fonts.length);
+  const roles = picRoles(r.fonts);
   return {
     body: `${top}
     <section class="card"><div class="thumbrow">${picThumb()}<div class="stline"><div class="t"><small>${esc(pic?.name ?? 'Picture')} · ${plural(r.lines, 'line')}</small><b>${plural(r.fonts.length, 'font')} found</b></div></div></div></section>
@@ -1081,7 +1106,7 @@ function tsHtml() {
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
       ${industryField()}</section>
     ${issues.length ? `<div class="label"><h2>Advice</h2><span class="count">${plural(issues.length, 'change')}</span></div>
-    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}${a.swaps?.length ? ' Try one of these:' : ''}</p>${a.swaps?.length ? `<div class="tspick">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}"><span${ff(w.family)}>${esc(w.family)}</span></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
+    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}${a.swaps?.length && !a.text.endsWith(':') ? ' Try one of these:' : ''}</p>${a.swaps?.length ? `<div class="tspick">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}"><span${ff(w.family)}>${esc(w.family)}</span></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
     ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
     <section class="card tswhat"><div class="tsgroups">${groups.map(({ g, list }) => `<div class="tsg"><div class="t"><b>${g === 'Code' ? 'Mono' : esc(g)}</b><span>${esc(joinLabels(list.map((st) => st.label ?? st.name)))}</span></div><div class="f"><b>${[...new Set(list.map((st) => st.fontName))].map((f) => `<span${ff(f)}>${esc(f)}</span>`).join(', ')}</b><span>${sizeRange(list.map((st) => st.size))}</span></div></div>`).join('')}</div>
       ${tsAll ? `<div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>` : ''}

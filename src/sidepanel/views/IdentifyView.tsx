@@ -7,6 +7,7 @@ import { ensureRecord, pageFontFiles } from '../lib/imagefonts';
 import { knownFont } from '../../shared/licences';
 import { findFontNames, namesFromContext } from '../lib/fontnames';
 import { splitSamples } from '../lib/segments';
+import { rerankByDrawing } from '../lib/renderrank';
 import { AllFonts, Lic, blocksFor, cutOut, type BlockSummary } from './identify/AllFonts';
 import { imageVerdict } from '../../shared/imagerank';
 import {
@@ -435,7 +436,10 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       // A picture from this tab: also compare with the fonts this page uses (often paid ones).
       const sameTab = source && (source.kind === 'page' || source.kind === 'image') && scan && (!source.pageUrl || source.pageUrl === scan.url);
       const extra = sameTab ? await pageFontFiles(scan!.fonts, tab.tabId) : [];
-      const res = await matchGlyphs(glyphs, 10, extra);
+      const raw = await matchGlyphs(glyphs, 40, extra);
+      // A second check: the words drawn in the closest fonts (and common ones) and compared with the picture.
+      const drawn = await rerankByDrawing(readImage, chosenLines.map((c) => c.line), raw.filter((m) => !m.onPage), (family, bold) => ({ family, bold, score: 0, reason: '', best: [], missing: 0, onPage: false })).catch(() => null);
+      const res = (drawn ? [...raw.filter((m) => m.onPage), ...drawn] : raw).slice(0, 10);
       setMatches(res);
       await remember(readImage, text, res.map(({ family, bold, score, reason }) => ({ family, bold, score, reason })));
       return true;
@@ -1020,7 +1024,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
   };
   const why = m.onPage
     ? 'A font this page uses. Its letters match the picture.'
-    : m.system ? `${likely ? 'Exact match. ' : ''}${m.family} is ${m.system.installed ? 'installed on this computer' : `built into ${m.system.where}`}, so you already have it there.`
+    : m.system ? `${likely ? 'Exact match. ' : ''}${m.family} ${m.system.installed ? 'is installed on this computer' : `comes with ${m.system.where}`}, so you already have it there.`
     : likely ? 'Exact match. The letters line up very closely.'
       : pick === 0 && verdict === 'unlikely' ? 'Nearest free font. The real one is probably commercial or made for this design.'
         : pick === 0 ? 'Closest free font by its letters.' : 'Another close free font.';
@@ -1029,7 +1033,7 @@ function useMatch({ matches, pick, verdict, text, image, scan, tabId, toast }: M
 }
 
 function MatchBadge({ m, usage }: { m: ImageMatch; usage: PageFontUsage | null }) {
-  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : m.system ? <span className="gtag">{m.system.installed ? 'On this computer' : `Built into ${m.system.where}`}</span> : <Lic name={m.family} />;
+  return m.onPage ? <span className="gtag">On this page{usage ? ` · ${licenseBadge(usage.licenseType).text}` : ''}</span> : <Lic name={m.family} />;
 }
 
 /** Save and Details, then Try on page. Details leads to where to get the font. */
@@ -1056,7 +1060,7 @@ function MatchHero(p: MatchProps & { cut: ReturnType<typeof cutOut> | null }) {
       {p.cut && <PicStrip cut={p.cut} />}
       <div className="ihbody">
         <div className="nmrow">
-          <b>{x.m.family}{x.m.bold ? ' Bold' : ''}</b>
+          <b>{x.m.family}</b>
           <MatchBadge m={x.m} usage={x.usage} />
           <span className="grow" />
           <span className="pct" title={x.m.reason}>{x.m.score}% match</span>
@@ -1074,7 +1078,7 @@ function MatchRowA({ m, text, onPick }: { m: ImageMatch; text: string; onPick: (
   const g = useGoogleFontReady(m.onPage || m.system ? null : m.family);
   return (
     <button className="irowa" onClick={onPick} aria-label={`See ${m.family}`}>
-      <span className="nmrow"><b>{m.family}{m.bold ? ' Bold' : ''}</b>{m.onPage ? <span className="gtag">On this page</span> : m.system ? <span className="gtag">{m.system.installed ? 'On this computer' : `Built into ${m.system.where}`}</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
+      <span className="nmrow"><b>{m.family}</b>{m.onPage ? <span className="gtag">On this page</span> : <Lic name={m.family} />}<span className="grow" /><span className="pct">{m.score}%</span></span>
       <span className="ipv" dir="auto" style={{ fontFamily: m.system ? m.system.css : g.ready ? g.css : undefined, fontWeight: m.bold ? 700 : 400 }}>{text.trim() || m.family}</span>
     </button>
   );
@@ -1135,7 +1139,7 @@ function History({ onOpen, toast }: { onOpen: (j: ImageJob) => void; toast: (m: 
         {jobs.map((j, i) => {
           const res = j.results ?? [];
           const top = res[0];
-          const fonts = [...new Set(res.slice(0, 3).map((r) => `${r.family}${r.bold ? ' Bold' : ''}`))];
+          const fonts = [...new Set(res.slice(0, 3).map((r) => `${r.family}`))];
           const title = j.ocrText ? `“${j.ocrText}”` : KIND_NAME[j.source ?? 'upload'];
           return (
             <div key={j.id} className="histrow">

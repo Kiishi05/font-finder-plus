@@ -55,7 +55,8 @@ export async function runImageBench({ quiet = false, fonts = FONTS } = {}) {
       contents: `window.chrome = { runtime: { getURL: (p) => location.origin + '/' + p } };
         import { recognize } from './src/sidepanel/lib/ocr.ts';
         import { cutGlyphs } from './src/sidepanel/lib/imageprep.ts';
-        window.Bench = { recognize, cutGlyphs };`,
+        import { rerankByDrawing } from './src/sidepanel/lib/renderrank.ts';
+        window.Bench = { recognize, cutGlyphs, rerankByDrawing };`,
       resolveDir: root, loader: 'ts',
     },
     outfile: path.join(site, 'bench.js'), bundle: true, format: 'iife', logLevel: 'silent', loader: { '.json': 'json' },
@@ -130,14 +131,20 @@ export async function runImageBench({ quiet = false, fonts = FONTS } = {}) {
           if (!lines.length) return { read: '', glyphs: [] };
           const best = lines.map((l, i) => [i, l.confidence * Math.min(1, l.text.length / 12)]).sort((a, b) => b[1] - a[1])[0][0];
           const glyphs = window.Bench.cutGlyphs(c, [{ line: lines[best], index: best }], {});
+          window.__last = { c, line: lines[best] };
           return { read: lines[best].text, glyphs: glyphs.map((g) => ({ ci: g.ci, bits: Array.from(g.bits), aspect: g.aspect, h: g.h, bottom: g.bottom })) };
         }, { b64: Buffer.from(bytes).toString('base64'), text: TEXT, q });
         const glyphs = out.glyphs.map((g) => ({ ...g, bits: Uint8Array.from(g.bits) }));
-        const ranked = glyphs.length >= 2 ? m.orderImageMatches(m.rankFonts(ix, meta.families, meta.weights, glyphs, 60), 10) : [];
-        const names = ranked.map((r) => r.family);
-        const rank = names.findIndex((n) => n === fam || sameLetters(n, fam)) + 1 || 999;
         const score = (r) => Math.round(Math.max(0, Math.min(1, (r.total - 0.75) / 0.23)) * 100);
-        const row = { font: fam, quality: q.id, rank, read: out.read, letters: glyphs.length, top: ranked.slice(0, 3).map((r) => [r.family, score(r)]), lead: ranked.length > 1 ? score(ranked[0]) - score(ranked[1]) : 0 };
+        const ranked = glyphs.length >= 2 ? m.orderImageMatches(m.rankFonts(ix, meta.families, meta.weights, glyphs, 60), 10) : [];
+        let names = ranked.map((r) => r.family);
+        // DRAW=1: also the second check, words drawn in the likely fonts (as the app does).
+        if (process.env.DRAW && ranked.length) {
+          const list = ranked.map((r) => ({ family: r.family, bold: r.bold, score: score(r), reason: '', best: [], missing: 0, onPage: false }));
+          names = await page.evaluate(async (l) => (await window.Bench.rerankByDrawing(window.__last.c, [window.__last.line], l, (family, bold) => ({ family, bold, score: 0, reason: '', best: [], missing: 0, onPage: false }), 1)).map((x) => x.family), list);
+        }
+        const rank = names.findIndex((n) => n === fam || sameLetters(n, fam)) + 1 || 999;
+        const row = { font: fam, quality: q.id, rank, read: out.read, letters: glyphs.length, top: process.env.DRAW ? names.slice(0, 3).map((f) => [f, '']) : ranked.slice(0, 3).map((r) => [r.family, score(r)]), lead: ranked.length > 1 ? score(ranked[0]) - score(ranked[1]) : 0 };
         rows.push(row);
         if (!quiet) console.log(`${rank === 1 ? 'TOP1' : rank <= 5 ? 'TOP5' : 'MISS'}  ${q.id.padEnd(5)} ${fam.padEnd(20)} rank ${String(rank).padStart(3)}  read "${out.read.slice(0, 30)}"  got ${row.top.map(([f, s]) => `${f} ${s}`).join(' | ')}`);
       }

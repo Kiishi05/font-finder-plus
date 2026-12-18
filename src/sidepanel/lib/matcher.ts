@@ -73,9 +73,11 @@ function installed(css: string): boolean {
 let localFamilies: string[] = [];
 const localSet = new Set<string>();
 const NOT_LATIN_TEXT = /emoji|symbol|wingding|webding|dingbat|braille|ornament|lastresort|icon|marlett|bodoni ornaments|zapf dingbats|^\./i;
+// Fonts made for another alphabet (most Mac and Windows script fonts): their Latin letters are borrowed or an afterthought.
+const OTHER_SCRIPT = /sangam|devanagari|bangla|bengali|gurmukhi|gujarati|kannada|malayalam|oriya|odia|tamil|telugu|sinhala|myanmar|khmer|\blao\b|thai|thonburi|ayuthaya|krungthep|silom|sathu|tibetan|kokonor|mukta mahee|kohinoor|arabic|hebrew|kufi|naskh|nastaliq|farsi|urdu|baghdad|damascus|al bayan|al nile|al tarikh|beirut|diwan|muna|nadeem|sana|waseem|raanana|corsiva hebrew|mishafi|geeza|ethiopic|kefa|armenian|mshtakan|georgian|hiragino|pingfang|heiti|songti|kaiti|lantinghei|libian|weibei|xingkai|yuanti|hannotate|hanzipen|baoli|wawati|apple sd gothic|applemyungjo|applegothic|nanum|gungseo|pilgi|osaka|mincho|yu gothic|ms gothic|meiryo|malgun|microsoft (yahei|jhenghei)|simsun|simhei|nsimsun|dfkai|batang|gulim|dotum|sylfaen|ebrima|gadugi|javanese|leelawadee|mongolian|nirmala|tai le|yi baiti|phagspa|euphemia|plantagenet|inuktitut|cherokee|noto (sans|serif) (?!mono|display)[a-z]+ ?(ui)?$/i;
 export function useLocalFamilies(families: string[]): void {
   const known = new Set(meta.families.map((f) => f.toLowerCase()));
-  const next = [...new Set(families)].filter((f) => f && !known.has(f.toLowerCase()) && !NOT_LATIN_TEXT.test(f) && !SYSTEM_FONTS.some((x) => x.family === f)).slice(0, 600);
+  const next = [...new Set(families)].filter((f) => f && !known.has(f.toLowerCase()) && !NOT_LATIN_TEXT.test(f) && !OTHER_SCRIPT.test(f) && !SYSTEM_FONTS.some((x) => x.family === f)).slice(0, 600);
   if (next.join('|') === localFamilies.join('|')) return;
   localFamilies = next;
   systemPrints = null;

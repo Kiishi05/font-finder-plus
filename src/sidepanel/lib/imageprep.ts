@@ -147,6 +147,8 @@ export function finish(geo: HTMLCanvasElement, e: Edit): HTMLCanvasElement {
     d[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);
+  // Picture pixels per pixel of the original, for checks that draw text the same way.
+  out.dataset.scale = String(out.width / cw);
   return out;
 }
 
@@ -232,6 +234,7 @@ export function enlarge(img: HTMLCanvasElement, k: number): HTMLCanvasElement {
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, c.width, c.height);
+  c.dataset.scale = String((Number(img.dataset.scale) || 1) * k);
   return c;
 }
 

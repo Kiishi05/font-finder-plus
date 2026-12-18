@@ -56,7 +56,7 @@ try {
   const text = await panel.evaluate(() => (document.querySelector('.iresults') ?? document.querySelector('#allfonts'))?.textContent ?? '');
   const names = await panel.evaluate(() => [...document.querySelectorAll('.iresults .nmrow, #allfonts .nmrow')].map((b) => b.querySelector('b').textContent + ' ' + (b.querySelector('.pct')?.textContent ?? '')));
   check('a picture in the computer\'s own font is matched to SF Pro first', /^SF Pro/.test(names[0] ?? ''), names.slice(0, 4).join(', '));
-  check('it says the font is built into macOS', /Built into macOS/.test(text), text.slice(0, 160));
+  check('it says SF Pro comes with macOS and is free from Apple', /SF Pro comes with macOS/.test(text) && /Free from Apple/.test(text), text.slice(0, 160));
   await panel.screenshot({ path: path.join(out, 'panel-system-font.png'), fullPage: true });
 } finally {
   await ctx.close();
