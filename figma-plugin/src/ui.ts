@@ -511,7 +511,32 @@ let picBusy = false;
 let picAsked = '';
 const PIC_STEPS = ['Finding lines of text', 'Reading the letters', `Matching against ${n0(INDEX_COUNT)} fonts`, 'Choosing the closest'];
 const PIC_SEL_STEPS: [string, string[]] = ['How it works', ['Select an image layer on the canvas', 'Press Find fonts', 'Make text styles from what it finds']];
-const picRoles = (n: number) => (n === 1 ? ['Text'] : n === 2 ? ['Heading', 'Body'] : ['Heading', ...Array.from({ length: n - 2 }, (_, i) => (n === 3 ? 'Subheading' : `Subheading ${i + 1}`)), 'Body']);
+/**
+ * What each font does in the picture, from its text: short lines in capitals are
+ * labels, the font with the most running text is the body, the biggest of the
+ * rest is the heading. Fonts come biggest first.
+ */
+function picRoles(fonts: PicResult['fonts']): string[] {
+  if (fonts.length === 1) return ['Text'];
+  const info = fonts.map((f) => {
+    const text = f.lines.map((l) => l.text).join(' ');
+    const letters = text.replace(/[^A-Za-z]/g, '');
+    const caps = letters.length ? letters.replace(/[^A-Z]/g, '').length / letters.length : 0;
+    const words = text.split(/\s+/).filter(Boolean).length / Math.max(1, f.lines.length);
+    return { chars: text.length, label: caps > 0.8 && words <= 4, running: words >= 4 };
+  });
+  const roles: string[] = fonts.map((_, i) => (info[i].label ? 'Label' : ''));
+  const free = () => roles.map((r, i) => (r ? -1 : i)).filter((i) => i >= 0);
+  const head = free()[0];
+  if (head != null && free().length > 1) roles[head] = 'Heading';
+  const rest = free();
+  const body = rest.filter((i) => info[i].running).sort((a, b) => info[b].chars - info[a].chars)[0] ?? rest[rest.length - 1];
+  if (body != null) roles[body] = 'Body';
+  const subs = free();
+  subs.forEach((i, k) => (roles[i] = subs.length > 1 ? `Subheading ${k + 1}` : 'Subheading'));
+  if (!roles.includes('Heading') && roles[0] === 'Label' && roles.filter((r) => r === 'Label').length > 1) roles[0] = 'Heading';
+  return roles;
+}
 const picFamily = (i: number) => picTo.get(i) ?? picRes!.fonts[i].matches[0].family;
 /**
  * Every line read in the picture, for Copy as editable text: each in its matched font,
@@ -572,7 +597,7 @@ function picHtml() {
   if (!r.fonts.length) {
     return { body: `${top}${estate({ title: r.lines ? 'No font to match' : 'No text found', text: r.lines ? 'The text is too short or too small to match.<br>Try a closer crop of the words.' : 'Try a picture with clearer or larger text.', actions: '<button class="btn" data-go="pic-select">Pick another image</button>' })}` };
   }
-  const roles = picRoles(r.fonts.length);
+  const roles = picRoles(r.fonts);
   return {
     body: `${top}
     <section class="card"><div class="thumbrow">${picThumb()}<div class="stline"><div class="t"><small>${esc(pic?.name ?? 'Picture')} · ${plural(r.lines, 'line')}</small><b>${plural(r.fonts.length, 'font')} found</b></div></div></div></section>
@@ -827,7 +852,7 @@ function handleText(t: string) {
   post({ type: 'check', payload: p });
 }
 
-function startBuild(naming?: 'site' | 'role', prefix?: string) {
+function startBuild(naming?: 'site' | 'role', prefix?: string, replace?: string) {
   const p = payload;
   if (!p || !status) return;
   buildError = '';
@@ -841,7 +866,7 @@ function startBuild(naming?: 'site' | 'role', prefix?: string) {
     type: 'build',
     payload: p,
     choices: p.fonts.map((f) => ({ key: f.key, family: currentStandIn(f) })),
-    opts: { ...opts, naming: naming ?? settings.naming, prefix },
+    opts: { ...opts, naming: naming ?? settings.naming, prefix, replace },
   });
 }
 
@@ -942,11 +967,29 @@ let tsStyles: Record<string, number> = {};
 let tsMade = false;
 /** Type systems already in this file ("Fraunces and Inter · Phone"). */
 let tsSites: string[] = [];
+/** The style folder each type system in this file uses ("Website"). */
+let tsFolders: Record<string, string> = {};
 const platLabel = (p: Platform) => (p === 'web' ? 'Website' : p === 'phone' ? 'Phone' : p === 'tablet' ? 'Tablet' : 'Desktop');
 /** The name a type system gets: its fonts, then what it is made for. */
 function tsName() {
   const i = tsInput();
   return `${same(i.heading, i.body) ? `${i.heading}` : `${i.heading} and ${i.body}`} · ${platLabel(ts.platform)}`;
+}
+
+/** The type system already in this platform's style folder ("Website"), if any. */
+function tsOccupant(): string | null {
+  const folder = platLabel(ts.platform);
+  return tsSites.find((x) => (tsFolders[x] ?? folder) === folder && x.endsWith(`· ${folder}`)) ?? null;
+}
+
+/** A folder of its own for a second type system: "Website · Playfair Display + Geist". */
+function tsOwnFolder(): string {
+  const i = tsInput();
+  const base = `${platLabel(ts.platform)} · ${same(i.heading, i.body) ? i.heading : `${i.heading} + ${i.body}`}`;
+  const taken = new Set(Object.values(tsFolders));
+  let name = base;
+  for (let k = 2; taken.has(name); k++) name = `${base} ${k}`;
+  return name;
 }
 const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** The family as Figma spells it, or null when this Figma does not have it. */
@@ -1068,7 +1111,10 @@ function tsHtml() {
   const advice = ready ? dedupeSwaps(adviseType(i, (f) => !!tsHas(f))) : [];
   const issues = advice.filter((a) => a.tone !== 'ok');
   const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
-  const again = ready && tsSites.includes(tsName());
+  const occupant = ready ? tsOccupant() : null;
+  const again = ready && (tsSites.includes(tsName()) || occupant === tsName());
+  // Another type system already in this platform's folder: replace it, or keep both.
+  const other = ready && !tsMade && occupant && occupant !== tsName() ? occupant : null;
   const preview = ready ? makeTypeSystem(i).styles : [];
   const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'mono' };
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
@@ -1081,17 +1127,20 @@ function tsHtml() {
     <section class="card"><div class="ht"><h3>Industry</h3><p>Fynder checks the fonts suit it.</p></div>
       ${industryField()}</section>
     ${issues.length ? `<div class="label"><h2>Advice</h2><span class="count">${plural(issues.length, 'change')}</span></div>
-    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}${a.swaps?.length ? ' Try one of these:' : ''}</p>${a.swaps?.length ? `<div class="tspick">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}"><span${ff(w.family)}>${esc(w.family)}</span></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
+    <section class="card"><div class="tsissues">${issues.map((a) => `<div class="tsissue ${a.tone}"><b>${esc(a.title)}</b><p>${esc(a.text)}${a.swaps?.length && !a.text.endsWith(':') ? ' Try one of these:' : ''}</p>${a.swaps?.length ? `<div class="tspick">${a.swaps.map((w) => `<button class="tsswap" data-tsswap="${w.role}:${esc(w.family)}"><span${ff(w.family)}>${esc(w.family)}</span></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : ''}
     ${preview.length ? `<div class="label"><h2>What you get</h2><span class="count">${plural(preview.length, 'style')}</span></div>
     <section class="card tswhat"><div class="tsgroups">${groups.map(({ g, list }) => `<div class="tsg"><div class="t"><b>${g === 'Code' ? 'Mono' : esc(g)}</b><span>${esc(joinLabels(list.map((st) => st.label ?? st.name)))}</span></div><div class="f"><b>${[...new Set(list.map((st) => st.fontName))].map((f) => `<span${ff(f)}>${esc(f)}</span>`).join(', ')}</b><span>${sizeRange(list.map((st) => st.size))}</span></div></div>`).join('')}</div>
       ${tsAll ? `<div class="tslist">${preview.map((st) => `<div><span class="n">${esc(st.label ?? st.name)}</span><span class="v">${esc(st.fontName)} ${st.weight} · ${num(st.size)}/${st.lineHeight ? num(st.lineHeight) : 'auto'}${st.screens ? ` <em>${num(st.screens.phone!.size)} on phones</em>` : ''}</span></div>`).join('')}</div>` : ''}
       <button class="btn sec wide" id="tsall" aria-expanded="${tsAll}">${tsAll ? 'Hide sizes' : 'See every size'}</button>
       <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,
-    foot: `${again ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}This ${esc(platLabel(ts.platform).toLowerCase())} type system is already in this file. Making it again updates it.</p>` : ''}<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>${again ? 'Update type system' : 'Make type system'}</button>`,
+    foot: other
+      ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}<span>This file already has a ${esc(platLabel(ts.platform).toLowerCase())} type system: <b>${esc(other.replace(/ · [^·]+$/, ''))}</b>. Replace it, or keep both.</span></p><button class="btn pri wide" id="tsreplace">Replace it</button><button class="btn sec wide" id="tskeep">Keep both</button>`
+      : `${again ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}This ${esc(platLabel(ts.platform).toLowerCase())} type system is already in this file. Making it again updates it.</p>` : ''}<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>${again ? 'Update type system' : 'Make type system'}</button>`,
   };
 }
 
-function makeTs() {
+/** `replace`: the type system this one takes the place of. `keep`: a folder of its own, beside the other one. */
+function makeTs(mode: 'make' | 'replace' | 'keep' = 'make') {
   const i = tsInput();
   if (!i.heading || !i.body) return;
   const name = tsName();
@@ -1105,8 +1154,17 @@ function makeTs() {
   opts.specimen = true;
   opts.screens = i.platform === 'web';
   tsMade = true;
+  const occupant = tsOccupant();
+  const folder = mode === 'keep' ? tsOwnFolder() : platLabel(i.platform);
+  // Making the same one again updates it: its old page goes, like a replace.
+  const replace = mode === 'replace' ? occupant ?? undefined : tsSites.includes(name) ? name : undefined;
+  if (replace && replace !== name) {
+    tsSites = tsSites.filter((x) => x !== replace);
+    delete tsFolders[replace];
+  }
   if (!tsSites.includes(name)) tsSites.push(name);
-  startBuild('role', platLabel(i.platform));
+  tsFolders[name] = folder;
+  startBuild('role', folder, replace);
 }
 
 // ------------------------------------------------------------- events
@@ -1204,6 +1262,8 @@ document.addEventListener('click', (e) => {
     return render();
   }
   if (q('#tsmake')) return makeTs();
+  if (q('#tsreplace')) return makeTs('replace');
+  if (q('#tskeep')) return makeTs('keep');
   if (q('#pictext') && picRes) {
     picBusy = true;
     render();
@@ -1416,6 +1476,7 @@ window.onmessage = (e: MessageEvent) => {
     onProgress(String(msg.msg ?? ''));
   } else if (msg.type === 'ts-sites' && Array.isArray(msg.list)) {
     tsSites = msg.list as string[];
+    tsFolders = (msg.folders as Record<string, string>) ?? {};
     if (screen === 'ts') render();
   } else if (msg.type === 'families' && Array.isArray(msg.list)) {
     tsFams = msg.list as string[];

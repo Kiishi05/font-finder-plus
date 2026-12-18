@@ -167,7 +167,7 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
   // Never suggest a font that the industry advice would then flag.
   const suits = (f: string) => { const st = styleOf(f); return !st || !(ind0.off ?? []).includes(st); };
   const pick = (role: FontRole, list: string[], not: string[] = []) =>
-    [...new Set(list)].filter((f) => has(f) && suits(f) && !not.some((n) => same(n, f))).slice(0, 3).map((family) => ({ role, family }));
+    [...new Set(list)].filter((f) => has(f) && suits(f) && ![...not, i.heading, i.body, i.code ?? ''].some((n) => n && same(n, f))).slice(0, 3).map((family) => ({ role, family }));
   const hShape = shapeOf(i.heading);
   const bShape = shapeOf(i.body);
   const ind = INDUSTRIES[i.industry];
@@ -189,10 +189,13 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     } else if (styleOf(i.heading) === 'condensed' && styleOf(i.body) !== 'condensed') {
       out.push({ tone: 'ok', title: 'Clear contrast', text: `Tall, narrow headings stand apart from a regular-width body.` });
     } else if (hk === bk && (hk === 'sans' || hk === 'serif')) {
-      const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05;
-      const heads = bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [];
-      if (close) out.push({ tone: 'warn', title: 'These two look almost the same', text: `Two ${kindWord(hk)}s this close look like a mistake.`, swaps: [...pick('heading', [i.body], [i.heading]), ...pick('heading', heads, [i.heading, i.body])].slice(0, 3) });
-      else out.push({ tone: 'info', title: `Two ${kindWord(hk)}s together`, text: `Works only when headings are clearly bolder.`, swaps: pick('heading', heads, [i.heading, i.body]) });
+      // Almost the same only when the letters match too: the same a and g, the same contrast and openness.
+      const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05
+        && hShape.g2 === bShape.g2 && hShape.a2 === bShape.a2 && Math.abs((hShape.contrast ?? 1) - (bShape.contrast ?? 1)) < 0.12 && Math.abs((hShape.ap ?? 0) - (bShape.ap ?? 0)) < 0.05;
+      // Headings that suit the industry first, then proven partners for the body font.
+      const heads = [...(i.industry === 'other' ? [] : ind.heading), ...(bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [])].filter((f) => styleOf(f) !== styleOf(i.body));
+      if (close) out.push({ tone: 'warn', title: `${i.heading} and ${i.body} look almost the same`, text: `Two ${kindWord(hk)}s this alike look like a mistake. Change the heading to one of these:`, swaps: pick('heading', heads) });
+      else out.push({ tone: 'info', title: `${i.heading} and ${i.body} are both ${kindWord(hk)}s`, text: `Fine when headings are clearly bolder. For more contrast, try a heading like:`, swaps: pick('heading', heads) });
     } else if (hk === 'mono') {
       out.push({ tone: 'info', title: 'A mono heading feels technical', text: `Good for developer tools. Elsewhere a ${kindWord(bk === 'serif' ? 'sans' : 'serif')} heading feels warmer.` });
     } else {
@@ -235,6 +238,9 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
     if (misses.length) out.push(...misses);
     else out.push({ tone: 'ok', title: `Suits ${lowerLabel(ind.label)}`, text: ind.fits });
   }
+  // One note about the heading is enough: the industry's own suggestion wins over "both sans serifs".
+  const both = out.find((a) => a.tone === 'info' && / are both /.test(a.title));
+  if (both && out.some((a) => a !== both && a.swaps?.some((w) => w.role === 'heading'))) out.splice(out.indexOf(both), 1);
   return out;
 }
 

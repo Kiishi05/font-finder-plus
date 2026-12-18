@@ -297,6 +297,9 @@ await frame.click('[data-tsplat="phone"]');
 await frame.click('#tsall');
 check('a phone app gets phone sizes and no modes', (await frame.locator('.tslist > div').count()) === 13 && !/on phones/.test(await frame.innerText('.tslist')) && /Display/.test(await frame.innerText('.tslist')));
 await frame.click('[data-tsplat="web"]');
+await tell({ type: 'ts-sites', list: ['Bricolage Grotesque and Geist · Website'], folders: { 'Bricolage Grotesque and Geist · Website': 'Website' } });
+check('another website type system in the file: Replace it or Keep both, naming the one there', (await frame.locator('#tsreplace').count()) === 1 && (await frame.locator('#tskeep').count()) === 1 && (await frame.locator('#tsmake').count()) === 0 && /already has a website type system: Bricolage Grotesque and Geist\. Replace it, or keep both\./.test(await frame.innerText('.tsagain')), await frame.innerText('.tsagain').catch(() => ''));
+await shot('ts-replace-or-keep');
 await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone'] });
 check('a type system for another screen is new, not an update', (await frame.innerText('#tsmake')) === 'Make type system' && (await frame.locator('.tsagain').count()) === 0, await frame.innerText('#tsmake'));
 await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone', `${await slotVal('heading')} and ${await slotVal('body')} · Website`] });
@@ -317,10 +320,31 @@ check('Make type system builds 13 styles with the style guide and screen modes, 
     await page.waitForTimeout(200);
     await shot('ts-done');
   }
+  {
+    // A second website type system: Replace takes the old one's place, Keep both sits beside it.
+    const renv = fakeFigma([...base]);
+    await startPlugin(renv, code);
+    // The old one has a Mono too, so a leftover style can be seen going.
+    const oldWithMono = JSON.parse(JSON.stringify(tb.payload));
+    oldWithMono.site.host = 'Old Pair · Website';
+    await run(renv, { type: 'build', payload: oldWithMono, choices: [], opts: tb.opts });
+    const before = renv.log.styles.length;
+    const newOne = JSON.parse(JSON.stringify(tb.payload));
+    newOne.styles = newOne.styles.filter((x) => x.group !== 'Code');
+    await run(renv, { type: 'build', payload: newOne, choices: [], opts: { ...tb.opts, prefix: 'Website', replace: 'Old Pair · Website' } });
+    const left = (await renv.figma.getLocalTextStylesAsync()).map((x) => x.name);
+    check('Replace it: one style guide page, the old variables gone, styles updated in place, leftovers removed', renv.log.pages.length === 1 && renv.log.pages[0].name === `Typography · ${newOne.site.host}` && (renv.log.removedCollections ?? []).includes('Typography · Old Pair · Website') && !left.some((n) => /Code/.test(n)) && left.length === newOne.styles.length && before === 13, `${renv.log.pages.map((x) => x.name)} | ${left.length} styles | ${renv.log.removedCollections}`);
+    const kenv = fakeFigma([...base]);
+    await startPlugin(kenv, code);
+    await run(kenv, { type: 'build', payload: oldWithMono, choices: [], opts: tb.opts });
+    await run(kenv, { type: 'build', payload: tb.payload, choices: [], opts: { ...tb.opts, prefix: 'Website · Fraunces + Source Serif 4' } });
+    const all = (await kenv.figma.getLocalTextStylesAsync()).map((x) => x.name);
+    check('Keep both: two pages, two sets of styles in their own folders', kenv.log.pages.length === 2 && all.filter((n) => n.startsWith('Website/')).length === 13 && all.filter((n) => n.startsWith('Website · Fraunces + Source Serif 4/')).length === 13, `${kenv.log.pages.map((x) => x.name).join(' | ')} | ${all.length}`);
+  }
   check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Website/Headings/Heading 1') && names.includes('Website/Code/Code') && / · Website$/.test(tb.payload.site.host), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
   // Then a phone version of the same fonts: it is added next to the website one, not over it.
   const phone = { ...tb.payload, site: { ...tb.payload.site, host: tb.payload.site.host.replace(/Website$/, 'Phone'), title: tb.payload.site.host.replace(/Website$/, 'Phone') } };
-  await run(benv, { type: 'build', payload: phone, choices: [], opts: { ...tb.opts, prefix: 'Phone', screens: false } });
+  await run(benv, { type: 'build', payload: phone, choices: [], opts: { ...tb.opts, prefix: 'Phone', screens: false, replace: undefined } });
   const after = benv.log.styles.map((x) => x.name);
   check('a phone type system sits next to the website one, nothing replaced', after.includes('Website/Headings/Heading 1') && after.includes('Phone/Headings/Heading 1') && after.filter((n) => n.startsWith('Website/')).length === 13 && benv.log.pages.length === 2, `${after.length} styles, ${benv.log.pages.length} pages`);
   const [sites] = (await run(benv, { type: 'ts-sites' })).filter((m) => m.type === 'ts-sites');

@@ -9,6 +9,7 @@ import { imageVerdict, type Verdict } from '../../../shared/imagerank';
 import { knownFont, licenceTypeFor } from '../../../shared/licences';
 import { CATALOGUES_CHECKED, SOURCE_NAME, allFreeFonts, freeFont, freeLicenceLabel } from '../../../shared/freecatalog';
 import { closeSpellings, wordLooksLike } from '../../lib/wordcheck';
+import { rerankByDrawing } from '../../lib/renderrank';
 import type { PageScan } from '../../../shared/types';
 import { db } from '../../../shared/db';
 import { Icon } from '../../components/Icon';
@@ -44,6 +45,8 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 
 /** The best match of one block, for the Recent list. */
 export interface BlockSummary { family: string; bold: boolean; score: number; reason: string; text: string; size: number }
+
+const blankMatch = (family: string, bold: boolean): ImageMatch => ({ family, bold, score: 0, reason: '', best: [], missing: 0, onPage: false });
 
 export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, onOpenFontId, toast, onDone, headExtra, hidden }: {
   image: HTMLCanvasElement;
@@ -127,13 +130,12 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
             }
           }
         }
-        // Re-rank the closest fonts by how the whole word looks when drawn in each.
+        // Re-rank by drawing: the words read here are drawn in the closest fonts (and the fonts most
+        // sites use) and compared with the picture. Fonts of this page stay first.
         let ranked = all;
-        if (single && all.length) {
-          const top = all.filter((m) => !m.onPage).slice(0, 6);
-          const words = await Promise.all(top.map((m) => wordLooksLike(image, b.box, b.text.trim(), m.family, m.bold, m.system?.css)));
-          const mixed = top.map((m, k) => ({ ...m, score: words[k] ? Math.round(m.score * 0.5 + words[k] * 100 * 0.5) : Math.round(m.score * 0.8) }));
-          ranked = [...all.filter((m) => m.onPage), ...mixed.sort((x, y) => y.score - x.score), ...all.filter((m) => !m.onPage).slice(6)];
+        if (all.length) {
+          const drawnRank = await rerankByDrawing(image, b.lines.map((l) => l.line), all.filter((m) => !m.onPage), blankMatch).catch(() => null);
+          if (drawnRank) ranked = [...all.filter((m) => m.onPage), ...drawnRank];
         }
         let matches = ranked.slice(0, 4);
         let verdict = imageVerdict(matches.map((m) => m.score), glyphs.length);
@@ -176,7 +178,11 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         // their size, so each keeps its own comparison and the scores are averaged.
         const sizes = g.map((i) => blockSize(blocks[i]));
         const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
-        const all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        let all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        if (all.length) {
+          const drawnRank = await rerankByDrawing(image, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), all.filter((m) => !m.onPage), blankMatch).catch(() => null);
+          if (drawnRank) all = [...all.filter((m) => m.onPage), ...drawnRank];
+        }
         if (!live) return;
         if (!all.length) continue;
         const matches = all.slice(0, 4);
@@ -382,7 +388,13 @@ export function Cmp({ cut, label, sample, css, bold, family }: { cut: { url: str
 }
 
 /** The licence badge for a font name: green only for free, amber for paid, a grey ring when unknown. */
+/** Fonts that come with a computer: Apple's own are free to use for Apple apps, the rest are commercial. */
+const APPLE_FREE = new Set(['SF Pro', 'SF Pro Rounded', 'SF Pro Display', 'SF Pro Text', 'SF Compact', 'SF Mono', 'New York']);
+const BUNDLED: Record<string, string> = { 'Helvetica Neue': 'macOS', Helvetica: 'macOS', 'Avenir Next': 'macOS', Menlo: 'macOS', 'Segoe UI': 'Windows', Calibri: 'Windows', Consolas: 'Windows', Arial: 'Mac and Windows', Georgia: 'Mac and Windows', 'Times New Roman': 'Mac and Windows', Verdana: 'Mac and Windows' };
+
 export function licOf(name: string): { tone: 'free' | 'warn' | 'neutral'; text: string; title: string } {
+  if (APPLE_FREE.has(name)) return { tone: 'free', text: 'Free from Apple', title: 'Free from Apple to design and build Apple apps. It comes with macOS. Not licensed for websites or other platforms.' };
+  if (BUNDLED[name]) return { tone: 'warn', text: 'Commercial', title: `Comes with ${BUNDLED[name]}, but it is a commercial font. Using it anywhere else needs a licence.` };
   const gf = googleFamily(name);
   if (gf) return { tone: 'free', text: 'Free', title: `Free · ${gf.l && gf.l in LICENSE_LABEL ? LICENSE_LABEL[gf.l as keyof typeof LICENSE_LABEL] : 'Google Fonts'}` };
   const free = freeFont(name);
@@ -469,7 +481,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   const aboutName = !!named && !!m && nameDiffers && result?.nameCheck !== 'differs';
   const differs = !!named && !!m && result?.nameCheck === 'differs';
   const subjectFamily = confirmed || aboutName ? named!.name : m?.family ?? '';
-  const subject = confirmed || aboutName ? named!.name : m ? `${m.family}${m.bold ? ' Bold' : ''}` : '';
+  const subject = confirmed || aboutName ? named!.name : m ? `${m.family}` : '';
   const k = named ? knownFont(named.name) : null;
   const showChips = !!result && close.length > 1 && !confirmed;
   const pageFont = !!m?.onPage && !aboutName && !confirmed;
@@ -486,7 +498,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
           : <>{named!.name} is not in the font lists we check, so its letters cannot be compared. Closest free: {m.family} {m.score}%.</>;
     } else if (differs) status = <>The image names {named!.name}, but these letters look different. <span className="nlinks"><button className="linkbtn" onClick={() => onOpen(named!.name)}>Details for {named!.name}</button><WhereToGet name={named!.name} /></span></>;
     else if (pageFont) status = <>A font this page uses. Its letters match the picture.</>;
-    else if (systemFont) status = verdict === 'exact' ? <>Exact match. {m.family} is {m.system!.installed ? 'installed on this computer' : `built into ${m.system!.where}`}, so you already have it there.</> : <>Closest match. {m.family} is {m.system!.installed ? 'installed on this computer' : `built into ${m.system!.where}`}.</>;
+    else if (systemFont) status = verdict === 'exact' ? <>Exact match. {m.family} {m.system!.installed ? 'is installed on this computer' : `comes with ${m.system!.where}`}, so you already have it there.</> : <>Closest match. {m.family} {m.system!.installed ? 'is installed on this computer' : `comes with ${m.system!.where}`}.</>;
     else if (verdict === 'exact') status = <>Exact match. Likely this font: its letters line up very closely.</>;
     else if (verdict === 'unlikely') status = <>No free font is a close match, so it is probably commercial or made for this design. This is the nearest free one.</>;
     else status = <>{named ? 'Closest free font by its letters.' : 'Closest free font. No name in the picture, so it is matched by its letters.'}</>;
@@ -497,7 +509,7 @@ function BlockCard({ i, block, members, places = 1, image, result, named, picked
   const head = result && m ? (
     <div className="nmrow">
       <b>{subject}</b>
-      {pageFont ? <span className="gtag">On this page</span> : systemFont ? <span className="gtag">{m.system!.installed ? 'On this computer' : `Built into ${m.system!.where}`}</span> : <Lic name={subjectFamily} />}
+      {pageFont ? <span className="gtag">On this page</span> : <Lic name={subjectFamily} />}
       <span className="grow" />
       <Score m={m} letters={result.letters} />
     </div>

@@ -35,5 +35,16 @@ for (const [h, b, ind] of right) {
 }
 check('one-weight display serif gets no "thin" note', !advise('Instrument Serif', 'Inter', 'art').some((x) => /thin/i.test(x.title)));
 check('labels keep AI and Web3', advise('Inter', 'Inter', 'ai').some((x) => x.title === 'Suits AI products') && advise('Space Grotesk', 'Inter', 'crypto').some((x) => x.title === 'Suits crypto and Web3'));
+// "Almost the same" names both fonts, and only when their letters really match.
+{
+  const a = m.adviseType({ heading: 'Bricolage Grotesque', body: 'Geist', code: 'Geist Mono', platform: 'web', industry: 'kids' }, () => true);
+  check('Bricolage Grotesque and Geist are not called almost the same', !a.some((x) => /almost the same/.test(x.title)), a.map((x) => x.title).join(' | '));
+  check('no advice suggests a font already picked', a.every((x) => !(x.swaps ?? []).some((w) => ['Bricolage Grotesque', 'Geist', 'Geist Mono'].includes(w.family))));
+  check('one heading note for kids, not two', a.filter((x) => (x.swaps ?? []).some((w) => w.role === 'heading')).length === 1);
+  const r = advise('Roboto', 'Inter', 'tech');
+  const w = r.find((x) => /almost the same/.test(x.title));
+  check('Roboto and Inter are flagged, naming both', w?.title === 'Roboto and Inter look almost the same', r.map((x) => x.title).join(' | '));
+  check('  and the swaps are not more of the same', !!w?.swaps?.length && w.swaps.every((s) => !['Roboto', 'Inter'].includes(s.family) && m.styleOf(s.family) !== 'grotesk'), w?.swaps?.map((s) => s.family).join(', '));
+}
 console.log(`\n${pass}/${pass + fail} checks passed`);
 process.exit(fail ? 1 : 0);

@@ -43,9 +43,10 @@ export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[])
 /** The kind of font a list points to: serif, sans, mono, script or display. */
 function kindOf(l: ImageMatch[] | null): string {
   const votes = new Map<string, number>();
-  for (const m of (l ?? []).slice(0, 5)) {
-    const c = googleFamily(m.family)?.c ?? 'sans';
-    votes.set(c, (votes.get(c) ?? 0) + Math.max(1, m.score));
+  // The best match counts three times: it is the one most likely right.
+  for (const [k, m] of (l ?? []).slice(0, 5).entries()) {
+    const c = googleFamily(m.family)?.c ?? (/mono/i.test(m.family) ? 'mono' : 'sans');
+    votes.set(c, (votes.get(c) ?? 0) + Math.max(1, m.score) * (k === 0 ? 3 : 1));
   }
   return [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'sans';
 }
@@ -76,7 +77,8 @@ function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: b
         if (out[i].some((k) => fixed[k]) || out[j].some((k) => fixed[k])) continue;
         const ki = kindOf(lead(out[i])), kj = kindOf(lead(out[j]));
         // Too many groups: a sans read as "display" may still join a sans. A mono never joins another kind.
-        if (ki !== kj && (out.length <= MAX || ki === 'mono' || kj === 'mono')) continue;
+        // A serif never joins a sans either: only a font read as display may join another kind.
+        if (ki !== kj && (out.length <= MAX || (ki !== 'display' && kj !== 'display'))) continue;
         const v = sim(out[i], out[j]) - (ki !== kj ? 0.2 : 0);
         if (!best || v > best[2]) best = [i, j, v];
       }

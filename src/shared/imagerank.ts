@@ -22,7 +22,10 @@ const SYSTEM_LIFT = 0.009;
 export function orderImageMatches<T extends Ranked>(list: T[], limit: number): T[] {
   // A font built into this computer wins a near tie: a screenshot of this computer is set in it
   // (SF Pro over Miranda Sans for a Mac Finder window).
-  const lift = (r: T) => r.total + (r.system ? SYSTEM_LIFT : 0);
+  // The lift is part of the score shown: the browser draws these fonts a little differently from a
+  // screenshot (smoothing, hinting), so their raw score runs low by about this much.
+  list = list.map((r) => (r.system ? { ...r, total: r.total + SYSTEM_LIFT } : r));
+  const lift = (r: T) => r.total;
   const sorted = list.filter((r) => r.onPage || r.system || !skip(r.family)).sort((a, b) => lift(b) - lift(a));
   // Near ties (the same drawings, e.g. Inter and Inter Tight): the better known family first.
   const out: T[] = [];

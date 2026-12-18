@@ -4,6 +4,7 @@ import { googleFamily } from '../../src/shared/catalog';
 import { freeFont } from '../../src/shared/freecatalog';
 import { imageVerdict, type Verdict } from '../../src/shared/imagerank';
 import { averaged, blockSize, blocksFor, sameFontGroups, settleWeak } from '../../src/sidepanel/lib/fontgroups';
+import { drawnSize, rerankByDrawing } from '../../src/sidepanel/lib/renderrank';
 import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, readingSize, scaleLine } from '../../src/sidepanel/lib/imageprep';
 import { matchGlyphs, setMatcherSource, type ImageMatch } from '../../src/sidepanel/lib/matcher';
 import { recognize, setOcrSource, type OcrLine } from '../../src/sidepanel/lib/ocr';
@@ -17,7 +18,7 @@ export interface PicFont {
   size: number;
   /** The lines set in this font, top to bottom, with their boxes in the picture's pixels. */
   lines: PicBox[];
-  /** A crop of its first line, as a data URL. */
+  /** A crop of its longest line, as a data URL. */
   crop: string;
 }
 export interface PicBox { text: string; x: number; y: number; w: number; h: number; /** Ink colour, #RRGGBB. */ color?: string }
@@ -104,9 +105,11 @@ function inkOf(px: ImageData, b: { x: number; y: number; w: number; h: number },
 }
 
 function cropOf(src: HTMLCanvasElement, b: { x: number; y: number; w: number; h: number }): string {
-  const pad = Math.round(b.h * 0.25);
-  const x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad);
-  const w = Math.min(src.width - x, b.w + pad * 2), h = Math.min(src.height - y, b.h + pad * 2);
+  // A little room around the words, less above and below so the next line stays out.
+  // A long line is cut to its first words, so they stay big enough to read.
+  const pad = Math.round(b.h * 0.25), padY = Math.round(b.h * 0.12);
+  const x = Math.max(0, b.x - pad), y = Math.max(0, b.y - padY);
+  const w = Math.min(src.width - x, b.w + pad * 2, b.h * 14), h = Math.min(src.height - y, b.h + padY * 2);
   const k = Math.min(2, 128 / Math.max(1, h), 560 / Math.max(1, w));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * k));
@@ -141,7 +144,9 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
   const lists: ImageMatch[][] = [];
   for (let i = 0; i < blocks.length; i++) {
     const glyphs = cutGlyphs(img, blocks[i].lines, {});
-    lists.push(glyphs.length >= 2 ? await matchGlyphs(glyphs, glyphs.length < 4 ? 600 : 80).catch(() => []) : []);
+    const raw = glyphs.length >= 2 ? await matchGlyphs(glyphs, glyphs.length < 4 ? 600 : 80).catch(() => []) : [];
+    // Whole words drawn in the likely fonts (and the common ones) and compared with the picture.
+    lists.push(raw.length ? await rerankByDrawing(img, blocks[i].lines.map((l) => l.line), raw, blank).catch(() => raw) : raw);
     step(2, `${i + 1} of ${blocks.length}`, (i + 1) / blocks.length);
   }
   const allGroups = settleWeak(sameFontGroups(lists, blocks.map(() => false)), lists, blocks.map((b) => b.text.replace(/\W/g, '').length), blocks.map(() => false)).groups;
@@ -159,14 +164,17 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
       const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
       all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : await matchGlyphs(glyphs, 80).catch(() => all);
     }
+    // Whole words drawn in the likely fonts (and the common ones) and compared with the picture.
+    if (g.length > 1) all = await rerankByDrawing(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), all, blank).catch(() => all);
+    if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('DBG', blocks[g[0]].text.slice(0, 30), '|', all.slice(0, 8).map((m) => `${m.family}:${m.score}${m.bold ? 'b' : ''}`).join(', '));
     // Only real look-alikes: the best, then others over 30% and within 5 points of it.
     const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - 5)).slice(0, 4);
     if (!top.length) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.
-    const size = Math.round(Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
-    fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), size, lines: ls.map(box), crop: cropOf(original, box(ls[0])) });
+    const size = Math.round(drawnSize(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), top[0].family, top[0].bold) ?? Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
+    fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
   }
   // Two results naming the same family (a bold header row and the list under it) are one font.
   for (let a = 0; a < fonts.length; a++) {
@@ -184,6 +192,8 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
   step(3, `${fonts.length} ${fonts.length === 1 ? 'font' : 'fonts'}`);
   return { width: original.width, height: original.height, lines: lines.length, fonts, bg: hex(...bgRgb), others };
 }
+
+const blank = (family: string, bold: boolean): ImageMatch => ({ family, bold, score: 0, reason: '', best: [], missing: 0, onPage: false });
 
 function boxOf(l: OcrLine, k: number, px: ImageData, bg: [number, number, number]): PicBox {
   const b = { text: l.text, x: Math.round(l.bbox.x0 / k), y: Math.round(l.bbox.y0 / k), w: Math.round((l.bbox.x1 - l.bbox.x0) / k), h: Math.round((l.bbox.y1 - l.bbox.y0) / k) };

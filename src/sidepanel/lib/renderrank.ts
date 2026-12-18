@@ -1,0 +1,402 @@
+// A second opinion on a picture's font: the words read in the picture are drawn
+// in each likely font and compared with the picture, pixel by pixel. Letter
+// shapes cut from small text (a screenshot of a web page) are often too rough
+// to tell fonts apart, while whole words keep each font's widths, spacing and
+// heights. Candidates are the letter matcher's best few plus the fonts most
+// websites use, so a common font is found even when the letters were too small.
+import { googleFamily } from '../../shared/catalog';
+import { fontshareFamily } from '../../shared/freecatalog';
+import type { ImageMatch } from './matcher';
+import type { OcrLine } from './ocr';
+
+const H = 32;
+
+/** Fonts most web pages and apps are set in. Checked for every picture of text. */
+export const COMMON_FONTS = [
+  'Inter', 'Geist', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Source Sans 3', 'Noto Sans', 'IBM Plex Sans',
+  'DM Sans', 'Manrope', 'Work Sans', 'Nunito Sans', 'Nunito', 'Figtree', 'Plus Jakarta Sans', 'Outfit', 'Space Grotesk',
+  'Instrument Sans', 'Satoshi', 'General Sans', 'Switzer', 'Raleway', 'Rubik', 'Mulish', 'Karla', 'Public Sans', 'Archivo',
+  'Barlow', 'Sora', 'Urbanist', 'Lexend', 'Onest', 'Hanken Grotesk', 'Schibsted Grotesk', 'Bricolage Grotesque', 'Oswald',
+  'Geist Mono', 'JetBrains Mono', 'IBM Plex Mono', 'Space Mono', 'Roboto Mono', 'DM Mono', 'Fira Code', 'Source Code Pro', 'Inconsolata',
+  'Playfair Display', 'Lora', 'Merriweather', 'Instrument Serif', 'Fraunces', 'EB Garamond', 'Cormorant Garamond', 'Libre Baskerville',
+  'DM Serif Display', 'Newsreader', 'Source Serif 4', 'Crimson Pro', 'PT Serif', 'Libre Caslon Text', 'Cormorant',
+];
+
+export interface RenderFont { family: string; bold: boolean; css?: string }
+
+type Ink = { px: Uint8Array; w: number; h: number };
+
+/** Ink of a canvas region (dark on light), cropped to the ink. */
+function inkOf(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): Ink | null {
+  if (w < 2 || h < 2) return null;
+  const d = ctx.getImageData(x, y, w, h).data;
+  const g = new Uint8Array(w * h);
+  let lo = 255, hi = 0;
+  for (let i = 0; i < g.length; i++) {
+    g[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
+    if (g[i] < lo) lo = g[i];
+    if (g[i] > hi) hi = g[i];
+  }
+  if (hi - lo < 40) return null;
+  // Border colour decides which side is ink.
+  let border = 0, n = 0;
+  for (let i = 0; i < w; i++) { border += g[i] + g[(h - 1) * w + i]; n += 2; }
+  const dark = border / n > (lo + hi) / 2;
+  const t = (lo + hi) / 2;
+  let top = h, bottom = -1, left = w, right = -1;
+  const on = new Uint8Array(w * h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const v = g[yy * w + xx];
+    if (dark ? v < t : v > t) {
+      on[yy * w + xx] = 1;
+      if (yy < top) top = yy;
+      if (yy > bottom) bottom = yy;
+      if (xx < left) left = xx;
+      if (xx > right) right = xx;
+    }
+  }
+  if (bottom < 0) return null;
+  const ih = bottom - top + 1, iw = right - left + 1;
+  const px = new Uint8Array(iw * ih);
+  for (let yy = 0; yy < ih; yy++) for (let xx = 0; xx < iw; xx++) px[yy * iw + xx] = on[(yy + top) * w + xx + left];
+  return { px, w: iw, h: ih };
+}
+
+/** Area-averaged resample of ink to `w` by H. */
+function resample(a: Ink, w: number): Float32Array {
+  const o = new Float32Array(w * H);
+  const sx = a.w / w, sy = a.h / H;
+  for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
+    const x0 = x * sx, x1 = (x + 1) * sx, y0 = y * sy, y1 = (y + 1) * sy;
+    let s = 0, n = 0;
+    for (let yy = Math.floor(y0); yy < Math.ceil(y1); yy++) for (let xx = Math.floor(x0); xx < Math.ceil(x1); xx++) {
+      s += a.px[Math.min(a.h - 1, yy) * a.w + Math.min(a.w - 1, xx)];
+      n++;
+    }
+    o[y * w + x] = n ? s / n : 0;
+  }
+  // A little blur: a pixel or two of difference is rasterising, not a different font.
+  const b = new Float32Array(o.length);
+  for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = y + dy, xx = x + dx;
+      if (yy < 0 || xx < 0 || yy >= H || xx >= w) continue;
+      s += o[yy * w + xx];
+      n++;
+    }
+    b[y * w + x] = s / n;
+  }
+  return b;
+}
+
+function overlap(a: Float32Array, b: Float32Array): number {
+  let mn = 0, mx = 0;
+  for (let i = 0; i < a.length; i++) { mn += Math.min(a[i], b[i]); mx += Math.max(a[i], b[i]); }
+  return mx ? mn / mx : 0;
+}
+
+/** A word read in the picture. Big words are shrunk to BIG pixels tall (`fullH` keeps their height): at that size drawing them directly compares just as well, and far faster. */
+interface Word { text: string; ink: Ink; fullH: number; direct: boolean; id: string }
+const BIG = 40;
+
+function shrink(a: Ink, h: number): Ink {
+  const w = Math.max(1, Math.round((a.w * h) / a.h));
+  const px = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const y0 = Math.floor((y * a.h) / h), y1 = Math.max(y0 + 1, Math.floor(((y + 1) * a.h) / h));
+    const x0 = Math.floor((x * a.w) / w), x1 = Math.max(x0 + 1, Math.floor(((x + 1) * a.w) / w));
+    let on = 0, n = 0;
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { on += a.px[yy * a.w + xx]; n++; }
+    px[y * w + x] = on * 2 >= n ? 1 : 0;
+  }
+  return { px, w, h };
+}
+
+/** Clear words of the lines (three letters or more, read with confidence), their ink cut from the picture. */
+function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
+  const ctx = image.getContext('2d', { willReadFrequently: true })!;
+  const out: (Word & { conf: number })[] = [];
+  for (const l of lines) {
+    let cur: OcrLine['symbols'] = [];
+    const flush = () => {
+      const text = cur.map((s) => s.text).join('');
+      if (cur.length >= 3 && /^[A-Za-z0-9$%&-]+$/.test(text) && /[A-Za-z]{2}/.test(text)) {
+        const conf = Math.min(...cur.map((s) => s.confidence));
+        const x0 = Math.min(...cur.map((s) => s.bbox.x0)), x1 = Math.max(...cur.map((s) => s.bbox.x1));
+        const y0 = Math.min(...cur.map((s) => s.bbox.y0)), y1 = Math.max(...cur.map((s) => s.bbox.y1));
+        const pad = 2;
+        const ink = conf >= 60 ? inkOf(ctx, Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(image.width, x1 + pad) - Math.max(0, x0 - pad), Math.min(image.height, y1 + pad) - Math.max(0, y0 - pad)) : null;
+        if (ink && ink.h >= 6) out.push({ text, ink: ink.h > BIG ? shrink(ink, BIG) : ink, fullH: ink.h, direct: ink.h > BIG, id: `${text}|${ink.w}x${ink.h}`, conf });
+      }
+      cur = [];
+    };
+    for (const s of l.symbols) {
+      if (s.wordStart) flush();
+      cur.push(s);
+    }
+    flush();
+  }
+  const seen = new Set<string>();
+  return out.sort((a, b) => b.conf * b.text.length - a.conf * a.text.length).filter((w) => (seen.has(w.text) ? false : (seen.add(w.text), true))).slice(0, max);
+}
+
+const drawCanvas = document.createElement('canvas');
+drawCanvas.width = 1200;
+drawCanvas.height = 120;
+const drawCtx = drawCanvas.getContext('2d', { willReadFrequently: true })!;
+
+function drawn(text: string, font: string, spacing = 0): Ink | null {
+  const ls = drawCtx as unknown as { letterSpacing: string };
+  drawCtx.font = font;
+  ls.letterSpacing = `${spacing}px`;
+  const m = drawCtx.measureText(text);
+  const w = Math.min(drawCanvas.width, Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 8);
+  const h = Math.min(drawCanvas.height, Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 8);
+  drawCtx.fillStyle = '#fff';
+  drawCtx.fillRect(0, 0, w, h);
+  drawCtx.fillStyle = '#000';
+  drawCtx.fillText(text, 4 + m.actualBoundingBoxLeft, 4 + m.actualBoundingBoxAscent);
+  ls.letterSpacing = '0px';
+  return inkOf(drawCtx, 0, 0, w, h);
+}
+
+const bigHeights = new Map<string, number>();
+const upCanvas = document.createElement('canvas');
+const upCtx = upCanvas.getContext('2d', { willReadFrequently: true })!;
+
+/**
+ * The word drawn the way the picture was made: at the picture's own pixel size
+ * (`k` times smaller than the image being read), then enlarged by `k` like the
+ * picture was. Small text drawn big looks thinner than small text enlarged, so
+ * drawing it big would make every small picture look bold.
+ */
+function drawnLike(text: string, weight: number, css: string, inkH: number, k: number, spacing = 0): Ink | null {
+  const key = `${text}|${weight}|${css}`;
+  let bigH = bigHeights.get(key);
+  if (bigH === undefined) {
+    bigH = drawn(text, `${weight} 64px ${css}`)?.h ?? 0;
+    bigHeights.set(key, bigH);
+  }
+  if (!bigH) return null;
+  const size = (64 * inkH) / bigH / k;
+  const ls = drawCtx as unknown as { letterSpacing: string };
+  drawCtx.font = `${weight} ${size}px ${css}`;
+  ls.letterSpacing = `${spacing / k}px`;
+  const m = drawCtx.measureText(text);
+  const w = Math.min(drawCanvas.width, Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 4);
+  const h = Math.min(drawCanvas.height, Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 4);
+  drawCtx.fillStyle = '#fff';
+  drawCtx.fillRect(0, 0, w, h);
+  drawCtx.fillStyle = '#000';
+  drawCtx.fillText(text, 2 + m.actualBoundingBoxLeft, 2 + m.actualBoundingBoxAscent);
+  ls.letterSpacing = '0px';
+  if (k <= 1.05) return inkOf(drawCtx, 0, 0, w, h);
+  upCanvas.width = Math.round(w * k);
+  upCanvas.height = Math.round(h * k);
+  upCtx.imageSmoothingQuality = 'high';
+  upCtx.drawImage(drawCanvas, 0, 0, w, h, 0, 0, upCanvas.width, upCanvas.height);
+  return inkOf(upCtx, 0, 0, upCanvas.width, upCanvas.height);
+}
+
+/** 0 to 1: one word drawn in a font against the picture of it. Spacing is fitted, so tracked-out labels still compare. */
+const wordScores = new Map<string, number>();
+function wordScore(word: Word, weight: number, css: string, scale: number): number {
+  const key = `${word.id}|${weight}|${css}|${scale}`;
+  const hit = wordScores.get(key);
+  if (hit !== undefined) return hit;
+  const v = wordScoreOf(word, weight, css, word.direct ? 1 : scale);
+  if (wordScores.size > 20000) wordScores.clear();
+  wordScores.set(key, v);
+  return v;
+}
+
+function wordScoreOf(word: Word, weight: number, css: string, k: number): number {
+  const plain = drawnLike(word.text, weight, css, word.ink.h, k);
+  if (!plain) return 0;
+  const picW = Math.max(4, Math.round((word.ink.w / word.ink.h) * H));
+  const ownW = (plain.w / plain.h) * H;
+  const ratio = Math.abs(Math.log(picW / ownW));
+  const pic = resample(word.ink, picW);
+  let best = overlap(pic, resample(plain, picW)) * (1 - Math.min(0.6, ratio * 1.5));
+  // Letters spread out (or squeezed): draw again with the spacing that makes the widths agree.
+  if (ratio > 0.04 && word.text.length > 2) {
+    const extra = ((word.ink.w - plain.w * (word.ink.h / plain.h)) / (word.text.length - 1));
+    const spaced = drawnLike(word.text, weight, css, word.ink.h, k, extra);
+    if (spaced) {
+      const r2 = Math.abs(Math.log(picW / ((spaced.w / spaced.h) * H)));
+      // Spreading letters is common in labels; squeezing them is rare.
+      const cost = extra > 0 ? Math.min(0.25, (extra / word.ink.h) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * 2.5);
+      best = Math.max(best, overlap(pic, resample(spaced, picW)) * (1 - cost) * (1 - Math.min(0.6, r2 * 1.5)));
+    }
+  }
+  return best;
+}
+
+const LETTERS = encodeURIComponent('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$%&-');
+const famCss = new Map<string, string>();
+const famWeight = new Map<string, number>();
+const loaded = new Map<string, Promise<string | null>>();
+
+/**
+ * Loads a free font for drawing, every weight from 400 to 700 (the whole range of a
+ * variable font, and its optical sizes), only the letters needed. Gives the CSS family, or null.
+ */
+function loadFont(family: string): Promise<string | null> {
+  const hit = loaded.get(family);
+  if (hit) return hit;
+  const p = (async () => {
+    const alias = `fynder-rr-${family.replace(/[^A-Za-z0-9]/g, '')}`;
+    const gf = googleFamily(family);
+    const fs = fontshareFamily(family);
+    let url = '';
+    if (gf) {
+      const axes = (gf.a ?? []).filter(([t]) => t === 'wght' || t === 'opsz').sort(([x], [y]) => (x < y ? -1 : 1));
+      const name = gf.family.replace(/ /g, '+');
+      if (axes.some(([t]) => t === 'wght')) url = `${name}:${axes.map(([t]) => t).join(',')}@${axes.map(([, lo, hi]) => `${lo}..${hi}`).join(',')}`;
+      else {
+        const ws = gf.w.filter((w) => !w.endsWith('i')).map(Number);
+        const pick = ws.filter((w) => w >= 400 && w <= 700);
+        const list = pick.length ? pick : [ws.reduce((x, y) => (Math.abs(y - 400) < Math.abs(x - 400) ? y : x), ws[0] ?? 400)];
+        url = list.length === 1 && list[0] === 400 ? name : `${name}:wght@${list.join(';')}`;
+      }
+      url = `https://fonts.googleapis.com/css2?family=${url}&text=${LETTERS}`;
+    } else if (fs?.slug) {
+      const ws = (fs.w?.length ? fs.w : [400]).filter((w) => w >= 400 && w <= 700);
+      url = `https://api.fontshare.com/v2/css?f[]=${fs.slug}@${(ws.length ? ws : [400]).join(',')}&display=swap`;
+    } else return null;
+    try {
+      const css = await (await fetch(url)).text();
+      const faces: FontFace[] = [];
+      for (const block of css.matchAll(/@font-face\s*{([^}]*)}/g)) {
+        const body = block[1];
+        if (/font-style:\s*italic/.test(body)) continue;
+        const src = [...body.matchAll(/url\((['"]?)([^)'"]+)\1\)\s*format\((['"]?)([a-z0-9]+)\3\)/g)].find((m) => /woff2|woff|truetype|opentype/.test(m[4]));
+        if (!src) continue;
+        const wt = /font-weight:\s*(\d+)(?:\s+(\d+))?/.exec(body);
+        const u = src[2].startsWith('//') ? `https:${src[2]}` : src[2];
+        faces.push(new FontFace(alias, `url(${u})`, { weight: wt ? (wt[2] ? `${wt[1]} ${wt[2]}` : wt[1]) : '400' }));
+      }
+      if (!faces.length) return null;
+      await Promise.all(faces.map((f) => f.load()));
+      for (const f of faces) (document.fonts as unknown as { add: (x: FontFace) => void }).add(f);
+      return `"${alias}"`;
+    } catch {
+      return null;
+    }
+  })();
+  loaded.set(family, p);
+  return p;
+}
+
+/** Whether a family can be drawn as it is (installed on this computer). */
+function installedCss(family: string): string | null {
+  const css = `"${family.replace(/"/g, '')}"`;
+  const width = (font: string) => {
+    drawCtx.font = font;
+    return drawCtx.measureText('mmwiIl0Oq@WAgj').width;
+  };
+  try {
+    const generics = ['monospace', 'serif', 'sans-serif'];
+    const plain = generics.map((g) => width(`400 40px ${g}`));
+    // Only a fallback that measures differently can tell: two that differ are needed.
+    const pairs = [[0, 1], [0, 2], [1, 2]].filter(([i, j]) => plain[i] !== plain[j]);
+    if (!pairs.length) return null;
+    const own = generics.map((g) => width(`400 40px ${css}, ${g}`));
+    // Some systems answer any name with a default font: a name that cannot exist shows what that looks like.
+    const ghost = generics.map((g) => width(`400 40px "fynder-no-such-font-41", ${g}`));
+    if (own.every((w, i) => w === ghost[i])) return null;
+    return pairs.every(([i, j]) => own[i] === own[j]) && own.every((w, i) => w !== plain[i] || plain.filter((p) => p === w).length < 3) ? css : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scores each candidate family (0 to 1) by drawing the clear words of `lines`
+ * at each weight and comparing them with the picture. Fonts that cannot be drawn
+ * are left out. Each family keeps its best weight.
+ */
+export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], fonts: RenderFont[], scale = 1, timeLimit = 6000): Promise<Map<string, { score: number; weight: number }>> {
+  const words = wordsOf(image, lines, lines.length > 2 ? 9 : 5);
+  const out = new Map<string, { score: number; weight: number }>();
+  if (!words.length) return out;
+  const stop = Date.now() + timeLimit;
+  const t0 = Date.now();
+  const bestOf = (_family: string, c: string, weights: number[], start: { score: number; weight: number }) => {
+    let best = start;
+    for (const wt of weights) {
+      let s = 0, n = 0;
+      for (const w of words) {
+        s += wordScore(w, wt, c, scale) * w.text.length;
+        n += w.text.length;
+      }
+      if (n && s / n > best.score) best = { score: s / n, weight: wt };
+    }
+    return best;
+  };
+  const css = await Promise.all(fonts.map((f) => (f.css ? Promise.resolve(f.css) : Promise.race([
+    (async () => installedCss(f.family) ?? loadFont(f.family))(),
+    new Promise<null>((r) => setTimeout(() => r(null), Math.max(500, stop - Date.now()))),
+  ]))));
+  const t1 = Date.now();
+  fonts.forEach((f, i) => {
+    const c = css[i];
+    if (!c) return;
+    famCss.set(f.family, c);
+    out.set(f.family, bestOf(f.family, c, [400, 700], { score: 0, weight: 400 }));
+  });
+  // Medium and semibold only for the closest few: a heading is often 500 or 600.
+  for (const [fam] of [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 8)) out.set(fam, bestOf(fam, famCss.get(fam)!, [500, 600], out.get(fam)!));
+  for (const [fam, v] of out) famWeight.set(fam, v.weight);
+  if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RR', `load ${t1 - t0}ms draw ${Date.now() - t1}ms`, words.map((w) => `${w.text}(${w.ink.w}x${w.ink.h})`).join(' '), '|', fonts.filter((_, i) => !css[i]).map((f) => f.family).join(',') || 'all drawn', '|', [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 6).map(([k, v]) => `${k}@${v.weight}:${v.score.toFixed(3)}`).join(' '));
+  return out;
+}
+
+/**
+ * The letter matches, checked by drawing words: the best few and the common
+ * fonts are drawn, and the list is re-ordered by both. Scores stay 0 to 100.
+ */
+export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[], matches: ImageMatch[], make: (family: string, bold: boolean) => ImageMatch | null, scale = Number(image.dataset.scale) || 1): Promise<ImageMatch[]> {
+  // One entry per family (its best weight in the letters).
+  const top = matches.filter((m, i) => matches.findIndex((x) => x.family === m.family) === i).slice(0, 10);
+  const pool: RenderFont[] = top.map((m) => ({ family: m.family, bold: m.bold, css: m.system?.css }));
+  for (const f of COMMON_FONTS) if (!pool.some((p) => p.family === f)) pool.push({ family: f, bold: false });
+  const drawnScores = await renderScores(image, lines, pool, scale);
+  if (!drawnScores.size) return matches;
+  const best = Math.max(...[...drawnScores.values()].map((v) => v.score));
+  if (best < 0.35) return matches;
+  // Only a fair contest: when the letters' best fonts could not be drawn (no network), keep their order.
+  if (top.slice(0, 3).filter((m) => drawnScores.has(m.family)).length < Math.min(2, top.length)) return matches;
+  const scored: ImageMatch[] = [];
+  for (const p of pool) {
+    const d = drawnScores.get(p.family);
+    if (!d) continue;
+    const found = top.find((x) => x.family === p.family);
+    const m = found ?? make(p.family, d.weight >= 600);
+    if (!m) continue;
+    // Drawn words carry most of the weight; the letters still count for the fonts they found.
+    const v = found ? d.score * 0.75 + (found.score / 100) * 0.25 : d.score * 0.92;
+    scored.push({ ...m, bold: d.weight >= 600, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
+  }
+  // Close letter matches that could not be drawn stay in, a little lower.
+  for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.85) });
+  scored.sort((x, y) => y.score - x.score);
+  const seen = new Set<string>();
+  return [...scored, ...matches].filter((m) => (seen.has(m.family) ? false : (seen.add(m.family), true)));
+}
+
+/**
+ * The font size (in the picture's own pixels) of these lines in a font already
+ * drawn by renderScores: the size at which its words are as tall as in the picture.
+ */
+export function drawnSize(image: HTMLCanvasElement, lines: OcrLine[], family: string, bold: boolean, scale = Number(image.dataset.scale) || 1): number | null {
+  const css = famCss.get(family);
+  if (!css) return null;
+  const wt = famWeight.get(family) ?? (bold ? 700 : 400);
+  const sizes = wordsOf(image, lines, 9).map((w) => {
+    const big = drawn(w.text, `${wt} 64px ${css}`);
+    return big ? (64 * w.fullH) / big.h / scale : 0;
+  }).filter((n) => n > 0).sort((a, b) => a - b);
+  return sizes.length ? sizes[Math.floor(sizes.length / 2)] : null;
+}
