@@ -795,6 +795,8 @@ try {
   // Phase 6: identify fonts from images
   const logs = [];
   panel.on('console', (m) => m.type() === 'error' && logs.push('panel: ' + m.text().slice(0, 200)));
+  const idm = [];
+  panel.on('console', (m) => m.text().startsWith('IDM') && idm.push(m.text().slice(4, 500)));
   panel.on('pageerror', (e) => logs.push('panel error: ' + e.message.slice(0, 200)));
   page.on('console', (m) => m.type() === 'error' && logs.push('page: ' + m.text().slice(0, 200)));
   await page.bringToFront();
@@ -907,6 +909,7 @@ try {
   const pb2 = await page.locator('#pic').boundingBox();
   await page.mouse.click(pb2.x + 200, pb2.y + 40);
   await page.waitForFunction(() => document.getElementById('ffp-root').shadowRoot.querySelector('.name').textContent === 'Canvas with text', null, { timeout: 5000 }).catch(() => {});
+  await panel.evaluate(() => { globalThis.fynderDebug = true; });
   await page.evaluate(() => document.getElementById('ffp-root').shadowRoot.querySelector('.identify').click());
   await panel.waitForSelector('.ipic canvas', { timeout: 15000 }).catch(() => {});
   check('Identify this picture opens it in the Image tab', (await panel.locator('.ipic canvas').count()) === 1);
@@ -916,7 +919,7 @@ try {
   await panel.waitForSelector('.ires.match', { timeout: 60000 }).catch(() => {});
   // The top three matches (the best match, then the others).
   const picMatches = (await panel.evaluate(() => [...document.querySelectorAll('.iresults .nmrow')].map((r) => r.querySelector('b').textContent + (/On this page/.test(r.textContent) ? ' (on page)' : '')))).slice(0, 3);
-  check('a picture in a font the page uses is matched to that font', picMatches.some((m) => /Demo.*on page/.test(m)), picMatches.join(', '));
+  check('a picture in a font the page uses is matched to that font', picMatches.some((m) => /Demo.*on page/.test(m)), `${picMatches.join(', ')} | ${idm.at(-1) ?? 'no match run'}`);
   await useAnother();
 
   // Right-click an image (the menu itself cannot be clicked in a test; it stores this request)
@@ -1128,6 +1131,15 @@ try {
   await panel.waitForSelector('.pstatus button[aria-label^="Save all"][aria-pressed="false"]', { timeout: 4000 }).catch(() => {});
   check('tapping the filled Save all bookmark unsaves them', /^Removed \d+ fonts? from/.test(unsaveToast) && (await panel.locator('.pstatus button[aria-label^="Save all"][aria-pressed="false"]').count()) === 1, unsaveToast);
   check('Save all on the Page tab keeps every font in a new collection, and Undo takes it back', /^Saved \d+ fonts? to/.test(saveAllToast) && colsAfter === saColsBefore + 1 && (await cols()) === saColsBefore, `${saveAllToast} · ${saColsBefore} → ${colsAfter} → ${await cols()}`);
+
+  // Saving each font one by one also fills Save all; unsaving one empties it again.
+  for (const b of await panel.locator('.fcard button[aria-label^="Save "][aria-label$="to your library"]').all()) { await b.click().catch(() => {}); await panel.waitForTimeout(150); await panel.keyboard.press('Escape'); }
+  await panel.waitForSelector('.pstatus button[aria-label^="Unsave all"][aria-pressed="true"]', { timeout: 4000 }).catch(() => {});
+  check('saving every font one by one fills Save all', (await panel.locator('.pstatus button[aria-label^="Unsave all"][aria-pressed="true"]').count()) === 1);
+  await panel.locator('.fcard button[aria-label^="Saved. Click to remove"]').first().click().catch(() => {});
+  await panel.waitForSelector('.pstatus button[aria-label^="Save all"][aria-pressed="false"]', { timeout: 4000 }).catch(() => {});
+  check('unsaving one font empties Save all again', (await panel.locator('.pstatus button[aria-label^="Save all"][aria-pressed="false"]').count()) === 1);
+  for (const b of await panel.locator('.fcard button[aria-label^="Saved. Click to remove"]').all()) await b.click().catch(() => {});
 
   // Unit checks for the Use with my fonts maths and the Figma type format.
   try {

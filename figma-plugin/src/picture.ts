@@ -178,7 +178,9 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.
     const size = Math.round(drawnSize(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), top[0].family, top[0].bold) ?? Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
-    fonts.push({ matches: top.map((m) => ({ family: m.family, score: m.score, bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), few: letters < 12, size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
+    // A word or two is never a sure match: its score stops at 80%.
+    const cap = (n: number) => (letters < 12 ? Math.min(80, n) : n);
+    fonts.push({ matches: top.map((m) => ({ family: m.family, score: cap(m.score), bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), few: letters < 12, size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
   }
   // Two results naming the same family (a bold header row and the list under it) are one font.
   for (let a = 0; a < fonts.length; a++) {
