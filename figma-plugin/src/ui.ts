@@ -425,7 +425,7 @@ function creatingHtml() {
 
 /** What the screen size modes did (Screen sizes: done): the first heading's values per mode. */
 function modesCard(r: Built) {
-  if (r.modesNote) return `<section class="card"><div class="ht"><h3>Screen size modes were skipped</h3><p>${esc(r.modesNote)}</p></div></section>`;
+  if (r.modesNote) return `<section class="card"><div class="ht"><h3>Tablet and phone sizes are separate variables</h3><p>${esc(r.modesNote)}</p></div></section>`;
   if (!r.modes || !payload) return '';
   const s = payload.styles.find((x) => x.screens) ?? payload.styles[0];
   const lhAt = (k: ScreenKey) => s.screens?.[k]?.lineHeight ?? null;

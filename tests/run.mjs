@@ -1111,9 +1111,15 @@ try {
   await panel.waitForSelector('.fcard', { timeout: 20000 }).catch(() => {});
   // Save all, on the Page tab: every font into a collection named after the site, with Undo.
   const cols = () => panel.evaluate(() => new Promise((r) => { const q = indexedDB.open('font-finder-plus'); q.onsuccess = () => { const t = q.result.transaction('collections').objectStore('collections').count(); t.onsuccess = () => r(t.result); }; }));
+  // Fonts saved by earlier steps (the picture's Save all finds this page's font too) start it filled: clear that first.
+  if (await panel.locator('.pstatus button[aria-label^="Unsave all"]').count()) {
+    await panel.locator('.pstatus button[aria-label^="Unsave all"]').click();
+    await panel.waitForSelector('.pstatus button[aria-label^="Save all"]', { timeout: 4000 }).catch(() => {});
+    await panel.waitForTimeout(300);
+  }
   const saColsBefore = await cols();
   await panel.locator('.pstatus button[aria-label^="Save all"]').click().catch(() => {});
-  await panel.waitForSelector('.toast.withact', { timeout: 4000 }).catch(() => {});
+  await panel.waitForFunction(() => /^Saved/.test(document.querySelector('.toast')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => {});
   const saveAllToast = await panel.locator('.toast').innerText().catch(() => '');
   const colsAfter = await cols();
   await panel.waitForSelector('.pstatus button[aria-label^="Unsave all"][aria-pressed="true"]', { timeout: 4000 }).catch(() => {});

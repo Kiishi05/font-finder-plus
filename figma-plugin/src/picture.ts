@@ -4,7 +4,7 @@ import { googleFamily } from '../../src/shared/catalog';
 import { freeFont } from '../../src/shared/freecatalog';
 import { imageVerdict, type Verdict } from '../../src/shared/imagerank';
 import { averaged, blockSize, blocksFor, sameFontGroups, settleWeak } from '../../src/sidepanel/lib/fontgroups';
-import { drawnSize, rerankByDrawing } from '../../src/sidepanel/lib/renderrank';
+import { drawnSize, rerankByDrawing, twinsFirst } from '../../src/sidepanel/lib/renderrank';
 import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, readingSize, scaleLine } from '../../src/sidepanel/lib/imageprep';
 import { matchGlyphs, setMatcherSource, type ImageMatch } from '../../src/sidepanel/lib/matcher';
 import { recognize, setOcrSource, type OcrLine } from '../../src/sidepanel/lib/ocr';
@@ -151,7 +151,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     lists.push(raw.length ? await rerankByDrawing(img, blocks[i].lines.map((l) => l.line), raw, blank).catch(() => raw) : raw);
     step(2, `${i + 1} of ${blocks.length}`, (i + 1) / blocks.length);
   }
-  const allGroups = settleWeak(sameFontGroups(lists, blocks.map(() => false)), lists, blocks.map((b) => b.text.replace(/\W/g, '').length), blocks.map(() => false)).groups;
+  const allGroups = settleWeak(sameFontGroups(lists, blocks.map(() => false), blocks.map((b) => b.text.replace(/\W/g, '').length)), lists, blocks.map((b) => b.text.replace(/\W/g, '').length), blocks.map(() => false), blocks.map((b) => b.text.trim().split(/\s+/).filter((w) => /[A-Za-z]{2}/.test(w)).length)).groups;
   const groups = allGroups.filter((g) => g.some((i) => lists[i]?.length));
   const px = original.getContext('2d')!.getImageData(0, 0, original.width, original.height);
   const bgRgb = edgeColour(px);
@@ -167,7 +167,13 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
       all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : await matchGlyphs(glyphs, 80).catch(() => all);
     }
     // Whole words drawn in the likely fonts (and the common ones) and compared with the picture.
+    if (g.length > 1) {
+      // The fonts each line matched best on its own are always in the running for the whole group.
+      const own = g.flatMap((i) => (lists[i] ?? []).slice(0, 4)).filter((m, k, a) => a.findIndex((x) => x.family === m.family) === k && !all.slice(0, 8).some((x) => x.family === m.family));
+      all = [...all.slice(0, 8), ...own.map((m) => ({ ...m, score: 0 })), ...all.slice(8).filter((x) => !own.some((m) => m.family === x.family))];
+    }
     if (g.length > 1) all = await rerankByDrawing(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), all, blank).catch(() => all);
+    all = twinsFirst([...all]);
     if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('DBG', blocks[g[0]].text.slice(0, 30), '|', all.slice(0, 8).map((m) => `${m.family}:${m.score}${m.bold ? 'b' : ''}`).join(', '));
     // Only real look-alikes: the best, then others over 30% and within 5 points of it.
     // A word or two can look like many fonts: then the others within 15 points are offered too.

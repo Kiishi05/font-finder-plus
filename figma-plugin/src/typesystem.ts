@@ -38,6 +38,9 @@ interface IndustryInfo {
  * Measured from the letters (contrast, width, the "a"), with the catalogue's kind.
  */
 export type Style = 'elegant' | 'book' | 'slab' | 'grotesk' | 'geometric' | 'humanist' | 'rounded' | 'condensed' | 'mono' | 'script' | 'display' | 'chunky';
+/** Serifs drawn for big sizes: headings that stand apart from a serif made for reading. */
+const DISPLAY_SERIFS = ['Playfair Display', 'DM Serif Display', 'Instrument Serif', 'Fraunces', 'Young Serif', 'Gloock', 'Bodoni Moda', 'Abril Fatface'];
+
 export function styleOf(family: string): Style | null {
   const k = kindOf(family);
   if (k === 'mono') return 'mono';
@@ -195,11 +198,13 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
       // Headings that suit the industry first, then proven partners for the body font.
       // Only headings of another kind give the contrast asked for: a serif (or display) with a sans body,
       // a sans with a serif body. Never another sans like Poppins next to Inter.
-      const other = (f: string) => { const k = kindOf(f); return k !== bk && k !== 'mono' && k !== 'script'; };
-      const fallback = bk === 'serif' ? ['Inter', 'DM Sans', 'Geist', 'Manrope'] : ['Fraunces', 'Playfair Display', 'Instrument Serif', 'Newsreader', 'DM Serif Display'];
-      const heads = [...(i.industry === 'other' ? [] : ind.heading), ...(bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 12 }).filter((p) => p.role === 'heading').map((p) => p.family) : []), ...fallback].filter((f) => styleOf(f) !== styleOf(i.body) && other(f));
+      // With a serif body, the contrast comes from a display serif made for big sizes (Playfair, DM Serif Display),
+      // not from a plain body sans like Inter or Roboto.
+      const other = (f: string) => { const k = kindOf(f); return bk === 'serif' ? (k === 'serif' || k === 'display') && DISPLAY_SERIFS.includes(f) : k !== bk && k !== 'mono' && k !== 'script'; };
+      const fallback = bk === 'serif' ? DISPLAY_SERIFS : ['Fraunces', 'Playfair Display', 'Instrument Serif', 'Newsreader', 'DM Serif Display'];
+      const heads = [...(i.industry === 'other' ? [] : ind.heading), ...(bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 12 }).filter((p) => p.role === 'heading').map((p) => p.family) : []), ...fallback].filter((f) => !same(f, i.heading) && styleOf(f) !== styleOf(i.body) && other(f));
       if (close) out.push({ tone: 'warn', title: `${i.heading} and ${i.body} look almost the same`, text: `Two ${kindWord(hk)}s this alike look like a mistake. Change the heading to one of these:`, swaps: pick('heading', heads) });
-      else out.push({ tone: 'info', title: `${i.heading} and ${i.body} are both ${kindWord(hk)}s`, text: `Fine when headings are clearly bolder. For more contrast, try a heading like:`, swaps: pick('heading', heads) });
+      else out.push({ tone: 'info', title: `${i.heading} and ${i.body} are both ${kindWord(hk)}s`, text: bk === 'serif' ? `Fine for an editorial look. For more contrast, try a display serif heading:` : `Fine when headings are clearly bolder. For more contrast, try a heading like:`, swaps: pick('heading', heads) });
     } else if (hk === 'mono') {
       out.push({ tone: 'info', title: 'A mono heading feels technical', text: `Good for developer tools. Elsewhere a ${kindWord(bk === 'serif' ? 'sans' : 'serif')} heading feels warmer.` });
     } else {

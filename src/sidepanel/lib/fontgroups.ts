@@ -10,7 +10,7 @@ import type { OcrLine } from './ocr';
  * Most designs use one or two fonts. Lines whose closest fonts agree are the same font: each line's
  * best match sits near the top of the other's list. Returns groups of block indexes.
  */
-export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[]): number[][] {
+export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[], letters?: number[]): number[][] {
   const parent = lists.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const scoreIn = (l: ImageMatch[], fam: string) => l.find((m) => m.family === fam)?.score ?? 0;
@@ -20,14 +20,22 @@ export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[])
     if (ta.family === tb.family) return true;
     // Each one's best is close to the top of the other's list.
     if (scoreIn(b, ta.family) >= tb.score - 6 && scoreIn(a, tb.family) >= ta.score - 6) return true;
-    // Or they share most of their five closest fonts.
+    // Or one font is a front runner in both (within 4 points of each one's best): many plain sans
+    // serifs draw almost alike, and which of them wins a short line is chance.
+    const ba = Math.max(...a.slice(0, 6).map((m) => m.score)), bb = Math.max(...b.slice(0, 6).map((m) => m.score));
+    if (ba >= 70 && bb >= 70 && a.slice(0, 4).some((m) => m.score >= ba - 4 && scoreIn(b, m.family) >= bb - 4)) return true;
+    // Or they share most of their five closest fonts, and neither one's best is far ahead of the other's
+    // in its own list (Satoshi headings and Inter text share look-alikes, but each picks its own font).
     const fa = new Set(a.slice(0, 5).map((m) => m.family));
-    return b.slice(0, 5).filter((m) => fa.has(m.family)).length >= 3;
+    return b.slice(0, 5).filter((m) => fa.has(m.family)).length >= 3 && scoreIn(b, ta.family) >= tb.score - 8 && scoreIn(a, tb.family) >= ta.score - 8;
   };
   for (let i = 0; i < lists.length; i++) {
     for (let j = i + 1; j < lists.length; j++) {
       const a = lists[i], b = lists[j];
       if (!a || !b || fixed[i] || fixed[j]) continue;
+      // A few stray letters ("USD", "info") look like many fonts: they never link two fonts together.
+      // They find their font later (settleWeak), once the real groups are known.
+      if (letters && Math.min(letters[i] ?? 99, letters[j] ?? 99) < 8) continue;
       if (near(a, b)) parent[find(j)] = find(i);
     }
   }
@@ -37,7 +45,7 @@ export function sameFontGroups(lists: (ImageMatch[] | null)[], fixed: boolean[])
     g.push(i);
     groups.set(find(i), g);
   });
-  return fewerFonts([...groups.values()], lists, fixed);
+  return fewerFonts([...groups.values()], lists, fixed, letters);
 }
 
 /** The kind of font a list points to: serif, sans, mono, script or display. */
@@ -57,7 +65,8 @@ function kindOf(l: ImageMatch[] | null): string {
  * there are three, and join any two whose closest fonts mostly agree. Lines named in the
  * picture keep their own card.
  */
-function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: boolean[]): number[][] {
+function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: boolean[], letters?: number[]): number[][] {
+  const size = (g: number[]) => (letters ? g.reduce((n, i) => n + (letters[i] ?? 0), 0) : 99);
   const MAX = 3;
   const scoreIn = (l: ImageMatch[], fam: string) => l.find((m) => m.family === fam)?.score ?? 0;
   const lead = (g: number[]) => g.map((i) => lists[i]).filter((l): l is ImageMatch[] => !!l && !!l[0]).sort((a, b) => (b[0].score ?? 0) - (a[0].score ?? 0))[0] ?? null;
@@ -69,7 +78,10 @@ function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: b
     const shared = lb.slice(0, 8).filter((m) => fa.has(m.family)).length / 8;
     return Math.max(mutual, shared);
   };
-  const out = groups.map((g) => [...g]);
+  // Bits that match nothing (an icon) are not a font: they do not count toward the three.
+  // Nor do a few stray letters (a price, a badge): they join a font in settleWeak.
+  const blank = groups.filter((g) => !(lead(g)?.[0]?.score) || (letters && size(g) < 12));
+  const out = groups.filter((g) => !blank.includes(g)).map((g) => [...g]);
   for (;;) {
     let best: [number, number, number] | null = null;
     for (let i = 0; i < out.length; i++) {
@@ -79,17 +91,19 @@ function fewerFonts(groups: number[][], lists: (ImageMatch[] | null)[], fixed: b
         // Too many groups: a sans read as "display" may still join a sans. A mono never joins another kind.
         // A serif never joins a sans either: only a font read as display may join another kind.
         if (ki !== kj && (out.length <= MAX || (ki !== 'display' && kj !== 'display'))) continue;
-        const v = sim(out[i], out[j]) - (ki !== kj ? 0.2 : 0);
+        // Too many groups: a few stray words (a price, a badge) join first, not a real heading font.
+        const small = out.length > MAX && Math.min(size(out[i]), size(out[j])) < 12 ? 0.3 : 0;
+        const v = sim(out[i], out[j]) - (ki !== kj ? 0.2 : 0) + small;
         if (!best || v > best[2]) best = [i, j, v];
       }
     }
     if (!best) break;
     const [i, j, v] = best;
-    if (v < 0.85 && out.length <= MAX) break;
+    if (v - (out.length > MAX && Math.min(size(out[i]), size(out[j])) < 12 ? 0.3 : 0) < 0.85 && out.length <= MAX) break;
     out[i] = [...out[i], ...out[j]].sort((a, b) => a - b);
     out.splice(j, 1);
   }
-  return out;
+  return [...out, ...blank];
 }
 
 const LETTERS = /[A-Za-z0-9]/;
@@ -108,7 +122,8 @@ export function fontList(lines: OcrLine[]): Map<number, NamedFont> | null {
     named.set(i, hit ? { ...hit, line: i } : { name: t, kind: 'unknown', known: null, line: i });
   });
   // A list: several short lines that read as names, at least two of them fonts we know.
-  return named.size >= 4 && listed >= 2 && named.size >= lines.length * 0.5 ? named : null;
+  // Most of the names must be real fonts: a menu ("Platform Solutions Pricing Cookie") only has a few by chance.
+  return named.size >= 4 && listed >= Math.max(2, named.size * 0.5) && named.size >= lines.length * 0.5 ? named : null;
 }
 
 const blockOf = (line: OcrLine, index: number): TextBlock => ({ lines: [{ line, index }], box: { ...line.bbox }, text: line.text, size: line.bbox.y1 - line.bbox.y0 });
@@ -189,7 +204,7 @@ function keep(blocks: TextBlock[]): Set<number> {
  * and a short line (under 12 letters) that matches nothing well is dropped as noise (an icon or a
  * logo mark), so it never shows a wrong font or "No close match" next to good results.
  */
-export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], letters: number[], fixed: boolean[]): { groups: number[][]; dropped: Set<number> } {
+export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], letters: number[], fixed: boolean[], words?: number[]): { groups: number[][]; dropped: Set<number> } {
   const best = (g: number[]) => Math.max(0, ...g.map((i) => lists[i]?.[0]?.score ?? 0));
   const count = (g: number[]) => g.reduce((s, i) => s + (letters[i] ?? 0), 0);
   const strong = groups.filter((g) => best(g) >= 60 && count(g) >= 4 && !g.some((i) => fixed[i]));
@@ -224,7 +239,13 @@ export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], l
     const target = home ? out.find((o) => o[0] === home![0]) : null;
     const self = out.findIndex((o) => o[0] === g[0]);
     if (target && self >= 0) { target.push(...g); out.splice(self, 1); continue; }
-    if (weak && count(g) < 12) { for (const i of g) dropped.add(i); out.splice(self, 1); }
+    if (weak && count(g) < 12) { for (const i of g) dropped.add(i); out.splice(self, 1); continue; }
+    // A match under 40% names nothing useful: with confident fonts in the picture, it is left out as blurry bits.
+    if (top < 40 && strong.some((s) => s !== g && best(s) >= 60)) { for (const i of g) dropped.add(i); out.splice(self, 1); continue; }
+    // One short word on its own (a logo wordmark, a "Help" button) next to plenty of real text:
+    // a logo is drawn lettering, not a font to name, and one word is too little to be sure.
+    const oneWord = g.length === 1 && count(g) < 12 && (words?.[g[0]] ?? 2) <= 1;
+    if (oneWord && strong.some((s) => s !== g && count(s) >= 30)) { for (const i of g) dropped.add(i); out.splice(self, 1); }
   }
   return { groups: out, dropped };
 }
