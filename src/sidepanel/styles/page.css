@@ -449,3 +449,11 @@
 /* A selected or main button is always dark with white text, whatever a section's own button colour is.
    (A section rule painting its buttons grey made "Showing on page" look disabled.) */
 .btn.primary:not(:disabled), .btn[aria-pressed='true']:not(:disabled) { background: var(--chip-on-bg) !important; color: var(--chip-on-ink) !important; }
+
+/* Option C: the licence sits in the footer; the name gets the whole top row */
+.pcard .fcard-head .fname { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; display: block; }
+.pcard .fmline { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; line-height: 18px; }
+.pcard .fmline > * { line-height: 18px; }
+.pcard .fmline .lic { font: 500 12px/18px var(--ui); gap: 6px; flex: none; }
+.pcard .fmline .fmsep { color: var(--faint); flex: none; }
+.pcard .fmline .fmtxt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

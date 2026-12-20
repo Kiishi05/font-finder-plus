@@ -583,8 +583,6 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       <div className="fcard-head">
         <span className="idx">{String(index + 1).padStart(2, '0')}</span>
         <span className="fname">{name}</span>
-        <span className={`lic ${badge.text === 'System' ? 'system' : badge.tone}`}><i />{badge.text}</span>
-        <span className="grow" />
         <span className="ptools">
           <button className="iconbtn sm tip" aria-pressed={outlined} data-tip={outlined ? 'Hide outlines' : 'Show on page'} aria-label={outlined ? 'Hide outlines' : `Show ${name} on the page`} onClick={show}>
             <Icon icon={Target02Icon} size={16} />
@@ -620,7 +618,7 @@ function FontCard({ f, index, tester, tabId, host, swappedTo, onOpen, toast }: {
       )}
       <div className="fmeta">
         <span className="grow">
-          <span title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', f.laterOnPage ? 'Further down the page' : plural(f.elementCount, 'element'), !f.laterOnPage && f.hiddenCount >= f.elementCount ? 'Hidden right now' : null].filter(Boolean).join(' · ')}</span>
+          <span className="fmline"><span className={`lic ${badge.text === 'System' ? 'system' : badge.tone}`}><i />{badge.text}</span><span className="fmsep">·</span><span className="fmtxt" title={`Used for ${roleSummary(f, 7) || 'text'} · ${where}`}>{[CLASS_LABEL[classification], roleNames(f) || 'Text', f.laterOnPage ? 'Further down the page' : plural(f.elementCount, 'element'), !f.laterOnPage && f.hiddenCount >= f.elementCount ? 'Hidden right now' : null].filter(Boolean).join(' · ')}</span></span>
         </span>
         <button className="go btn-details" aria-label={`Details for ${name}`} onClick={() => onOpen(f, id)}>
           Details<Icon icon={ArrowRight01Icon} size={14} />
