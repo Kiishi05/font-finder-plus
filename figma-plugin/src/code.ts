@@ -252,7 +252,7 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
         } catch (err) {
           modes = null;
           const why = String((err as Error)?.message ?? err);
-          modesNote = /limit|plan|upgrade|mode/i.test(why) ? "This Figma plan allows one mode per collection, so the styles use the desktop sizes." : `The styles use the desktop sizes. ${why}`;
+          modesNote = /limit|plan|upgrade|mode/i.test(why) ? 'Your Figma plan cannot switch sizes by screen, so pick them from size/tablet and size/phone.' : `The styles use the desktop sizes. ${why}`;
         }
       }
       const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -269,6 +269,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
       for (const s of p.styles) {
         everyMode(getVar(`size/${keyOf(s)}`, 'FLOAT', ['FONT_SIZE']), (k) => r2(modes ? at(s, k, 'size')! : s.size));
         if (s.lineHeight) everyMode(getVar(`line-height/${keyOf(s)}`, 'FLOAT', ['LINE_HEIGHT']), (k) => r2(modes ? at(s, k, 'lineHeight') ?? s.lineHeight! : s.lineHeight!));
+        // One mode only (Figma's free plan): the tablet and phone sizes are kept as their own variables.
+        if (wantModes && !modes) {
+          for (const k of ['tablet', 'phone'] as Sk[]) {
+            getVar(`size/${k}/${keyOf(s)}`, 'FLOAT', ['FONT_SIZE']).setValueForMode(mode, r2(at(s, k, 'size')!));
+            if (s.lineHeight) getVar(`line-height/${k}/${keyOf(s)}`, 'FLOAT', ['LINE_HEIGHT']).setValueForMode(mode, r2(at(s, k, 'lineHeight') ?? s.lineHeight));
+          }
+        }
       }
     } catch (err) {
       collection = null;

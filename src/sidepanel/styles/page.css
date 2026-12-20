@@ -445,3 +445,7 @@
 /* The language button and the Size bar: same height, same grey, so they read as a pair */
 .tester.tbar .ddbtn { background: var(--bs-bg); }
 @media (hover: hover) and (pointer: fine) { .tester.tbar .ddbtn:hover { background: var(--bs-fill); } }
+
+/* A selected or main button is always dark with white text, whatever a section's own button colour is.
+   (A section rule painting its buttons grey made "Showing on page" look disabled.) */
+.btn.primary:not(:disabled), .btn[aria-pressed='true']:not(:disabled) { background: var(--chip-on-bg) !important; color: var(--chip-on-ink) !important; }

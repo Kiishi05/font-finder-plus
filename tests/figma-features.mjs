@@ -76,7 +76,7 @@ const oenv = fakeFigma([...base]);
 oenv.log.oneMode = true;
 await startPlugin(oenv, code);
 const one = (await run(oenv, { type: 'build', payload: sp, choices: [], opts: { styles: true, variables: true, specimen: false, screens: true } })).find((m) => m.type === 'built');
-check('a plan with one mode still builds, and says why modes were skipped', one?.result.modes === 0 && /one mode/.test(one.result.modesNote) && oenv.log.styles.length === sp.styles.length, one?.result.modesNote);
+check('a plan with one mode still builds, keeps tablet and phone sizes as variables, and says so', one?.result.modes === 0 && /size\/tablet/.test(one.result.modesNote) && oenv.log.styles.length === sp.styles.length && one.result.variables > built.result.variables, `${one?.result.modesNote} · ${one?.result.variables} vars vs ${built?.result.variables}`);
 const plain = JSON.parse(JSON.stringify(payload));
 plain.styles.forEach((s) => delete s.screens);
 const flat = (await run(senv, { type: 'build', payload: plain, choices: [], opts: { styles: true, variables: true, specimen: false, screens: true } })).find((m) => m.type === 'built');
