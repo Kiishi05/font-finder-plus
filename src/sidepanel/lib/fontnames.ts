@@ -39,7 +39,8 @@ export function findFontNames(lines: OcrLine[]): NamedFont[] {
   const ix = getIndex();
   const found = new Map<string, NamedFont>();
   // Does the image talk about fonts anywhere ("10 fonts you need")?
-  const aboutFonts = lines.some((l) => STRONG_CUE.test(l.text));
+  // One mention in a whole web page ("Fonts" in a menu) does not make it a post about fonts.
+  const aboutFonts = lines.filter((l) => STRONG_CUE.test(l.text)).length >= Math.max(1, lines.length / 20);
   lines.forEach((l, li) => {
     const words = l.text.split(/[^A-Za-z0-9&'’]+/).filter(Boolean);
     const strong = STRONG_CUE.test(l.text);
@@ -48,7 +49,9 @@ export function findFontNames(lines: OcrLine[]): NamedFont[] {
     // The line is only a name, maybe with a style ("Montserrat Bold", "3. Satoshi").
     const bare = squash(l.text.replace(STYLE, ' ').replace(/^\s*\d+[.)]?\s*/, ''));
     const whole = ix.get(bare);
-    if (whole && bare.length >= 3 && (!EVERYDAY.has(bare) || aboutFonts) && (!whole.free || aboutFonts || bare.length >= 8)) {
+    // A single word ("Platform", "Workbench") on a page that never talks about fonts is a menu item, not a font name.
+    const oneWord = !/\s/.test(l.text.replace(STYLE, ' ').replace(/^\s*\d+[.)]?\s*/, '').trim());
+    if (whole && bare.length >= 3 && (!EVERYDAY.has(bare) || aboutFonts) && (!whole.free || aboutFonts || bare.length >= 8) && (!oneWord || aboutFonts || new RegExp(STYLE.source, "i").test(l.text))) {
       if (!found.has(whole.name)) found.set(whole.name, { name: whole.name, kind: whole.kind, known: whole.known, line: li });
       return;
     }
@@ -61,11 +64,13 @@ export function findFontNames(lines: OcrLine[]): NamedFont[] {
         const hit = ix.get(key);
         if (!hit) continue;
         if (n === 1) {
+          // One word inside a longer line ("Framer Platform Solutions Pricing") is a word, not a font name.
+          if (words.length > 3 && !strong) continue;
           const capital = /^[A-Z0-9]/.test(words[i]);
           if (!capital) continue;
           // One-word names from the large free lists (many are everyday words) need a post about fonts.
           if (hit.free && !aboutFonts) continue;
-          if (EVERYDAY.has(key) ? !strong : !(cue || short)) continue;
+          if (EVERYDAY.has(key) ? !strong : !(aboutFonts ? cue || short : strong)) continue;
         }
         for (let k = i; k < i + n; k++) used[k] = true;
         if (!found.has(hit.name)) found.set(hit.name, { name: hit.name, kind: hit.kind, known: hit.known, line: li });

@@ -45,6 +45,11 @@ check('labels keep AI and Web3', advise('Inter', 'Inter', 'ai').some((x) => x.ti
   const w = r.find((x) => /almost the same/.test(x.title));
   check('Roboto and Inter are flagged, naming both', w?.title === 'Roboto and Inter look almost the same', r.map((x) => x.title).join(' | '));
   check('  and the swaps are not more of the same', !!w?.swaps?.length && w.swaps.every((s) => !['Roboto', 'Inter'].includes(s.family) && m.styleOf(s.family) !== 'grotesk'), w?.swaps?.map((s) => s.family).join(', '));
+  // Two serifs: the headings offered are display serifs made for big sizes, never a body sans.
+  for (const [h, b] of [['Newsreader', 'Source Serif 4'], ['Lora', 'Merriweather'], ['EB Garamond', 'Libre Baskerville']]) {
+    const x = advise(h, b, 'other').find((y) => / are both | almost the same/.test(y.title));
+    check(`${h} + ${b}: swaps are display serifs`, !x || (!!x.swaps?.length && x.swaps.every((s) => ['Playfair Display', 'DM Serif Display', 'Instrument Serif', 'Fraunces', 'Young Serif', 'Gloock', 'Bodoni Moda', 'Abril Fatface'].includes(s.family))), x ? x.swaps?.map((s) => s.family).join(', ') : 'no advice');
+  }
   // Two sans serifs: the fonts offered for more contrast are never another sans.
   for (const [h, b, ind] of [['Instrument Sans', 'Inter', 'other'], ['Instrument Sans', 'Inter', 'tech'], ['Bricolage Grotesque', 'Geist', 'other'], ['Roboto', 'Inter', 'finance']]) {
     const x = advise(h, b, ind).find((y) => /sans serif/.test(y.title) || /almost the same/.test(y.title));

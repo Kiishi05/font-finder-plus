@@ -325,27 +325,34 @@ function installedCss(family: string): string | null {
 export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], fonts: RenderFont[], scale = 1, timeLimit = 6000): Promise<Map<string, { score: number; weight: number }>> {
   const words = wordsOf(image, lines, lines.length > 2 ? 9 : 5);
   const out = new Map<string, { score: number; weight: number }>();
-  if (!words.length) return out;
+  if (!words.length) {
+    if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RB nowords', lines.map((l) => `${l.text.slice(0, 20)}@${Math.round(l.confidence)}/${l.symbols.length}`).join(' | '));
+    return out;
+  }
   const stop = Date.now() + timeLimit;
   const t0 = Date.now();
-  const bits = new Map<string, number>();
-  const bitScore = (w: Word, c: string) => {
-    const key = `${w.id}|${c}`;
-    if (!bits.has(key)) bits.set(key, Math.max(...[300, 400, 500, 700].map((wt) => wordScore(w, wt, c, scale))));
-    return bits.get(key)!;
-  };
-  const bestOf = (_family: string, c: string, weights: number[], start: { score: number; weight: number }) => {
-    let best = start;
+  // Each word takes its own best weight: one font is often set in a bold heading and a regular body,
+  // and grouped lines of one family should not be judged at a single weight.
+  const perWord = new Map<string, number[]>();
+  // The weight shown is the one that fits most of the words on its own.
+  const single = new Map<string, { sum: number; weight: number }>();
+  const bestOf = (family: string, c: string, weights: number[], start: { score: number; weight: number }) => {
+    const best = perWord.get(family) ?? words.map(() => 0);
+    let one = single.get(family) ?? { sum: -1, weight: start.weight };
     for (const wt of weights) {
-      let s = 0, n = 0;
-      for (const w of words) {
-        // A big number beside the words is often set lighter or heavier: it takes its own best weight.
-        s += (w.text.length <= 2 ? bitScore(w, c) : wordScore(w, wt, c, scale)) * w.text.length;
-        n += w.text.length;
-      }
-      if (n && s / n > best.score) best = { score: s / n, weight: wt };
+      let sum = 0;
+      words.forEach((w, i) => {
+        const sc = wordScore(w, wt, c, scale);
+        if (sc > best[i]) best[i] = sc;
+        sum += sc * w.text.length;
+      });
+      if (sum > one.sum) one = { sum, weight: wt };
     }
-    return best;
+    perWord.set(family, best);
+    single.set(family, one);
+    let s = 0, n = 0;
+    words.forEach((w, i) => { s += best[i] * w.text.length; n += w.text.length; });
+    return { score: n ? s / n : 0, weight: one.weight };
   };
   const css = await Promise.all(fonts.map((f) => (f.css ? Promise.resolve(f.css) : Promise.race([
     (async () => installedCss(f.family) ?? loadFont(f.family))(),
@@ -365,21 +372,43 @@ export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], f
   return out;
 }
 
+/** [same drawings, the family people use]: a picture cannot tell them apart. */
+const TWINS: [string, string][] = [['Inter Tight', 'Inter'], ['Heebo', 'Roboto'], ['Roboto Flex', 'Roboto'], ['Hubot Sans', 'Mona Sans'], ['Noto Sans', 'Open Sans'], ['Inter Display', 'Inter'], ['Geist Sans', 'Geist']];
+
+/**
+ * Families with the same letter drawings (Inter Tight is Inter with tighter spacing): when both are close,
+ * the one people really use is named first. Sorts the list in place and returns it.
+ */
+export function twinsFirst<T extends { family: string; score: number }>(list: T[]): T[] {
+  for (const [twin, main] of TWINS) {
+    const t = list.findIndex((m) => m.family === twin), mi = list.findIndex((m) => m.family === main);
+    if (t < 0 || mi < 0 || t > mi || list[t].score - list[mi].score > 15) continue;
+    // The family people use takes the twin's place and score; the twin moves just under it.
+    const [tw, mn] = [list[t], list[mi]];
+    list.splice(mi, 1);
+    list.splice(t, 1, { ...mn, score: tw.score }, { ...tw, score: Math.max(0, tw.score - 1) });
+  }
+  return list;
+}
+
 /**
  * The letter matches, checked by drawing words: the best few and the common
  * fonts are drawn, and the list is re-ordered by both. Scores stay 0 to 100.
  */
 export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[], matches: ImageMatch[], make: (family: string, bold: boolean) => ImageMatch | null, scale = Number(image.dataset.scale) || 1): Promise<ImageMatch[]> {
   // One entry per family (its best weight in the letters).
-  const top = matches.filter((m, i) => matches.findIndex((x) => x.family === m.family) === i).slice(0, 10);
+  const top = matches.filter((m, i) => matches.findIndex((x) => x.family === m.family) === i).slice(0, 16);
   const pool: RenderFont[] = top.map((m) => ({ family: m.family, bold: m.bold, css: m.system?.css }));
   for (const f of COMMON_FONTS) if (!pool.some((p) => p.family === f)) pool.push({ family: f, bold: false });
   const drawnScores = await renderScores(image, lines, pool, scale);
-  if (!drawnScores.size) return matches;
+  if (!drawnScores.size) { if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RB none'); return matches; }
   const best = Math.max(...[...drawnScores.values()].map((v) => v.score));
-  if (best < 0.35) return matches;
+  if (best < 0.35) { if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RB low', best); return matches; }
   // Only a fair contest: when the letters' best fonts could not be drawn (no network), keep their order.
-  if (top.slice(0, 3).filter((m) => drawnScores.has(m.family)).length < Math.min(2, top.length)) return matches;
+  if (top.slice(0, 3).filter((m) => drawnScores.has(m.family)).length < Math.min(2, top.length)) {
+    if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RB unfair', top.slice(0, 3).map((m) => `${m.family}:${drawnScores.has(m.family)}`).join(' '));
+    return matches;
+  }
   const scored: ImageMatch[] = [];
   for (const p of pool) {
     const d = drawnScores.get(p.family);
@@ -388,12 +417,20 @@ export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[]
     const m = found ?? make(p.family, d.weight >= 600);
     if (!m) continue;
     // Drawn words carry most of the weight; the letters add to the fonts they found, never take away.
-    const v = found ? Math.max(d.score * 0.75 + (found.score / 100) * 0.25, d.score * 0.92) : d.score * 0.92;
+    // Drawn words decide; close letters add a little, and weak or missing letters never take away.
+    const v = d.score * 0.95 + (found ? Math.max(0, found.score / 100 - 0.6) * 0.15 : 0);
     scored.push({ ...m, bold: d.weight >= 600, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
   }
   // Close letter matches that could not be drawn stay in, a little lower.
-  for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.85) });
+  for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.7) });
+  // A near tie (2 points) goes to the font far more sites use: Inter over Miranda Sans.
+  const used = (f: string) => googleFamily(f)?.p;
   scored.sort((x, y) => y.score - x.score);
+  for (let k = 1; k < scored.length; k++) {
+    const [x, y] = [scored[k - 1], scored[k]], ux = used(x.family), uy = used(y.family);
+    if (ux != null && uy != null && x.score - y.score <= 2 && ux - uy > 200) { scored[k - 1] = { ...y, score: x.score }; scored[k] = { ...x, score: y.score }; }
+  }
+  twinsFirst(scored);
   if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RS', scored.slice(0, 6).map((m) => `${m.family}:${m.score}`).join(' '));
   const seen = new Set<string>();
   return [...scored, ...matches].filter((m) => (seen.has(m.family) ? false : (seen.add(m.family), true)));

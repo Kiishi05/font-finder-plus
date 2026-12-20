@@ -486,7 +486,7 @@
 /* Save and Details side by side, Try on page under them */
 .ivw .iacts .itry { grid-column: 1 / -1; }
 /* The note under the results: three lines at most */
-.ivw .ihow p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ivw .ihow p { margin: 0; }
 
 /* Fonts in this area: each font its own white card, like the Page tab */
 .ivw .iexact.blockbody { gap: 10px; }

@@ -9,7 +9,7 @@ import { imageVerdict, type Verdict } from '../../../shared/imagerank';
 import { knownFont, licenceTypeFor } from '../../../shared/licences';
 import { CATALOGUES_CHECKED, SOURCE_NAME, allFreeFonts, freeFont, freeLicenceLabel } from '../../../shared/freecatalog';
 import { closeSpellings, wordLooksLike } from '../../lib/wordcheck';
-import { rerankByDrawing } from '../../lib/renderrank';
+import { twinsFirst, rerankByDrawing } from '../../lib/renderrank';
 import type { PageScan } from '../../../shared/types';
 import { db } from '../../../shared/db';
 import { Icon } from '../../components/Icon';
@@ -157,6 +157,8 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
             } else nameCheck = 'differs';
           }
         }
+        // A word or two is never a sure match: its score stops at 80%.
+        if (glyphs.length < 12 && nameCheck !== 'agrees') matches = matches.map((m) => (m.onPage ? m : { ...m, score: Math.min(80, m.score) }));
         const r: BlockResult = { matches, letters: glyphs.length, verdict, nameCheck, corrected };
         if (!live) return;
         out.push(r);
@@ -167,7 +169,10 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
       // Lines in the same font become one: matched again with all their letters, which is more accurate.
       const fixedBlock = blocks.map((b, i) => !!out[i]?.nameCheck || !!out[i]?.corrected || !!names.find((n) => b.lines.some((l) => l.index === n.line)));
       const letterCount = blocks.map((b) => b.text.replace(/\W/g, '').length);
-      const settled = settleWeak(sameFontGroups(lists, fixedBlock), lists, letterCount, fixedBlock);
+      const wordCount = blocks.map((b) => b.text.trim().split(/\s+/).filter((w) => /[A-Za-z]{2}/.test(w)).length);
+      const pre = sameFontGroups(lists, fixedBlock, letterCount);
+      const settled = settleWeak(pre, lists, letterCount, fixedBlock, wordCount);
+      if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('AF pre', JSON.stringify(pre), JSON.stringify(settled.groups), lists.map((l, i) => `${i}:${letterCount[i]}:${(l ?? []).slice(0, 6).map((m) => `${m.family}:${m.score}`).join(',')}`).join(' | '));
       const found = settled.groups;
       // Icons and logo marks that match nothing are left out instead of shown as "No close match".
       for (const i of settled.dropped) out[i] = { matches: [], letters: 0, verdict: imageVerdict([], 0) };
@@ -179,14 +184,18 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         const sizes = g.map((i) => blockSize(blocks[i]));
         const mixed = Math.max(...sizes) / Math.max(1, Math.min(...sizes)) > 1.3;
         let all = mixed ? averaged(g.map((i) => lists[i] ?? []), g.map((i) => blocks[i].text.replace(/\W/g, '').length)) : glyphs.length >= 2 ? await matchGlyphs(glyphs, 80, extra).catch(() => []) : [];
+        // The fonts each line matched best on its own are always in the running for the whole group.
+        // (Added with no letter score of their own, so only their drawing counts.)
+        const own = g.flatMap((i) => (lists[i] ?? []).slice(0, 4)).filter((m, k, a) => !m.onPage && a.findIndex((x) => x.family === m.family) === k && !all.slice(0, 8).some((x) => x.family === m.family));
+        all = [...all.slice(0, 8), ...own.map((m) => ({ ...m, score: 0 })), ...all.slice(8).filter((x) => !own.some((m) => m.family === x.family))];
         if (all.length) {
           const drawnRank = await rerankByDrawing(image, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), all.filter((m) => !m.onPage), blankMatch).catch(() => null);
           if (drawnRank) all = [...all.filter((m) => m.onPage), ...drawnRank];
         }
         if (!live) return;
         if (!all.length) continue;
-        const matches = all.slice(0, 4);
-        const r: BlockResult = { matches, letters: glyphs.length, verdict: imageVerdict(matches.map((m) => m.score), glyphs.length) };
+        const matches = twinsFirst([...all]).slice(0, 4);
+        const r: BlockResult = { matches: glyphs.length < 12 ? matches.map((m) => (m.onPage ? m : { ...m, score: Math.min(80, m.score) })) : matches, letters: glyphs.length, verdict: imageVerdict(matches.map((m) => m.score), glyphs.length) };
         for (const i of g) out[i] = r;
       }
       // Two cards that end up naming the same family (a bold header row and the list under it) are one font.
@@ -201,6 +210,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         prev.push(...g);
         for (const i of prev) out[i] = keep;
       }
+      if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('AF', merged.map((g) => `[${g.join(',')}] ${out[g[0]]?.matches.map((m) => `${m.family}:${m.score}`).join(' ')}`).join(' || '));
       setResults([...out]);
       setGroups(merged);
       const best = out
@@ -298,7 +308,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const foot = (
     <>
       {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
-      Matched with free fonts{localN ? `, your ${localN.toLocaleString('en')} installed fonts` : ''}{samePage ? ' and this page\'s fonts' : ''}. Not always exact: a commercial font shows its closest free look-alike.
+      Matched with free fonts{localN ? `, your ${localN.toLocaleString('en')} installed fonts` : ''}{samePage ? ' and this page\'s fonts' : ''}. A commercial font shows its closest free look-alike.
       {!localN && localFontsCanAsk() && !pending && (
         <button className="linkbtn" onClick={async () => { if (await loadLocalFamilies(true)) setLocalN(localFamiliesCount()); }}>Also compare the fonts installed on this computer</button>
       )}
