@@ -151,7 +151,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--ink); }
+html, body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip; overscroll-behavior-x: none; }
 body { font: 13px/1.45 var(--ui); -webkit-font-smoothing: antialiased; min-width: 300px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
