@@ -179,7 +179,8 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     // A word or two can look like many fonts: then the others within 15 points are offered too.
     const near = letters < 12 ? 15 : 5;
     const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - near)).slice(0, 4);
-    if (!top.length) continue;
+    // Nothing drew close enough to name a font: say so rather than show a font at 0%.
+    if (!top.length || top[0].score < 25) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.

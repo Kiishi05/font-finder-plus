@@ -38,16 +38,33 @@ function inkOf(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
     if (g[i] > hi) hi = g[i];
   }
   if (hi - lo < 40) return null;
-  // Border colour decides which side is ink.
-  let border = 0, n = 0;
-  for (let i = 0; i < w; i++) { border += g[i] + g[(h - 1) * w + i]; n += 2; }
-  const dark = border / n > (lo + hi) / 2;
-  const t = (lo + hi) / 2;
+  // The background is fitted as a smooth slope from the box's edges (a + bx + cy), so a gradient or a
+  // lit photo behind the word is not taken for ink. On a flat background this is the old midpoint cut.
+  let n = 0, sx = 0, sy = 0, sg = 0, sxx = 0, syy = 0, sxy = 0, sxg = 0, syg = 0;
+  const addB = (xx: number, yy: number) => { const v = g[yy * w + xx]; n++; sx += xx; sy += yy; sg += v; sxx += xx * xx; syy += yy * yy; sxy += xx * yy; sxg += xx * v; syg += yy * v; };
+  for (let i = 0; i < w; i++) { addB(i, 0); addB(i, h - 1); }
+  for (let j = 1; j < h - 1; j++) { addB(0, j); addB(w - 1, j); }
+  // Least squares for [a, b, c].
+  const M = [[n, sx, sy], [sx, sxx, sxy], [sy, sxy, syy]], R = [sg, sxg, syg];
+  const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(M);
+  const col = (k: number) => M.map((row, r) => row.map((v, c) => (c === k ? R[r] : v)));
+  const [pa, pb, pc] = Math.abs(D) > 1e-6 ? [det(col(0)) / D, det(col(1)) / D, det(col(2)) / D] : [sg / n, 0, 0];
+  // Ink is the side that strays furthest from the background, judged by the 2% most extreme pixels.
+  const res = new Float32Array(w * h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) res[yy * w + xx] = g[yy * w + xx] - (pa + pb * xx + pc * yy);
+  const sorted = Float32Array.from(res).sort();
+  const q = Math.max(0, Math.floor(sorted.length * 0.02));
+  const darkEnd = -sorted[q], lightEnd = sorted[sorted.length - 1 - q];
+  const dark = darkEnd >= lightEnd;
+  const reach = dark ? darkEnd : lightEnd;
+  if (reach < 20) return null;
+  const t = reach / 2;
   let top = h, bottom = -1, left = w, right = -1;
   const on = new Uint8Array(w * h);
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-    const v = g[yy * w + xx];
-    if (dark ? v < t : v > t) {
+    const v = res[yy * w + xx];
+    if (dark ? -v > t : v > t) {
       on[yy * w + xx] = 1;
       if (yy < top) top = yy;
       if (yy > bottom) bottom = yy;

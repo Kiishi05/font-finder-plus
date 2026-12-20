@@ -138,8 +138,14 @@ export function finish(geo: HTMLCanvasElement, e: Edit): HTMLCanvasElement {
   const img = c.getImageData(0, 0, out.width, out.height);
   const d = img.data;
   const k = (259 * (e.contrast * 2.55 + 255)) / (255 * (259 - e.contrast * 2.55));
+  const grey = new Float32Array(out.width * out.height);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) grey[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+  // Text on a gradient, a photo or a lit surface: the background is taken out first, so the letters
+  // are dark on white wherever they sit. A plain background is left exactly as it is.
+  const flat = evenOut(grey, out.width, out.height);
+  if (flat) out.dataset.flat = '1';
   for (let i = 0; i < d.length; i += 4) {
-    let g = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    let g = grey[i >> 2];
     g = k * (g - 128) + 128 + e.brightness * 1.5;
     if (e.invert) g = 255 - g;
     g = Math.max(0, Math.min(255, g));
@@ -150,6 +156,71 @@ export function finish(geo: HTMLCanvasElement, e: Edit): HTMLCanvasElement {
   // Picture pixels per pixel of the original, for checks that draw text the same way.
   out.dataset.scale = String(out.width / cw);
   return out;
+}
+
+/**
+ * Takes a smooth, uneven background out of a grey picture, in place: the background is estimated
+ * from a coarse grid with the letters left out, then each pixel becomes its distance from it, so
+ * text turns dark on white whether it was lighter or darker than what was behind it.
+ * Returns false (and changes nothing) when the background is already even.
+ */
+export function evenOut(g: Float32Array, w: number, h: number): boolean {
+  if (w < 64 || h < 64) return false;
+  // Wider than any stroke, narrower than a section of the page.
+  const cell = Math.max(4, Math.round(Math.min(w, h) / 160));
+  const gw = Math.ceil(w / cell), gh = Math.ceil(h / cell);
+  const blur = (m: Float32Array, r: number) => {
+    const t = new Float32Array(m.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < gh; y++) { let acc = 0, n = 0; for (let x = -r; x < gw + r; x++) { if (x + r < gw) { acc += m[y * gw + x + r]; n++; } if (x - r - 1 >= 0) { acc -= m[y * gw + x - r - 1]; n--; } if (x >= 0 && x < gw) t[y * gw + x] = acc / n; } }
+      for (let x = 0; x < gw; x++) { let acc = 0, n = 0; for (let y = -r; y < gh + r; y++) { if (y + r < gh) { acc += t[(y + r) * gw + x]; n++; } if (y - r - 1 >= 0) { acc -= t[(y - r - 1) * gw + x]; n--; } if (y >= 0 && y < gh) m[y * gw + x] = acc / n; } }
+    }
+    return m;
+  };
+  const means = (skip: ((i: number) => boolean) | null, fallback: Float32Array | null) => {
+    const sum = new Float32Array(gw * gh), cnt = new Float32Array(gw * gh);
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const i = y * w + x;
+      if (skip && skip(i)) continue;
+      const c = ((y / cell) | 0) * gw + ((x / cell) | 0);
+      sum[c] += g[i]; cnt[c]++;
+    }
+    for (let c = 0; c < sum.length; c++) sum[c] = cnt[c] ? sum[c] / cnt[c] : fallback ? fallback[c] : 255;
+    return sum;
+  };
+  const r = Math.max(2, Math.round(Math.min(gw, gh) / 40));
+  let bg = blur(means(null, null), r);
+  const at = (m: Float32Array, x: number, y: number) => {
+    const fx = Math.min(gw - 1, Math.max(0, x / cell - 0.5)), fy = Math.min(gh - 1, Math.max(0, y / cell - 0.5));
+    const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+    return (m[y0 * gw + x0] * (1 - ax) + m[y0 * gw + x1] * ax) * (1 - ay) + (m[y1 * gw + x0] * (1 - ax) + m[y1 * gw + x1] * ax) * ay;
+  };
+  // Twice more with the letters (anything far from the estimate) left out of it.
+  for (let pass = 0; pass < 2; pass++) {
+    const prev = bg;
+    bg = blur(means((i) => Math.abs(g[i] - at(prev, i % w, (i / w) | 0)) > 28, prev), r);
+  }
+  // Even enough already? A plain page, or a page with one flat dark band, keeps its own pixels.
+  const vals = Array.from(bg).sort((a, b) => a - b);
+  const spread = vals[Math.floor(vals.length * 0.95)] - vals[Math.floor(vals.length * 0.05)];
+  // How much of the background changes smoothly (a gradient) rather than in flat bands.
+  let smooth = 0, tot = 0;
+  for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
+    const dx = Math.abs(bg[y * gw + x + 1] - bg[y * gw + x - 1]), dy = Math.abs(bg[(y + 1) * gw + x] - bg[(y - 1) * gw + x]);
+    const gr = Math.max(dx, dy);
+    if (gr > 0.6 && gr < 12) smooth++;
+    tot++;
+  }
+  if (spread < 40 || smooth / Math.max(1, tot) < 0.35) return false;
+  const diff = new Float32Array(g.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; diff[i] = Math.abs(g[i] - at(bg, x, y)); }
+  const sample: number[] = [];
+  for (let i = 0; i < diff.length; i += 7) sample.push(diff[i]);
+  sample.sort((a, b) => a - b);
+  const top = Math.max(30, sample[Math.floor(sample.length * 0.995)]);
+  const gain = 255 / top;
+  for (let i = 0; i < g.length; i++) g[i] = Math.max(0, 255 - diff[i] * gain);
+  return true;
 }
 
 /** True when the image looks like light text on a dark background (judged by its edges). */
