@@ -153,11 +153,42 @@ function fitToInk(canvas: HTMLCanvasElement, l: OcrLine): OcrLine {
 }
 
 /** Read the text in an image. Returns the lines that were really read, with their letters and boxes. */
+/**
+ * Small words set beside one big glyph ("8 days", "$49 /month") are read as noise next to it.
+ * Blank out the big glyphs and read the rest of that line again on its own.
+ */
+async function besideBig(canvas: HTMLCanvasElement, raw: OcrLine[], out: OcrLine[]) {
+  for (const l of raw) {
+    const h = l.bbox.y1 - l.bbox.y0;
+    if (h < 40 || wordLetters(l.text) >= 3 || !l.symbols.length) continue;
+    const bigs = l.symbols.filter((s) => s.bbox.y1 - s.bbox.y0 >= h * 0.5);
+    if (!bigs.length) continue;
+    const pad = Math.round(h * 0.15);
+    const x = Math.max(0, l.bbox.x0 - pad), y = Math.max(0, l.bbox.y0 - pad);
+    const w = Math.min(canvas.width, l.bbox.x1 + h * 2) - x, hh = Math.min(canvas.height, l.bbox.y1 + pad) - y;
+    if (w < 24 || hh < 24) continue;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = hh;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(canvas, x, y, w, hh, 0, 0, w, hh);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    for (const s of bigs) ctx.fillRect(s.bbox.x0 - x - 2, s.bbox.y0 - y - 2, s.bbox.x1 - s.bbox.x0 + 4, s.bbox.y1 - s.bbox.y0 + 4);
+    const more = realLines(await readLines(c, undefined, 1, x, y).catch(() => []));
+    // The big glyphs stay as evidence: an "8" or "$" in the same font tells look-alikes apart.
+    const keep = bigs.filter((s) => s.confidence >= 60 && /^[A-Za-z0-9]$/.test(s.text)).map((s) => ({ ...s, wordStart: true }));
+    merge(out, more.filter((m) => wordLetters(m.text) >= 3).map((m) => ({ ...m, symbols: [...keep, ...m.symbols] })));
+  }
+}
+
 export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<OcrLine[]> {
   const big = canvas.width > 500 || canvas.height > 500;
-  const first = realLines(await readLines(canvas, (p) => onProgress?.(p * (big ? 0.35 : 1))));
-  if (!big) return first;
+  const raw0 = await readLines(canvas, (p) => onProgress?.(p * (big ? 0.35 : 1)));
+  const first = realLines(raw0);
   const out = [...first];
+  await besideBig(canvas, raw0, out);
+  if (!big) return out.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
   // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
   const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
   merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.1), scale).catch(() => [])).map((l) => fitToInk(canvas, l)));

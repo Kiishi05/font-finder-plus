@@ -244,7 +244,7 @@ const famWeight = new Map<string, number>();
 const loaded = new Map<string, Promise<string | null>>();
 
 /**
- * Loads a free font for drawing, every weight from 400 to 700 (the whole range of a
+ * Loads a free font for drawing, every weight from 300 to 700 (the whole range of a
  * variable font, and its optical sizes), only the letters needed. Gives the CSS family, or null.
  */
 function loadFont(family: string): Promise<string | null> {
@@ -261,13 +261,13 @@ function loadFont(family: string): Promise<string | null> {
       if (axes.some(([t]) => t === 'wght')) url = `${name}:${axes.map(([t]) => t).join(',')}@${axes.map(([, lo, hi]) => `${lo}..${hi}`).join(',')}`;
       else {
         const ws = gf.w.filter((w) => !w.endsWith('i')).map(Number);
-        const pick = ws.filter((w) => w >= 400 && w <= 700);
+        const pick = ws.filter((w) => w >= 300 && w <= 700);
         const list = pick.length ? pick : [ws.reduce((x, y) => (Math.abs(y - 400) < Math.abs(x - 400) ? y : x), ws[0] ?? 400)];
         url = list.length === 1 && list[0] === 400 ? name : `${name}:wght@${list.join(';')}`;
       }
       url = `https://fonts.googleapis.com/css2?family=${url}&text=${LETTERS}`;
     } else if (fs?.slug) {
-      const ws = (fs.w?.length ? fs.w : [400]).filter((w) => w >= 400 && w <= 700);
+      const ws = (fs.w?.length ? fs.w : [400]).filter((w) => w >= 300 && w <= 700);
       url = `https://api.fontshare.com/v2/css?f[]=${fs.slug}@${(ws.length ? ws : [400]).join(',')}&display=swap`;
     } else return null;
     try {
@@ -328,12 +328,19 @@ export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], f
   if (!words.length) return out;
   const stop = Date.now() + timeLimit;
   const t0 = Date.now();
+  const bits = new Map<string, number>();
+  const bitScore = (w: Word, c: string) => {
+    const key = `${w.id}|${c}`;
+    if (!bits.has(key)) bits.set(key, Math.max(...[300, 400, 500, 700].map((wt) => wordScore(w, wt, c, scale))));
+    return bits.get(key)!;
+  };
   const bestOf = (_family: string, c: string, weights: number[], start: { score: number; weight: number }) => {
     let best = start;
     for (const wt of weights) {
       let s = 0, n = 0;
       for (const w of words) {
-        s += wordScore(w, wt, c, scale) * w.text.length;
+        // A big number beside the words is often set lighter or heavier: it takes its own best weight.
+        s += (w.text.length <= 2 ? bitScore(w, c) : wordScore(w, wt, c, scale)) * w.text.length;
         n += w.text.length;
       }
       if (n && s / n > best.score) best = { score: s / n, weight: wt };
@@ -352,7 +359,7 @@ export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], f
     out.set(f.family, bestOf(f.family, c, [400, 700], { score: 0, weight: 400 }));
   });
   // Medium and semibold only for the closest few: a heading is often 500 or 600.
-  for (const [fam] of [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 8)) out.set(fam, bestOf(fam, famCss.get(fam)!, [500, 600], out.get(fam)!));
+  for (const [fam] of [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 8)) out.set(fam, bestOf(fam, famCss.get(fam)!, [300, 500, 600], out.get(fam)!));
   for (const [fam, v] of out) famWeight.set(fam, v.weight);
   if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RR', `load ${t1 - t0}ms draw ${Date.now() - t1}ms`, words.map((w) => `${w.text}(${w.ink.w}x${w.ink.h})`).join(' '), '|', fonts.filter((_, i) => !css[i]).map((f) => f.family).join(',') || 'all drawn', '|', [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 6).map(([k, v]) => `${k}@${v.weight}:${v.score.toFixed(3)}`).join(' '));
   return out;
@@ -380,13 +387,14 @@ export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[]
     const found = top.find((x) => x.family === p.family);
     const m = found ?? make(p.family, d.weight >= 600);
     if (!m) continue;
-    // Drawn words carry most of the weight; the letters still count for the fonts they found.
-    const v = found ? d.score * 0.75 + (found.score / 100) * 0.25 : d.score * 0.92;
+    // Drawn words carry most of the weight; the letters add to the fonts they found, never take away.
+    const v = found ? Math.max(d.score * 0.75 + (found.score / 100) * 0.25, d.score * 0.92) : d.score * 0.92;
     scored.push({ ...m, bold: d.weight >= 600, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
   }
   // Close letter matches that could not be drawn stay in, a little lower.
   for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.85) });
   scored.sort((x, y) => y.score - x.score);
+  if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RS', scored.slice(0, 6).map((m) => `${m.family}:${m.score}`).join(' '));
   const seen = new Set<string>();
   return [...scored, ...matches].filter((m) => (seen.has(m.family) ? false : (seen.add(m.family), true)));
 }
