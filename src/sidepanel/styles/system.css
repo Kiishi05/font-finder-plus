@@ -693,3 +693,14 @@
   .svw .figpaste .fpmissing .lrow2.lvrow > .editb { grid-column: 2; }
 }
 .svw .figpaste .fpmissing .lrow2.lvrow > .editb { justify-self: end; }
+
+/* Round 30: Paste type from Figma lines up with the grey row above it, edge to edge. */
+.svw .figpaste .fpbody { padding: 12px 0 4px; }
+.svw .fpbody .fpfield, .svw .fpbody > .btn { margin: 0; width: 100%; box-sizing: border-box; }
+/* Code never runs off the right edge: long lines wrap inside the box. */
+.svw .codebox pre.code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
+.svw .figpaste .fpmissing .lrow2.lvrow > .editb { grid-column: -2 / -1; }
+@container (max-width: 300px) {
+  .svw .figpaste .fpmissing .lrow2.lvrow .nm { grid-column: 1; }
+  .svw .figpaste .fpmissing .lrow2.lvrow > .editb { grid-column: 2; grid-row: 1; }
+}
