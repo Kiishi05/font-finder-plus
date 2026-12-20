@@ -143,7 +143,12 @@ function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
       const bit = !word && cur.length >= 1 && cur.length <= 2 && /^[A-Za-z0-9]+$/.test(text);
       if (word || bit) {
         const conf = Math.min(...cur.map((s) => s.confidence));
-        const x0 = Math.min(...cur.map((s) => s.bbox.x0)), x1 = Math.max(...cur.map((s) => s.bbox.x1));
+        const x0 = Math.min(...cur.map((s) => s.bbox.x0));
+        let x1 = Math.max(...cur.map((s) => s.bbox.x1));
+        // The reader sometimes gives a letter a box with no width (a "p" at 279 to 280): the word then
+        // runs on to where the next word starts (or the line ends), and the ink is found inside that.
+        const lineH = l.bbox.y1 - l.bbox.y0;
+        if (cur.some((s) => s.bbox.x1 - s.bbox.x0 < lineH * 0.08)) x1 = Math.max(x1, (next ? next.bbox.x0 - 2 : l.bbox.x1));
         const y0 = Math.min(...cur.map((s) => s.bbox.y0)), y1 = Math.max(...cur.map((s) => s.bbox.y1));
         const pad = 2;
         const ink = conf >= 60 ? inkOf(ctx, Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(image.width, x1 + pad) - Math.max(0, x0 - pad), Math.min(image.height, y1 + pad) - Math.max(0, y0 - pad)) : null;
@@ -151,10 +156,12 @@ function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
       }
       cur = [];
     };
-    for (const s of l.symbols) {
-      if (s.wordStart) flush();
+    let next: OcrLine['symbols'][number] | undefined;
+    l.symbols.forEach((s, i) => {
+      if (s.wordStart) { next = s; flush(); }
       cur.push(s);
-    }
+      if (i === l.symbols.length - 1) next = undefined;
+    });
     flush();
   }
   const seen = new Set<string>();
@@ -248,7 +255,11 @@ function wordScoreOf(word: Word, weight: number, css: string, k: number): number
       const r2 = Math.abs(Math.log(picW / ((spaced.w / spaced.h) * H)));
       // Spreading letters is common in labels; squeezing them is rarer, except in big headings.
       const squeeze = word.fullH >= 30 ? 1.2 : 2.5;
-      const cost = extra > 0 ? Math.min(0.25, (extra / word.ink.h) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * squeeze);
+      // Capitals are often tracked out on purpose (menus, buttons, labels): up to about 0.1em of extra
+      // spacing costs nothing there, so a naturally wide font does not beat the right one on width alone.
+      const caps = /^[^a-z]*[A-Z][^a-z]*$/.test(word.text);
+      const free = caps ? 0.14 : 0;
+      const cost = extra > 0 ? Math.min(0.25, Math.max(0, extra / word.ink.h - free) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * squeeze);
       best = Math.max(best, overlap(pic, resample(spaced, picW)) * (1 - cost) * (1 - Math.min(0.6, r2 * 1.5)));
     }
   }
@@ -436,17 +447,20 @@ export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[]
     // Drawn words carry most of the weight; the letters add to the fonts they found, never take away.
     // Drawn words decide; close letters add a little, and weak or missing letters never take away.
     const v = d.score * 0.95 + (found ? Math.max(0, found.score / 100 - 0.6) * 0.15 : 0);
-    scored.push({ ...m, bold: d.weight >= 600, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
+    scored.push({ ...m, bold: d.weight >= 600, weight: d.weight, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
   }
   // Close letter matches that could not be drawn stay in, a little lower.
   for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.7) });
-  // A near tie (2 points) goes to the font far more sites use: Inter over Miranda Sans.
   const used = (f: string) => googleFamily(f)?.p;
-  scored.sort((x, y) => y.score - x.score);
-  for (let k = 1; k < scored.length; k++) {
-    const [x, y] = [scored[k - 1], scored[k]], ux = used(x.family), uy = used(y.family);
-    if (ux != null && uy != null && x.score - y.score <= 2 && ux - uy > 200) { scored[k - 1] = { ...y, score: x.score }; scored[k] = { ...x, score: y.score }; }
-  }
+  // Near ties go to the fonts far more sites use: a small head start for the 150 and 400 most used
+  // Google fonts, so Geist Mono beats a rare look-alike a few points ahead. A clearly better match still wins.
+  // The order changes, the shown scores stay highest first.
+  // Fontshare's fonts (Satoshi, General Sans) are as widely used as the top Google ones, so they get a
+  // head start too; rare fonts from anywhere get none.
+  const head = (f: string) => { const u = used(f); return u == null ? (fontshareFamily(f) ? 4 : 0) : u < 150 ? 5 : u < 400 ? 2 : 0; };
+  const scores = scored.map((m) => m.score).sort((a, b) => b - a);
+  scored.sort((x, y) => y.score + head(y.family) - (x.score + head(x.family)) || (used(x.family) ?? 9999) - (used(y.family) ?? 9999));
+  scored.forEach((m, i) => { m.score = scores[i]; });
   twinsFirst(scored);
   if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RS', scored.slice(0, 6).map((m) => `${m.family}:${m.score}`).join(' '));
   const seen = new Set<string>();

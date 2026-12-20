@@ -14,6 +14,8 @@ export const INDEX_COUNT = meta.families.length;
 export interface ImageMatch {
   family: string;
   bold: boolean;
+  /** The weight that drew closest to the picture (100 to 900), when words were drawn. */
+  weight?: number;
   /** 0 to 100. */
   score: number;
   reason: string;

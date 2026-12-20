@@ -207,6 +207,17 @@ function keep(blocks: TextBlock[]): Set<number> {
 export function settleWeak(groups: number[][], lists: (ImageMatch[] | null)[], letters: number[], fixed: boolean[], words?: number[]): { groups: number[][]; dropped: Set<number> } {
   const best = (g: number[]) => Math.max(0, ...g.map((i) => lists[i]?.[0]?.score ?? 0));
   const count = (g: number[]) => g.reduce((s, i) => s + (letters[i] ?? 0), 0);
+  // A heading the reader split into words ("Quiet" and "objects"): short lines whose own best
+  // font is the same, and a good match, are one line of one font, not separate logo words.
+  const topOf = (g: number[]) => { const i = g.find((j) => (lists[j]?.[0]?.score ?? 0) === best(g)) ?? g[0]; return lists[i]?.[0]?.family; };
+  const merged: number[][] = [];
+  for (const g of groups) {
+    const f = topOf(g);
+    const fits = (x: number[]) => best(x) >= 60 && count(x) >= 5 && count(x) < 12 && !x.some((i) => fixed[i]);
+    const into = f && fits(g) ? merged.find((m) => topOf(m) === f && fits(m)) : undefined;
+    if (into) into.push(...g); else merged.push([...g]);
+  }
+  groups = merged;
   const strong = groups.filter((g) => best(g) >= 60 && count(g) >= 4 && !g.some((i) => fixed[i]));
   const dropped = new Set<number>();
   if (!strong.length) return { groups, dropped };

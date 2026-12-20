@@ -557,6 +557,8 @@ function picTextLines(r: PicResult) {
   }
   return out;
 }
+// A picture tells Regular from Bold well, but 400 from 500 poorly: only the bold end is split.
+const picWeight = (m: { bold: boolean; weight?: number }) => (m.weight ? (m.weight >= 700 ? 'Bold' : m.weight >= 600 ? 'Semi Bold' : 'Regular') : m.bold ? 'Bold' : 'Regular');
 const picBold = (i: number) => picRes!.fonts[i].matches.find((m) => m.family === picFamily(i))?.bold ?? false;
 const picThumb = () => (pic ? `<img class="thumb" alt="" src="${pic.url}">` : '<span class="thumb"></span>');
 
@@ -606,7 +608,7 @@ function picHtml() {
       const fam = picFamily(i);
       const m = f.matches.find((x) => x.family === fam) ?? f.matches[0];
       return `<section class="card fg"><div class="fg-t"><b title="${esc(fam)}"${ff(fam)}>${esc(fam)}</b>${licBadge(isFree(fam) ? 'OFL' : 'unknown')}<span class="grow"></span><span class="score">${m.score}% match</span></div>
-      <p class="meta">${roles[i]} · ${m.bold ? 'Bold' : 'Regular'} · about ${f.size}px in the picture</p>
+      <p class="meta">${roles[i]} · ${picWeight(m)} · about ${f.size}px in the picture</p>
       <img class="crop" alt="${esc(f.lines[0]?.text ?? '')}" src="${f.crop}">
       ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : f.few ? `<p class="meta">Only a few letters to go on, so this is not certain.${f.matches.length > 1 ? ' Compare the others in Use.' : ''}</p>` : f.verdict === 'close' ? `<p class="meta">A close match, not certain.${f.matches.length > 1 ? ' Compare the others in Use.' : ''}</p>` : ''}
       ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
