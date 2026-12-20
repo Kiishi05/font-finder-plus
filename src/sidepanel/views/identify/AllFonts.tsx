@@ -298,21 +298,23 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
   const foot = (
     <>
       {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
-      Matched on this computer with free fonts{localN ? `, the ${localN.toLocaleString('en')} fonts installed here` : ''}{samePage ? ' and this page\'s fonts' : ''}. A commercial font you do not have shows its closest free look-alike unless its name is in the picture.
+      Matched with free fonts{localN ? `, your ${localN.toLocaleString('en')} installed fonts` : ''}{samePage ? ' and this page\'s fonts' : ''}. Not always exact: a commercial font shows its closest free look-alike.
       {!localN && localFontsCanAsk() && !pending && (
         <button className="linkbtn" onClick={async () => { if (await loadLocalFamilies(true)) setLocalN(localFamiliesCount()); }}>Also compare the fonts installed on this computer</button>
       )}
     </>
   );
+  const order = blocks.map((_, i) => i).filter((i) => !left(i) && isRep(i)).sort((a, b) => (results[b]?.matches[0]?.score ?? 0) - (results[a]?.matches[0]?.score ?? 0) || a - b);
   const cards = (
     <>
       {inPost.map((n) => <NamedCard key={`p-${n.name}`} n={n} where="post" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {loose.map((n) => <NamedCard key={`i-${n.name}`} n={n} where="picture" onOpen={() => open(n.name)} image={image} toast={toast} />)}
       {/* Cards appear once the lines are grouped by font, so the list never jumps from several cards to one. */}
       {!groups && blocks.length > 0 && <section className="section ires blockcard"><p className="iwhy">Comparing letters in {blocks.length === 1 ? 'the text' : `${blocks.length} parts of the picture`}…</p></section>}
-      {groups && blocks.map((b, i) => left(i) || !isRep(i) ? null : (
-        <BlockCard key={i} i={blocks.slice(0, i).filter((_, j) => !left(j) && isRep(j)).length} block={b} members={groupOf(i).filter((j) => !left(j)).map((j) => blocks[j]).sort((x, y) => x.box.y0 - y.box.y0)} places={groupOf(i).length} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => { const next = { ...pick }; for (const j of groupOf(i)) next[j] = f; setPick(next); }} onOpen={open} toast={toast} />
-      ))}
+      {/* The closest match first. */}
+      {groups && order.map((i, k) => { const b = blocks[i]; return (
+        <BlockCard key={i} i={k} block={b} members={groupOf(i).filter((j) => !left(j)).map((j) => blocks[j]).sort((x, y) => x.box.y0 - y.box.y0)} places={groupOf(i).length} image={image} result={results[i]} named={results[i]?.corrected?.name ?? nameOf(b)} picked={chosen(i)} onPick={(f) => { const next = { ...pick }; for (const j of groupOf(i)) next[j] = f; setPick(next); }} onOpen={open} toast={toast} />
+      ); })}
     </>
   );
 

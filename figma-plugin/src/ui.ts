@@ -608,7 +608,7 @@ function picHtml() {
       return `<section class="card fg"><div class="fg-t"><b title="${esc(fam)}"${ff(fam)}>${esc(fam)}</b>${licBadge(isFree(fam) ? 'OFL' : 'unknown')}<span class="grow"></span><span class="score">${m.score}% match</span></div>
       <p class="meta">${roles[i]} · ${m.bold ? 'Bold' : 'Regular'} · about ${f.size}px in the picture</p>
       <img class="crop" alt="${esc(f.lines[0]?.text ?? '')}" src="${f.crop}">
-      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : f.few && f.matches.length > 1 && f.matches[1].score >= f.matches[0].score - 8 ? '<p class="meta">Only a few letters to go on, so these fonts are all close. Pick the one that looks right.</p>' : ''}
+      ${f.verdict === 'unlikely' ? '<p class="meta">Probably a commercial or custom font. These are the closest free fonts.</p>' : f.few ? `<p class="meta">Only a few letters to go on, so this is not certain.${f.matches.length > 1 ? ' Compare the others in Use.' : ''}</p>` : f.verdict === 'close' ? `<p class="meta">A close match, not certain.${f.matches.length > 1 ? ' Compare the others in Use.' : ''}</p>` : ''}
       ${f.matches.length > 1 ? `<div class="pairline"><span class="k">Use</span>${ddField(`p:${i}`, fam, f.matches.map((x) => ({ family: x.family, score: x.score, has: true })), `Font for ${roles[i]}`)}</div>` : ''}</section>`;
     }).join('')}`,
     foot: `<button class="btn pri wide" id="picstyles"${picBusy ? ' disabled' : ''}>Make a type system</button><button class="btn sec wide" id="pictext"${picBusy ? ' disabled' : ''}>Copy as editable text</button>`,
@@ -982,14 +982,13 @@ function tsOccupant(): string | null {
   return tsSites.find((x) => (tsFolders[x] ?? folder) === folder && x.endsWith(`· ${folder}`)) ?? null;
 }
 
-/** A folder of its own for a second type system: "Website · Playfair Display + Geist". */
+/** A folder of its own for a second type system: "Desktop 2", then "Desktop 3". */
 function tsOwnFolder(): string {
-  const i = tsInput();
-  const base = `${platLabel(ts.platform)} · ${same(i.heading, i.body) ? i.heading : `${i.heading} + ${i.body}`}`;
+  const base = platLabel(ts.platform);
   const taken = new Set(Object.values(tsFolders));
-  let name = base;
-  for (let k = 2; taken.has(name); k++) name = `${base} ${k}`;
-  return name;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k++;
+  return `${base} ${k}`;
 }
 const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** The family as Figma spells it, or null when this Figma does not have it. */
@@ -1125,9 +1124,10 @@ function tsHtml() {
   const issues = advice.filter((a) => a.tone !== 'ok');
   const plat = PLATFORMS.find((x) => x.id === ts.platform)!;
   const occupant = ready ? tsOccupant() : null;
-  const again = ready && (tsSites.includes(tsName()) || occupant === tsName());
+  // The same fonts for the same screens are already in this file (whatever the industry).
+  const dup = ready && !tsMade && tsSites.includes(tsName());
   // Another type system already in this platform's folder: replace it, or keep both.
-  const other = ready && !tsMade && occupant && occupant !== tsName() ? occupant : null;
+  const other = ready && !tsMade && !dup && occupant && occupant !== tsName() ? occupant : null;
   const preview = ready ? makeTypeSystem(i).styles : [];
   const roleWord: Record<FontRole, string> = { heading: 'headings', body: 'body text', code: 'mono' };
   const groups = (['Headings', 'Body', 'Buttons & labels', 'Code'] as const).map((g) => ({ g, list: preview.filter((st) => (st.group ?? 'Body') === g) })).filter((x) => x.list.length);
@@ -1148,7 +1148,9 @@ function tsHtml() {
       <p class="sub">Plus a style guide page${ts.platform === 'web' ? ', and Desktop, Tablet and Phone modes so text resizes with the frame' : ''}.</p></section>` : ''}`,
     foot: other
       ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}<span>This file already has a ${esc(platLabel(ts.platform).toLowerCase())} type system: <b>${esc(other.replace(/ · [^·]+$/, ''))}</b>. Replace it, or keep both.</span></p><button class="btn pri wide" id="tsreplace">Replace it</button><button class="btn sec wide" id="tskeep">Keep both</button>`
-      : `${again ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}This ${esc(platLabel(ts.platform).toLowerCase())} type system is already in this file. Making it again updates it.</p>` : ''}<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>${again ? 'Update type system' : 'Make type system'}</button>`,
+      : dup
+        ? `<p class="tsagain">${icon(InformationCircleIcon, 14)}<span>This file already has this type system: <b>${esc(tsName().replace(/ · [^·]+$/, ''))}</b> for ${esc(platLabel(ts.platform).toLowerCase())}. Change a font, or what it is made for, to make another.</span></p><button class="btn pri wide" disabled>Already in this file</button>`
+        : `<button class="btn pri wide" id="tsmake"${ready ? '' : ' disabled'}>Make type system</button>`,
   };
 }
 

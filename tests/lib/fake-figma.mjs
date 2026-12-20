@@ -18,6 +18,8 @@ export function fakeFigma(available) {
     n.setPluginData = (k, v) => { n.pluginData[k] = v; };
     n.getPluginData = (k) => n.pluginData[k] ?? '';
     n.remove = () => {
+      // Like Figma: the page you are on cannot be removed.
+      if (type === 'PAGE' && figma.currentPage === n) throw new Error('in remove: Removing this node is not allowed');
       n.removed = true;
       if (type === 'PAGE') log.pages.splice(log.pages.indexOf(n), 1);
       if (type === 'TEXT_STYLE') textStyles.splice(textStyles.indexOf(n), 1);
@@ -78,7 +80,7 @@ export function fakeFigma(available) {
     createFrame: () => node('FRAME'),
     createRectangle: () => node('RECTANGLE'),
     createPage: () => { const p = node('PAGE'); log.pages.push(p); return p; },
-    setCurrentPageAsync: async () => {},
+    setCurrentPageAsync: async (p) => { figma.currentPage = p; },
     createNodeFromSvg: (svg) => {
       if (!/^<svg[\s\S]*<path[^>]+d="M[\s\S]*<\/svg>$/.test(svg)) throw new Error('bad svg');
       log.svgs++;

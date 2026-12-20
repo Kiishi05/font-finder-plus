@@ -437,6 +437,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
       const sameTab = source && (source.kind === 'page' || source.kind === 'image') && scan && (!source.pageUrl || source.pageUrl === scan.url);
       const extra = sameTab ? await pageFontFiles(scan!.fonts, tab.tabId) : [];
       const raw = await matchGlyphs(glyphs, 40, extra);
+      if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('IDM', JSON.stringify({ sameTab: !!sameTab, src: source?.kind, pageUrl: source?.pageUrl, scanUrl: scan?.url, extra: extra.map((e) => e.family), text: chosenLines.map((c) => c.line.text).join('|').slice(0, 60), raw: raw.slice(0, 5).map((m) => `${m.family}${m.onPage ? '*' : ''}:${m.score}`) }));
       // A second check: the words drawn in the closest fonts (and common ones) and compared with the picture.
       const drawn = await rerankByDrawing(readImage, chosenLines.map((c) => c.line), raw.filter((m) => !m.onPage), (family, bold) => ({ family, bold, score: 0, reason: '', best: [], missing: 0, onPage: false })).catch(() => null);
       const res = (drawn ? [...raw.filter((m) => m.onPage), ...drawn] : raw).slice(0, 10);

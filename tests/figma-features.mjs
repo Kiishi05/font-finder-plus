@@ -305,7 +305,8 @@ await shot('ts-replace-or-keep');
 await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone'] });
 check('a type system for another screen is new, not an update', (await frame.innerText('#tsmake')) === 'Make type system' && (await frame.locator('.tsagain').count()) === 0, await frame.innerText('#tsmake'));
 await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone', `${await slotVal('heading')} and ${await slotVal('body')} · Website`] });
-check('the same fonts for the same screen say it is already in the file', (await frame.innerText('#tsmake')) === 'Update type system' && /already in this file/.test(await frame.innerText('.tsagain')), await frame.innerText('#tsmake'));
+check('the same fonts for the same screen say it is already in the file, with no way to make it twice', (await frame.locator('#tsmake').count()) === 0 && (await frame.locator('#tsreplace').count()) === 0 && /already has this type system/.test(await frame.innerText('.tsagain')) && (await frame.locator('button[disabled]', { hasText: 'Already in this file' }).count()) === 1, await frame.innerText('.tsagain').catch(() => ''));
+await tell({ type: 'ts-sites', list: ['Fraunces and Source Serif 4 · Phone'] });
 await frame.click('#tsmake');
 const tb = (await sent()).filter((m) => m.type === 'build').at(-1);
 check('Make type system builds 13 styles with the style guide and screen modes, named by role', tb && tb.payload.styles.length === 13 && tb.opts.specimen && tb.opts.screens && tb.opts.naming === 'role' && tb.payload.styles.find((x) => x.token === 'h1')?.fontName === 'Fraunces', JSON.stringify(tb?.opts));
@@ -333,15 +334,17 @@ check('Make type system builds 13 styles with the style guide and screen modes, 
     const before = renv.log.styles.length;
     const newOne = JSON.parse(JSON.stringify(tb.payload));
     newOne.styles = newOne.styles.filter((x) => x.group !== 'Code');
+    // You are on the old style guide page: Figma cannot remove the page you are on.
+    renv.figma.currentPage = renv.log.pages[0];
     await run(renv, { type: 'build', payload: newOne, choices: [], opts: { ...tb.opts, prefix: 'Website', replace: 'Old Pair · Website' } });
     const left = (await renv.figma.getLocalTextStylesAsync()).map((x) => x.name);
     check('Replace it: one style guide page, the old variables gone, styles updated in place, leftovers removed', renv.log.pages.length === 1 && renv.log.pages[0].name === `Typography · ${newOne.site.host}` && (renv.log.removedCollections ?? []).includes('Typography · Old Pair · Website') && !left.some((n) => /Code/.test(n)) && left.length === newOne.styles.length && before === 13, `${renv.log.pages.map((x) => x.name)} | ${left.length} styles | ${renv.log.removedCollections}`);
     const kenv = fakeFigma([...base]);
     await startPlugin(kenv, code);
     await run(kenv, { type: 'build', payload: oldWithMono, choices: [], opts: tb.opts });
-    await run(kenv, { type: 'build', payload: tb.payload, choices: [], opts: { ...tb.opts, prefix: 'Website · Fraunces + Source Serif 4' } });
+    await run(kenv, { type: 'build', payload: tb.payload, choices: [], opts: { ...tb.opts, prefix: 'Website 2' } });
     const all = (await kenv.figma.getLocalTextStylesAsync()).map((x) => x.name);
-    check('Keep both: two pages, two sets of styles in their own folders', kenv.log.pages.length === 2 && all.filter((n) => n.startsWith('Website/')).length === 13 && all.filter((n) => n.startsWith('Website · Fraunces + Source Serif 4/')).length === 13, `${kenv.log.pages.map((x) => x.name).join(' | ')} | ${all.length}`);
+    check('Keep both: two pages, two sets of styles in their own folders', kenv.log.pages.length === 2 && all.filter((n) => n.startsWith('Website/')).length === 13 && all.filter((n) => n.startsWith('Website 2/')).length === 13, `${kenv.log.pages.map((x) => x.name).join(' | ')} | ${all.length}`);
   }
   check('the type system lands in Figma: every style, modes and a style guide page', bt?.result.styles === 13 && bt.result.modes === 3 && !!bt.result.page && names.includes('Website/Headings/Heading 1') && names.includes('Website/Code/Code') && / · Website$/.test(tb.payload.site.host), `${bt?.result.styles} ${bt?.result.modes} ${names.slice(0, 4).join(' | ')}`);
   // Then a phone version of the same fonts: it is added next to the website one, not over it.

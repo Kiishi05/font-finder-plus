@@ -122,19 +122,18 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   const online = useOnline();
   const [cssCopied, flashCss] = useFlash();
   const [errCopied, flashErr] = useFlash();
-  // Save all shows filled once every font on the page is in the collection named after this site.
+  // Save all shows filled once every font on the page is in your library.
   const pageIds = (scan?.fonts ?? []).map((f) => fontId(f.family, f.source));
   const siteName = scan?.host || 'This page';
   // Filled straight away when tapped, even before the library catches up or when
   // more fonts turn up further down the page afterwards.
   // It stays filled until one of the fonts it saved is unsaved again.
   const [justSaved, setJustSaved] = useState<{ site: string; ids: string[]; seen: boolean } | null>(null);
+  // Every font on the page saved, with Save all or one by one, fills it.
   const inSite = useLiveQuery(async () => {
     if (!pageIds.length || !scan) return [] as string[];
-    const cols = (await db.collections.toArray()).filter((c) => c.name === siteName).map((c) => c.id!);
-    if (!cols.length) return [] as string[];
     const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
-    return [...new Set(rows.filter((r) => r.collectionIds.some((c) => cols.includes(c))).map((r) => r.fontId))];
+    return [...new Set(rows.map((r) => r.fontId))];
   }, [pageIds.join('|'), siteName]) ?? [];
   const savedQuery = pageIds.length > 0 && new Set(pageIds).size <= inSite.length;
   const justAll = !!justSaved && justSaved.site === siteName && justSaved.ids.every((id) => inSite.includes(id));
@@ -345,18 +344,13 @@ export function PageView({ tab, tester, onTester, onOpen, onShare, toast, openFa
   // after the site. Undo takes back the collection and the fonts it newly saved.
   const saveAll = async () => {
     if (!scan?.fonts.length) return;
-    // Tapping the filled bookmark unsaves: the page's fonts leave the site's collection,
-    // and the ones in no other collection leave your library.
+    // Tapping the filled bookmark unsaves the page's fonts (Undo brings them back),
+    // and the site's collection goes once it is empty.
     if (allSaved) {
       setJustSaved(null);
       const cols = await db.collections.filter((c) => c.name === siteName).toArray();
-      const colIds = cols.map((c) => c.id!);
       const rows = await db.savedFonts.where('fontId').anyOf(pageIds).toArray();
-      for (const row of rows) {
-        const left = row.collectionIds.filter((c) => !colIds.includes(c));
-        if (left.length) await db.savedFonts.update(row.id!, { collectionIds: left });
-        else await db.savedFonts.delete(row.id!);
-      }
+      await db.savedFonts.bulkDelete(rows.map((r) => r.id!));
       const emptied: typeof cols = [];
       for (const c of cols) if (!(await db.savedFonts.where('collectionIds').equals(c.id!).count())) emptied.push(c);
       await db.collections.bulkDelete(emptied.map((c) => c.id!));

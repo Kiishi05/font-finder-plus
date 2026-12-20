@@ -209,7 +209,13 @@ async function build(p: FigmaPayload, choices: Choice[], opts: Opts) {
   };
   // Replacing a type system: its style guide page and variables go (its styles are updated in place below).
   if (opts.replace) {
-    for (const pg of figma.root.children) if (pg.name === `Typography · ${opts.replace}` && figma.root.children.length > 1) pg.remove();
+    const old = figma.root.children.filter((pg) => pg.name === `Typography · ${opts.replace}`);
+    const keep = figma.root.children.find((pg) => !old.includes(pg));
+    // Figma cannot remove the page you are on: move to another one first.
+    if (keep) {
+      if (old.includes(figma.currentPage)) await figma.setCurrentPageAsync(keep);
+      for (const pg of old) { try { pg.remove(); } catch { /* left in place */ } }
+    }
     if (opts.replace !== site) {
       try {
         for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if (c.name === `Typography · ${opts.replace}`) c.remove();
