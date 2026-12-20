@@ -521,7 +521,6 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
         <PictureCard
           source={source}
           geo={geo}
-          prepared={prepared}
           edit={edit}
           setEdit={setEdit}
           tool={stage === 'picture' && showEditor ? tool : null}
@@ -670,13 +669,13 @@ function TipCard({ children, className = '', role }: { children: React.ReactNode
 // ------------------------------------------------------------- picture
 
 /** The picture as it is read. With Crop or Perspective on, it is the place to drag. */
-function PictureCard({ source, geo, prepared, edit, setEdit, tool, compact, title, sub, onAdjust, onAnother }: {
-  source: Source; geo: HTMLCanvasElement; prepared: HTMLCanvasElement; edit: Edit; setEdit: (e: Edit) => void; tool: Tool;
+function PictureCard({ source, geo, edit, setEdit, tool, compact, title, sub, onAdjust, onAnother }: {
+  source: Source; geo: HTMLCanvasElement; edit: Edit; setEdit: (e: Edit) => void; tool: Tool;
   compact: boolean; title: string; sub: string; onAdjust: () => void; onAnother: () => void;
 }) {
   return (
     <section className={`section ipic${compact ? ' compact' : ''}`}>
-      {tool ? <EditStage source={source} geo={geo} edit={edit} setEdit={setEdit} tool={tool} /> : <Preview canvas={prepared} />}
+      {tool ? <EditStage source={source} geo={geo} edit={edit} setEdit={setEdit} tool={tool} /> : <Preview geo={geo} crop={edit.crop} />}
       <div className="ifile">
         <div>
           <b title={title}>{title}</b>
@@ -695,16 +694,18 @@ function PictureCard({ source, geo, prepared, edit, setEdit, tool, compact, titl
   );
 }
 
-function Preview({ canvas }: { canvas: HTMLCanvasElement }) {
+function Preview({ geo, crop }: { geo: HTMLCanvasElement; crop: Edit['crop'] }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // The person's own picture, in its colours and crop: the cleaned-up copy that is read is not shown.
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    c.width = canvas.width;
-    c.height = canvas.height;
-    c.getContext('2d')!.drawImage(canvas, 0, 0);
-  }, [canvas]);
-  return <div className="istage"><canvas ref={ref} className="prepared" aria-label="The picture, as it is read" /></div>;
+    const r = crop ?? { x: 0, y: 0, w: geo.width, h: geo.height };
+    c.width = Math.max(1, Math.round(r.w));
+    c.height = Math.max(1, Math.round(r.h));
+    c.getContext('2d')!.drawImage(geo, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+  }, [geo, crop]);
+  return <div className="istage"><canvas ref={ref} className="prepared" aria-label="The picture" /></div>;
 }
 
 type Box = { x: number; y: number; w: number; h: number };
