@@ -45,6 +45,11 @@ check('labels keep AI and Web3', advise('Inter', 'Inter', 'ai').some((x) => x.ti
   const w = r.find((x) => /almost the same/.test(x.title));
   check('Roboto and Inter are flagged, naming both', w?.title === 'Roboto and Inter look almost the same', r.map((x) => x.title).join(' | '));
   check('  and the swaps are not more of the same', !!w?.swaps?.length && w.swaps.every((s) => !['Roboto', 'Inter'].includes(s.family) && m.styleOf(s.family) !== 'grotesk'), w?.swaps?.map((s) => s.family).join(', '));
+  // Two sans serifs: the fonts offered for more contrast are never another sans.
+  for (const [h, b, ind] of [['Instrument Sans', 'Inter', 'other'], ['Instrument Sans', 'Inter', 'tech'], ['Bricolage Grotesque', 'Geist', 'other'], ['Roboto', 'Inter', 'finance']]) {
+    const x = advise(h, b, ind).find((y) => /sans serif/.test(y.title) || /almost the same/.test(y.title));
+    check(`${h} + ${b} (${ind}): swaps are serif or display, not sans`, !!x?.swaps?.length && x.swaps.every((s) => ['serif', 'display'].includes(m.kindOf(s.family))), x?.swaps?.map((s) => `${s.family}:${m.kindOf(s.family)}`).join(', '));
+  }
 }
 console.log(`\n${pass}/${pass + fail} checks passed`);
 process.exit(fail ? 1 : 0);

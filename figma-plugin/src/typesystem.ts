@@ -193,7 +193,11 @@ export function adviseType(i: TsInput, has: (family: string) => boolean): Advice
       const close = hShape && bShape && Math.abs(hShape.x / hShape.cap - bShape.x / bShape.cap) < 0.05 && Math.abs(hShape.w - bShape.w) < 0.05
         && hShape.g2 === bShape.g2 && hShape.a2 === bShape.a2 && Math.abs((hShape.contrast ?? 1) - (bShape.contrast ?? 1)) < 0.12 && Math.abs((hShape.ap ?? 0) - (bShape.ap ?? 0)) < 0.05;
       // Headings that suit the industry first, then proven partners for the body font.
-      const heads = [...(i.industry === 'other' ? [] : ind.heading), ...(bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 8 }).filter((p) => p.role === 'heading').map((p) => p.family) : [])].filter((f) => styleOf(f) !== styleOf(i.body));
+      // Only headings of another kind give the contrast asked for: a serif (or display) with a sans body,
+      // a sans with a serif body. Never another sans like Poppins next to Inter.
+      const other = (f: string) => { const k = kindOf(f); return k !== bk && k !== 'mono' && k !== 'script'; };
+      const fallback = bk === 'serif' ? ['Inter', 'DM Sans', 'Geist', 'Manrope'] : ['Fraunces', 'Playfair Display', 'Instrument Serif', 'Newsreader', 'DM Serif Display'];
+      const heads = [...(i.industry === 'other' ? [] : ind.heading), ...(bShape ? pairsFor(bShape, bk, { exclude: i.body, usedAs: 'body', limit: 12 }).filter((p) => p.role === 'heading').map((p) => p.family) : []), ...fallback].filter((f) => styleOf(f) !== styleOf(i.body) && other(f));
       if (close) out.push({ tone: 'warn', title: `${i.heading} and ${i.body} look almost the same`, text: `Two ${kindWord(hk)}s this alike look like a mistake. Change the heading to one of these:`, swaps: pick('heading', heads) });
       else out.push({ tone: 'info', title: `${i.heading} and ${i.body} are both ${kindWord(hk)}s`, text: `Fine when headings are clearly bolder. For more contrast, try a heading like:`, swaps: pick('heading', heads) });
     } else if (hk === 'mono') {
