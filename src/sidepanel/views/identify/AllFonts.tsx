@@ -18,7 +18,7 @@ import { findFontNames, lookupName, namesFromContext, type NamedFont } from '../
 import { useGoogleFontReady } from '../../lib/google';
 import { cutGlyphs } from '../../lib/imageprep';
 import { ensureRecord, newImageCollection, pageFontFiles, recordForName, saveWithImage } from '../../lib/imagefonts';
-import { loadLocalFamilies, localFamiliesCount, localFontsCanAsk, matchGlyphs, type ImageMatch } from '../../lib/matcher';
+import { loadLocalFamilies, localFamiliesCount, matchGlyphs, type ImageMatch } from '../../lib/matcher';
 import type { OcrLine } from '../../lib/ocr';
 import { averaged, blockSize, blocksFor, fontList, sameFontGroups, settleWeak } from '../../lib/fontgroups';
 export { blocksFor, fontList, sameFontGroups };
@@ -309,9 +309,6 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
     <>
       {hiddenCount > 0 && !pending && `${hiddenCount} small or blurry ${hiddenCount === 1 ? 'bit' : 'bits'} of text left out. `}
       Matched with free fonts{localN ? `, your ${localN.toLocaleString('en')} installed fonts` : ''}{samePage ? ' and this page\'s fonts' : ''}. A commercial font shows its closest free look-alike.
-      {!localN && localFontsCanAsk() && !pending && (
-        <button className="linkbtn" onClick={async () => { if (await loadLocalFamilies(true)) setLocalN(localFamiliesCount()); }}>Also compare the fonts installed on this computer</button>
-      )}
     </>
   );
   const order = blocks.map((_, i) => i).filter((i) => !left(i) && isRep(i)).sort((a, b) => (results[b]?.matches[0]?.score ?? 0) - (results[a]?.matches[0]?.score ?? 0) || a - b);
@@ -336,7 +333,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
         <div className="iblocksa">{cards}</div>
       </Block>
       {saveAllBtn}
-      <section className="section itip ihow"><Icon icon={InformationCircleIcon} size={16} /><p>{foot}</p></section>
+      <section className="section itip ihow"><Icon icon={InformationCircleIcon} size={16} /><div className="ihowt"><p>{foot}</p></div></section>
     </div>
   );
 }

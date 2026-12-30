@@ -12,7 +12,7 @@ import { splitSamples } from '../../src/sidepanel/lib/segments';
 
 export interface PicFont {
   /** Closest fonts, best first (Google Fonts or Fontshare). */
-  matches: { family: string; score: number; bold: boolean }[];
+  matches: { family: string; score: number; bold: boolean; weight?: number }[];
   verdict: Verdict;
   /** Only a word or two to go on, so the closest fonts are all likely. */
   few?: boolean;
@@ -55,10 +55,10 @@ function setUp() {
   setMatcherSource({ worker: () => new Worker(mw), indexUrl: index, extraIndexUrl: extra });
 }
 
-/** A picture's bytes as a canvas, at most 2400px on its long side. */
+/** A picture's bytes as a canvas, at most 4000px on its long side (small labels stay readable). */
 async function canvasOf(bytes: Uint8Array): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(new Blob([bytes]));
-  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k));
   c.height = Math.max(1, Math.round(bmp.height * k));
@@ -179,14 +179,15 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     // A word or two can look like many fonts: then the others within 15 points are offered too.
     const near = letters < 12 ? 15 : 5;
     const top = all.filter((m, k) => k === 0 || (m.score >= 30 && m.score >= all[0].score - near)).slice(0, 4);
-    if (!top.length) continue;
+    // Nothing drew close enough to name a font: say so rather than show a font at 0%.
+    if (!top.length || top[0].score < 25) continue;
     const ls = g.flatMap((i) => blocks[i].lines.map((l) => l.line)).sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
     const box = (l: OcrLine) => boxOf(l, k, px, bgRgb);
     // Lowercase letters without ascenders are about half the font size in most fonts.
     const size = Math.round(drawnSize(img, g.flatMap((i) => blocks[i].lines.map((l) => l.line)), top[0].family, top[0].bold) ?? Math.max(...g.map((i) => blockSize(blocks[i]))) / 0.52 / k);
     // A word or two is never a sure match: its score stops at 80%.
     const cap = (n: number) => (letters < 12 ? Math.min(80, n) : n);
-    fonts.push({ matches: top.map((m) => ({ family: m.family, score: cap(m.score), bold: m.bold })), verdict: imageVerdict(top.map((m) => m.score), letters), few: letters < 12, size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
+    fonts.push({ matches: top.map((m) => ({ family: m.family, score: cap(m.score), bold: m.bold, weight: m.weight })), verdict: imageVerdict(top.map((m) => m.score), letters), few: letters < 12, size, lines: ls.map(box), crop: cropOf(original, box(ls.reduce((a, b) => (b.text.trim().length > a.text.trim().length ? b : a)))) });
   }
   // Two results naming the same family (a bold header row and the list under it) are one font.
   for (let a = 0; a < fonts.length; a++) {

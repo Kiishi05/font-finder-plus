@@ -24,7 +24,12 @@ export const COMMON_FONTS = [
 
 export interface RenderFont { family: string; bold: boolean; css?: string }
 
-type Ink = { px: Uint8Array; w: number; h: number };
+/**
+ * How much ink each pixel holds, 0 to 1 (`px`, `aw` by `ah`), and where the letters sit in it to a
+ * fraction of a pixel (`ox`, `oy`, `w`, `h`): a faint edge row counts as part of a pixel, so a word
+ * drawn by the screen and the same word drawn here line up after both are scaled to one size.
+ */
+type Ink = { px: Float32Array; aw: number; ah: number; ox: number; oy: number; w: number; h: number };
 
 /** Ink of a canvas region (dark on light), cropped to the ink. */
 function inkOf(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): Ink | null {
@@ -38,17 +43,32 @@ function inkOf(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
     if (g[i] > hi) hi = g[i];
   }
   if (hi - lo < 40) return null;
-  // Border colour decides which side is ink.
-  let border = 0, n = 0;
-  for (let i = 0; i < w; i++) { border += g[i] + g[(h - 1) * w + i]; n += 2; }
-  const dark = border / n > (lo + hi) / 2;
-  const t = (lo + hi) / 2;
+  // The background is fitted as a smooth slope from the box's edges (a + bx + cy), so a gradient or a
+  // lit photo behind the word is not taken for ink. On a flat background this is the old midpoint cut.
+  let n = 0, sx = 0, sy = 0, sg = 0, sxx = 0, syy = 0, sxy = 0, sxg = 0, syg = 0;
+  const addB = (xx: number, yy: number) => { const v = g[yy * w + xx]; n++; sx += xx; sy += yy; sg += v; sxx += xx * xx; syy += yy * yy; sxy += xx * yy; sxg += xx * v; syg += yy * v; };
+  for (let i = 0; i < w; i++) { addB(i, 0); addB(i, h - 1); }
+  for (let j = 1; j < h - 1; j++) { addB(0, j); addB(w - 1, j); }
+  // Least squares for [a, b, c].
+  const M = [[n, sx, sy], [sx, sxx, sxy], [sy, sxy, syy]], R = [sg, sxg, syg];
+  const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(M);
+  const col = (k: number) => M.map((row, r) => row.map((v, c) => (c === k ? R[r] : v)));
+  const [pa, pb, pc] = Math.abs(D) > 1e-6 ? [det(col(0)) / D, det(col(1)) / D, det(col(2)) / D] : [sg / n, 0, 0];
+  // Ink is the side that strays furthest from the background, judged by the 2% most extreme pixels.
+  const res = new Float32Array(w * h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) res[yy * w + xx] = g[yy * w + xx] - (pa + pb * xx + pc * yy);
+  const sorted = Float32Array.from(res).sort();
+  const q = Math.max(0, Math.floor(sorted.length * 0.02));
+  const darkEnd = -sorted[q], lightEnd = sorted[sorted.length - 1 - q];
+  const dark = darkEnd >= lightEnd;
+  const reach = dark ? darkEnd : lightEnd;
+  if (reach < 20) return null;
+  const t = reach / 2;
   let top = h, bottom = -1, left = w, right = -1;
-  const on = new Uint8Array(w * h);
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-    const v = g[yy * w + xx];
-    if (dark ? v < t : v > t) {
-      on[yy * w + xx] = 1;
+    const v = res[yy * w + xx];
+    if (dark ? -v > t : v > t) {
       if (yy < top) top = yy;
       if (yy > bottom) bottom = yy;
       if (xx < left) left = xx;
@@ -56,25 +76,49 @@ function inkOf(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
     }
   }
   if (bottom < 0) return null;
-  const ih = bottom - top + 1, iw = right - left + 1;
-  const px = new Uint8Array(iw * ih);
-  for (let yy = 0; yy < ih; yy++) for (let xx = 0; xx < iw; xx++) px[yy * iw + xx] = on[(yy + top) * w + xx + left];
-  return { px, w: iw, h: ih };
+  // One pixel of margin all round, for the faint edges.
+  const T = Math.max(0, top - 1), B = Math.min(h - 1, bottom + 1), L = Math.max(0, left - 1), Rt = Math.min(w - 1, right + 1);
+  const ah = B - T + 1, aw = Rt - L + 1;
+  // How much ink, not just ink or not: a stroke 1.8px wide counts the same whether the browser drew it
+  // as one dark pixel and two faint ones or as two mid-grey ones, so rendering does not decide the font.
+  const faint = reach * 0.12, span = reach * 0.76;
+  const px = new Float32Array(aw * ah);
+  for (let yy = 0; yy < ah; yy++) for (let xx = 0; xx < aw; xx++) {
+    const v = res[(yy + T) * w + xx + L];
+    px[yy * aw + xx] = Math.max(0, Math.min(1, ((dark ? -v : v) - faint) / span));
+  }
+  const rowMax = (r: number) => { let m = 0; for (let xx = 0; xx < aw; xx++) m = Math.max(m, px[r * aw + xx]); return m; };
+  const colMax = (c: number) => { let m = 0; for (let yy = 0; yy < ah; yy++) m = Math.max(m, px[yy * aw + c]); return m; };
+  const oy = top > T ? 1 - rowMax(0) : 0, ey = bottom - T + 1 + (bottom < B ? rowMax(ah - 1) : 0);
+  const ox = left > L ? 1 - colMax(0) : 0, ex = right - L + 1 + (right < Rt ? colMax(aw - 1) : 0);
+  return { px, aw, ah, ox, oy, w: ex - ox, h: ey - oy };
 }
 
 /** Area-averaged resample of ink to `w` by H. */
 function resample(a: Ink, w: number): Float32Array {
-  const o = new Float32Array(w * H);
-  const sx = a.w / w, sy = a.h / H;
-  for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
-    const x0 = x * sx, x1 = (x + 1) * sx, y0 = y * sy, y1 = (y + 1) * sy;
-    let s = 0, n = 0;
-    for (let yy = Math.floor(y0); yy < Math.ceil(y1); yy++) for (let xx = Math.floor(x0); xx < Math.ceil(x1); xx++) {
-      s += a.px[Math.min(a.h - 1, yy) * a.w + Math.min(a.w - 1, xx)];
-      n++;
-    }
-    o[y * w + x] = n ? s / n : 0;
+  // Exact area averaging over the letters' box, edges to a fraction of a pixel: each output pixel takes
+  // the share of every source pixel that falls inside it, across and then down (fast, and nothing is
+  // lost or doubled between neighbours).
+  const spans = (start: number, len: number, n: number, max: number) => {
+    const step = len / n;
+    return Array.from({ length: n }, (_, i) => {
+      const lo = start + i * step, hi = lo + step, out: [number, number][] = [];
+      for (let c = Math.max(0, Math.floor(lo)); c < Math.min(max, Math.ceil(hi)); c++) {
+        const wt = Math.min(hi, c + 1) - Math.max(lo, c);
+        if (wt > 0) out.push([c, wt / step]);
+      }
+      return out;
+    });
+  };
+  const cols = spans(a.ox, a.w, w, a.aw), rows = spans(a.oy, a.h, H, a.ah);
+  const tmp = new Float32Array(a.ah * w);
+  for (let r = 0; r < a.ah; r++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (const [c, wt] of cols[x]) s += a.px[r * a.aw + c] * wt;
+    tmp[r * w + x] = s;
   }
+  const o = new Float32Array(w * H);
+  for (let y = 0; y < H; y++) for (const [r, wt] of rows[y]) for (let x = 0; x < w; x++) o[y * w + x] += tmp[r * w + x] * wt;
   // A little blur: a pixel or two of difference is rasterising, not a different font.
   const b = new Float32Array(o.length);
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
@@ -101,16 +145,17 @@ interface Word { text: string; ink: Ink; fullH: number; direct: boolean; id: str
 const BIG = 40;
 
 function shrink(a: Ink, h: number): Ink {
-  const w = Math.max(1, Math.round((a.w * h) / a.h));
-  const px = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const y0 = Math.floor((y * a.h) / h), y1 = Math.max(y0 + 1, Math.floor(((y + 1) * a.h) / h));
-    const x0 = Math.floor((x * a.w) / w), x1 = Math.max(x0 + 1, Math.floor(((x + 1) * a.w) / w));
+  const k = h / a.h;
+  const aw = Math.max(1, Math.ceil(a.aw * k)), ah = Math.max(1, Math.ceil(a.ah * k));
+  const px = new Float32Array(aw * ah);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const y0 = Math.floor(y / k), y1 = Math.min(a.ah, Math.max(y0 + 1, Math.floor((y + 1) / k)));
+    const x0 = Math.floor(x / k), x1 = Math.min(a.aw, Math.max(x0 + 1, Math.floor((x + 1) / k)));
     let on = 0, n = 0;
-    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { on += a.px[yy * a.w + xx]; n++; }
-    px[y * w + x] = on * 2 >= n ? 1 : 0;
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { on += a.px[yy * a.aw + xx]; n++; }
+    px[y * aw + x] = n ? on / n : 0;
   }
-  return { px, w, h };
+  return { px, aw, ah, ox: a.ox * k, oy: a.oy * k, w: a.w * k, h };
 }
 
 /** Clear words of the lines (three letters or more, read with confidence), their ink cut from the picture. */
@@ -126,18 +171,25 @@ function wordsOf(image: HTMLCanvasElement, lines: OcrLine[], max = 5): Word[] {
       const bit = !word && cur.length >= 1 && cur.length <= 2 && /^[A-Za-z0-9]+$/.test(text);
       if (word || bit) {
         const conf = Math.min(...cur.map((s) => s.confidence));
-        const x0 = Math.min(...cur.map((s) => s.bbox.x0)), x1 = Math.max(...cur.map((s) => s.bbox.x1));
+        const x0 = Math.min(...cur.map((s) => s.bbox.x0));
+        let x1 = Math.max(...cur.map((s) => s.bbox.x1));
+        // The reader sometimes gives a letter a box with no width (a "p" at 279 to 280): the word then
+        // runs on to where the next word starts (or the line ends), and the ink is found inside that.
+        const lineH = l.bbox.y1 - l.bbox.y0;
+        if (cur.some((s) => s.bbox.x1 - s.bbox.x0 < lineH * 0.08)) x1 = Math.max(x1, (next ? next.bbox.x0 - 2 : l.bbox.x1));
         const y0 = Math.min(...cur.map((s) => s.bbox.y0)), y1 = Math.max(...cur.map((s) => s.bbox.y1));
         const pad = 2;
         const ink = conf >= 60 ? inkOf(ctx, Math.max(0, x0 - pad), Math.max(0, y0 - pad), Math.min(image.width, x1 + pad) - Math.max(0, x0 - pad), Math.min(image.height, y1 + pad) - Math.max(0, y0 - pad)) : null;
-        if (ink && ink.h >= (bit ? 24 : 6)) out.push({ text, ink: ink.h > BIG ? shrink(ink, BIG) : ink, fullH: ink.h, direct: ink.h > BIG, id: `${text}|${ink.w}x${ink.h}`, conf });
+        if (ink && ink.h >= (bit ? 24 : 6)) out.push({ text, ink: ink.h > BIG ? shrink(ink, BIG) : ink, fullH: ink.h, direct: ink.h > BIG, id: `${text}|${Math.round(ink.w * 4)}x${Math.round(ink.h * 4)}`, conf });
       }
       cur = [];
     };
-    for (const s of l.symbols) {
-      if (s.wordStart) flush();
+    let next: OcrLine['symbols'][number] | undefined;
+    l.symbols.forEach((s, i) => {
+      if (s.wordStart) { next = s; flush(); }
       cur.push(s);
-    }
+      if (i === l.symbols.length - 1) next = undefined;
+    });
     flush();
   }
   const seen = new Set<string>();
@@ -224,14 +276,18 @@ function wordScoreOf(word: Word, weight: number, css: string, k: number): number
   const pic = resample(word.ink, picW);
   let best = overlap(pic, resample(plain, picW)) * (1 - Math.min(0.6, ratio * 1.5));
   // Letters spread out (or squeezed): draw again with the spacing that makes the widths agree.
-  if (ratio > 0.04 && word.text.length > 2) {
+  if (ratio > 0.01 && word.text.length > 2) {
     const extra = ((word.ink.w - plain.w * (word.ink.h / plain.h)) / (word.text.length - 1));
     const spaced = drawnLike(word.text, weight, css, word.ink.h, k, extra);
     if (spaced) {
       const r2 = Math.abs(Math.log(picW / ((spaced.w / spaced.h) * H)));
       // Spreading letters is common in labels; squeezing them is rarer, except in big headings.
       const squeeze = word.fullH >= 30 ? 1.2 : 2.5;
-      const cost = extra > 0 ? Math.min(0.25, (extra / word.ink.h) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * squeeze);
+      // Capitals are often tracked out on purpose (menus, buttons, labels): up to about 0.1em of extra
+      // spacing costs nothing there, so a naturally wide font does not beat the right one on width alone.
+      const caps = /^[^a-z]*[A-Z][^a-z]*$/.test(word.text);
+      const free = caps ? 0.14 : 0;
+      const cost = extra > 0 ? Math.min(0.25, Math.max(0, extra / word.ink.h - free) * 0.6) : Math.min(0.5, (-extra / word.ink.h) * squeeze);
       best = Math.max(best, overlap(pic, resample(spaced, picW)) * (1 - cost) * (1 - Math.min(0.6, r2 * 1.5)));
     }
   }
@@ -368,15 +424,16 @@ export async function renderScores(image: HTMLCanvasElement, lines: OcrLine[], f
   // Medium and semibold only for the closest few: a heading is often 500 or 600.
   for (const [fam] of [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 8)) out.set(fam, bestOf(fam, famCss.get(fam)!, [300, 500, 600], out.get(fam)!));
   for (const [fam, v] of out) famWeight.set(fam, v.weight);
-  if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RR', `load ${t1 - t0}ms draw ${Date.now() - t1}ms`, words.map((w) => `${w.text}(${w.ink.w}x${w.ink.h})`).join(' '), '|', fonts.filter((_, i) => !css[i]).map((f) => f.family).join(',') || 'all drawn', '|', [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 6).map(([k, v]) => `${k}@${v.weight}:${v.score.toFixed(3)}`).join(' '));
+  if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RR', `load ${t1 - t0}ms draw ${Date.now() - t1}ms`, words.map((w) => `${w.text}(${Math.round(w.ink.w)}x${Math.round(w.ink.h)})`).join(' '), '|', fonts.filter((_, i) => !css[i]).map((f) => f.family).join(',') || 'all drawn', '|', [...out].sort((x, y) => y[1].score - x[1].score).slice(0, 6).map(([k, v]) => `${k}@${v.weight}:${v.score.toFixed(3)}`).join(' '));
   return out;
 }
 
 /** [same drawings, the family people use]: a picture cannot tell them apart. */
-const TWINS: [string, string][] = [['Inter Tight', 'Inter'], ['Heebo', 'Roboto'], ['Roboto Flex', 'Roboto'], ['Hubot Sans', 'Mona Sans'], ['Noto Sans', 'Open Sans'], ['Inter Display', 'Inter'], ['Geist Sans', 'Geist']];
+const TWINS: [string, string][] = [['Inter Tight', 'Inter'], ['Heebo', 'Roboto'], ['Roboto Flex', 'Roboto'], ['Hubot Sans', 'Mona Sans'], ['Noto Sans', 'Open Sans'], ['Inter Display', 'Inter'], ['Geist Sans', 'Geist'], ['Fira Mono', 'Fira Code']];
 
 /**
- * Families with the same letter drawings (Inter Tight is Inter with tighter spacing): when both are close,
+ * Families with the same letter drawings (Inter Tight is Inter with tighter spacing, Fira Code is Fira Mono
+ * with ligatures): when both are close,
  * the one people really use is named first. Sorts the list in place and returns it.
  */
 export function twinsFirst<T extends { family: string; score: number }>(list: T[]): T[] {
@@ -410,6 +467,7 @@ export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[]
     return matches;
   }
   const scored: ImageMatch[] = [];
+  const exact = new Map<ImageMatch, number>();
   for (const p of pool) {
     const d = drawnScores.get(p.family);
     if (!d) continue;
@@ -419,17 +477,26 @@ export async function rerankByDrawing(image: HTMLCanvasElement, lines: OcrLine[]
     // Drawn words carry most of the weight; the letters add to the fonts they found, never take away.
     // Drawn words decide; close letters add a little, and weak or missing letters never take away.
     const v = d.score * 0.95 + (found ? Math.max(0, found.score / 100 - 0.6) * 0.15 : 0);
-    scored.push({ ...m, bold: d.weight >= 600, score: Math.round(Math.max(0, Math.min(1, (v - 0.35) / 0.5)) * 100), reason: `${m.reason} Words drawn in it match the picture.`.trim() });
+    // 0.35 or less is nothing like it, 0.85 and up a word-for-word match. The exact value (which can
+    // pass 100) orders the list, so two fonts that both show 100% keep their true order.
+    const e = ((v - 0.35) / 0.5) * 100;
+    const sm = { ...m, bold: d.weight >= 600, weight: d.weight, score: Math.round(Math.max(0, Math.min(100, e))), reason: `${m.reason} Words drawn in it match the picture.`.trim() };
+    exact.set(sm, e);
+    scored.push(sm);
   }
   // Close letter matches that could not be drawn stay in, a little lower.
   for (const m of top) if (!drawnScores.has(m.family)) scored.push({ ...m, score: Math.round(m.score * 0.7) });
-  // A near tie (2 points) goes to the font far more sites use: Inter over Miranda Sans.
   const used = (f: string) => googleFamily(f)?.p;
-  scored.sort((x, y) => y.score - x.score);
-  for (let k = 1; k < scored.length; k++) {
-    const [x, y] = [scored[k - 1], scored[k]], ux = used(x.family), uy = used(y.family);
-    if (ux != null && uy != null && x.score - y.score <= 2 && ux - uy > 200) { scored[k - 1] = { ...y, score: x.score }; scored[k] = { ...x, score: y.score }; }
-  }
+  // Near ties go to the fonts far more sites use: a small head start for the 150 and 400 most used
+  // Google fonts, so Geist Mono beats a rare look-alike a few points ahead. A clearly better match still wins.
+  // The order changes, the shown scores stay highest first.
+  // Fontshare's fonts (Satoshi, General Sans) are as widely used as the top Google ones, so they get a
+  // head start too; rare fonts from anywhere get none.
+  const head = (f: string) => { const u = used(f); return u == null ? (fontshareFamily(f) ? 4 : 0) : u < 150 ? 5 : u < 400 ? 2 : 0; };
+  const scores = scored.map((m) => m.score).sort((a, b) => b - a);
+  const ex = (m: ImageMatch) => exact.get(m) ?? m.score;
+  scored.sort((x, y) => ex(y) + head(y.family) - (ex(x) + head(x.family)) || (used(x.family) ?? 9999) - (used(y.family) ?? 9999));
+  scored.forEach((m, i) => { m.score = scores[i]; });
   twinsFirst(scored);
   if ((globalThis as { fynderDebug?: boolean }).fynderDebug) console.log('RS', scored.slice(0, 6).map((m) => `${m.family}:${m.score}`).join(' '));
   const seen = new Set<string>();

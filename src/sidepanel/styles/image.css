@@ -504,3 +504,7 @@
 .ivw .btn.savebtn.saved, .ivw .btn.savebtn[aria-pressed='true'], .ivw .btn.saveall[aria-pressed='true'] { background: var(--dchip); color: var(--ink); }
 .ivw .iopt .btn.savebtn[aria-pressed='true'], .ivw .iexcard .btn.savebtn[aria-pressed='true'] { background: var(--dchip2); }
 .iwhy .nomatch { display: block; margin-bottom: 4px; font-weight: 500; color: var(--ink); }
+/* The note's link sits under its text, lined up on the left */
+.ivw .ihow .ihowt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ivw .ihow .ihowlink { font: 500 13px/18px var(--ui); color: var(--ink); text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.ivw .ihow .ihowlink:hover { text-decoration-color: currentColor; }
