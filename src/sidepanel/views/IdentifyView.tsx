@@ -7,7 +7,7 @@ import { ensureRecord, pageFontFiles } from '../lib/imagefonts';
 import { knownFont } from '../../shared/licences';
 import { findFontNames, namesFromContext } from '../lib/fontnames';
 import { splitSamples } from '../lib/segments';
-import { rerankByDrawing } from '../lib/renderrank';
+import { rerankByDrawing, setPictureLines } from '../lib/renderrank';
 import { AllFonts, Lic, blocksFor, cutOut, type BlockSummary } from './identify/AllFonts';
 import { imageVerdict } from '../../shared/imagerank';
 import {
@@ -361,6 +361,7 @@ export function IdentifyView({ tab, pending, onPendingUsed, onOpenFont, onOpenFo
         img = big;
         setReadImage(big);
       }
+      setPictureLines(img, found);
       setLines(found);
       setCorrections({});
       const several = severalStyles(found, postNames.length);

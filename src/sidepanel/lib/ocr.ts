@@ -182,13 +182,70 @@ async function besideBig(canvas: HTMLCanvasElement, raw: OcrLine[], out: OcrLine
   }
 }
 
+/**
+ * Rows of ink that no line read covers: the reader sometimes skips a whole line of small, spaced-out
+ * capitals (a menu, a label) on a big, plain screenshot. Each such row is read again on its own,
+ * enlarged. Only text-sized rows on a plain background are tried, a few at most.
+ */
+async function missedRows(canvas: HTMLCanvasElement, out: OcrLine[]) {
+  const W = canvas.width, Hh = canvas.height;
+  if (W < 40 || Hh < 20 || W * Hh > 40e6) return;
+  const d = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, Hh).data;
+  const g = (x: number, y: number) => d[(y * W + x) * 4];
+  const edge: number[] = [];
+  for (let x = 0; x < W; x += 4) edge.push(g(x, 0), g(x, Hh - 1));
+  for (let y = 0; y < Hh; y += 4) edge.push(g(0, y), g(W - 1, y));
+  edge.sort((a, b) => a - b);
+  const bg = edge[edge.length >> 1];
+  // Only a plain background: most edge pixels close to the usual one.
+  if (edge.filter((v) => Math.abs(v - bg) < 12).length < edge.length * 0.8) return;
+  const rowInk = new Uint8Array(Hh);
+  for (let y = 0; y < Hh; y++) { let n = 0; for (let x = 0; x < W; x += 2) if (Math.abs(g(x, y) - bg) > 60 && ++n >= 2) break; rowInk[y] = n >= 2 ? 1 : 0; }
+  const bands: [number, number][] = [];
+  for (let y = 0; y < Hh; y++) {
+    if (!rowInk[y]) continue;
+    let e = y;
+    while (e + 1 < Hh && (rowInk[e + 1] || rowInk[Math.min(Hh - 1, e + 2)])) e++;
+    bands.push([y, e + 1]);
+    y = e;
+  }
+  let tries = 0;
+  for (const [y0, y1] of bands) {
+    const h = y1 - y0;
+    if (h < 6 || h > 160 || tries >= 8) continue;
+    // The band's ink columns, and how many of them a line already read covers.
+    const lines = out.filter((l) => Math.min(l.bbox.y1, y1) - Math.max(l.bbox.y0, y0) > h * 0.5);
+    let ink = 0, covered = 0, x0 = W, x1 = 0;
+    for (let x = 0; x < W; x += 2) {
+      let on = false;
+      for (let y = y0; y < y1 && !on; y++) if (Math.abs(g(x, y) - bg) > 60) on = true;
+      if (!on) continue;
+      ink++;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x + 2);
+      if (lines.some((l) => x >= l.bbox.x0 - 4 && x <= l.bbox.x1 + 4)) covered++;
+    }
+    if (!ink || covered > ink * 0.7) continue;
+    tries++;
+    const pad = Math.round(h * 0.8);
+    const sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad);
+    const sw = Math.min(W, x1 + pad) - sx, sh = Math.min(Hh, y1 + pad) - sy;
+    const zoom = Math.max(1, Math.min(4, 40 / h));
+    const more = realLines(await readLines(zoomedSlice(canvas, sx, sy, sw, sh, zoom), undefined, zoom, sx, sy).catch(() => []));
+    merge(out, more);
+  }
+}
+
 export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: number) => void): Promise<OcrLine[]> {
   const big = canvas.width > 500 || canvas.height > 500;
   const raw0 = await readLines(canvas, (p) => onProgress?.(p * (big ? 0.35 : 1)));
   const first = realLines(raw0);
   const out = [...first];
   await besideBig(canvas, raw0, out);
-  if (!big) return out.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
+  if (!big) {
+    await missedRows(canvas, out);
+    return out.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
+  }
   // A second look at a smaller copy finds big headings that the full-size pass sees as noise.
   const scale = Math.max(0.25, Math.min(0.5, 700 / Math.max(canvas.width, canvas.height)));
   merge(out, realLines(await readLines(softened(canvas, scale), (p) => onProgress?.(0.35 + p * 0.1), scale).catch(() => [])).map((l) => fitToInk(canvas, l)));
@@ -227,5 +284,6 @@ export async function recognize(canvas: HTMLCanvasElement, onProgress?: (p: numb
       merge(out, part);
     }
   }
+  await missedRows(canvas, out);
   return out.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
 }
