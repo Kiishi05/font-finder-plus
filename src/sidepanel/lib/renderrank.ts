@@ -396,11 +396,14 @@ function wordScore(word: Word, weight: number, css: string, scale: number): numb
 }
 
 function wordScoreOf(word: Word, weight: number, css: string, k: number): number {
-  // A big word is drawn at its own size and then shrunk the same way as the picture: many fonts change
-  // their shapes with size (optical sizes), so a heading drawn small would not look like itself.
+  // A big word is drawn at its own size and then shrunk the same way as the picture when the font has
+  // optical sizes (it changes its shapes with size), so a heading drawn small still looks like itself.
   const draw = (spacing = 0) => {
     if (!word.direct) return drawnLike(word.text, weight, css, word.ink.h, k, spacing);
-    const big = drawnLike(word.text, weight, css, word.fullH, 1, (spacing * word.fullH) / word.ink.h);
+    if (!sizedCss.has(css)) return drawnLike(word.text, weight, css, word.ink.h, 1, spacing);
+    // Past about 64 pixels the shapes barely change, and drawing bigger only costs time.
+    const dh = Math.min(word.fullH, 64);
+    const big = drawnLike(word.text, weight, css, dh, 1, (spacing * dh) / word.ink.h);
     return big && shrink(big, word.ink.h);
   };
   const plain = draw();
@@ -433,6 +436,8 @@ const LETTERS = encodeURIComponent('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQR
 const famCss = new Map<string, string>();
 const famWeight = new Map<string, number>();
 const loaded = new Map<string, Promise<string | null>>();
+/** Fonts loaded with their optical sizes: only these change shape with size, so only these are drawn big. */
+const sizedCss = new Set<string>();
 
 /**
  * Loads a free font for drawing, every weight from 300 to 700 (the whole range of a
@@ -447,8 +452,10 @@ function loadFont(family: string, plainSizes = false): Promise<string | null> {
     const gf = googleFamily(family);
     const fs = fontshareFamily(family);
     let url = '';
+    let axes0: [string, ...unknown[]][] = [];
     if (gf) {
       const axes = (gf.a ?? []).filter(([t]) => t === 'wght' || (t === 'opsz' && !plainSizes)).sort(([x], [y]) => (x < y ? -1 : 1));
+      axes0 = axes as [string, ...unknown[]][];
       const name = gf.family.replace(/ /g, '+');
       if (axes.some(([t]) => t === 'wght')) url = `${name}:${axes.map(([t]) => t).join(',')}@${axes.map(([, lo, hi]) => `${lo}..${hi}`).join(',')}`;
       else {
@@ -477,6 +484,7 @@ function loadFont(family: string, plainSizes = false): Promise<string | null> {
       if (!faces.length) return null;
       await Promise.all(faces.map((f) => f.load()));
       for (const f of faces) (document.fonts as unknown as { add: (x: FontFace) => void }).add(f);
+      if (axes0.some(([t]) => t === 'opsz')) sizedCss.add(`"${alias}"`);
       return `"${alias}"`;
     } catch {
       return null;
