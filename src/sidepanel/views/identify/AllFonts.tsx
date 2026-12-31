@@ -9,7 +9,7 @@ import { imageVerdict, type Verdict } from '../../../shared/imagerank';
 import { knownFont, licenceTypeFor } from '../../../shared/licences';
 import { CATALOGUES_CHECKED, SOURCE_NAME, allFreeFonts, freeFont, freeLicenceLabel } from '../../../shared/freecatalog';
 import { closeSpellings, wordLooksLike } from '../../lib/wordcheck';
-import { twinsFirst, rerankByDrawing } from '../../lib/renderrank';
+import { setPictureLines, twinsFirst, rerankByDrawing } from '../../lib/renderrank';
 import type { PageScan } from '../../../shared/types';
 import { db } from '../../../shared/db';
 import { Icon } from '../../components/Icon';
@@ -105,6 +105,7 @@ export function AllFonts({ image, lines, postNames = [], scan, tabId, samePage, 
       // Fonts installed on this computer are compared too, once Chrome has been allowed to list them.
       if (await loadLocalFamilies()) setLocalN(localFamiliesCount());
       const extra = pageScan ? await pageFontFiles(pageScan.fonts, tabId) : [];
+      setPictureLines(image, blocks.flatMap((b) => b.lines.map((l) => l.line)));
       const out: BlockResult[] = [];
       const lists: ImageMatch[][] = [];
       for (let i = 0; i < blocks.length; i++) {

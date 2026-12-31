@@ -4,7 +4,7 @@ import { googleFamily } from '../../src/shared/catalog';
 import { freeFont } from '../../src/shared/freecatalog';
 import { imageVerdict, type Verdict } from '../../src/shared/imagerank';
 import { averaged, blockSize, blocksFor, sameFontGroups, settleWeak } from '../../src/sidepanel/lib/fontgroups';
-import { drawnSize, rerankByDrawing, twinsFirst } from '../../src/sidepanel/lib/renderrank';
+import { drawnSize, rerankByDrawing, setPictureLines, twinsFirst } from '../../src/sidepanel/lib/renderrank';
 import { NO_EDIT, cutGlyphs, enlarge, finish, looksInverted, readingSize, scaleLine } from '../../src/sidepanel/lib/imageprep';
 import { matchGlyphs, setMatcherSource, type ImageMatch } from '../../src/sidepanel/lib/matcher';
 import { recognize, setOcrSource, type OcrLine } from '../../src/sidepanel/lib/ocr';
@@ -141,6 +141,7 @@ export async function readPicture(bytes: Uint8Array, step: (i: number, n: string
     lines = lines.map((l) => scaleLine(l, 2));
     k *= 2;
   }
+  setPictureLines(img, lines);
   const blocks = blocksFor(lines);
   step(1, `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`);
   const lists: ImageMatch[][] = [];
